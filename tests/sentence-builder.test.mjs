@@ -80,7 +80,7 @@ const bankWords=pos=>evaluate(`[...document.querySelectorAll('#banks .bank[data-
 const bankTile=(pos,w)=>`[...document.querySelectorAll('#banks .bank[data-pos="${pos}"] .tile')].find(t=>t.dataset.word===${JSON.stringify(w)})`;
 const placed=(r,i)=>`document.querySelectorAll('.rail')[${r}].querySelectorAll('.tile')[${i}]`;
 const focused=()=>evaluate("document.activeElement.getAttribute('aria-label')");
-const point=async(expr,{scroll=true}={})=>{const p=await evaluate(`(()=>{const el=${expr};if(!el)return null;${scroll?"el.scrollIntoView({block:'center',inline:'center'});":''}
+const point=async(expr,{scroll=true}={})=>{const p=await evaluate(`(()=>{const el=${expr};if(!el)return null;const bank=el.closest('.bank');if(bank?.hidden)document.getElementById('tab-'+bank.dataset.pos).click();${scroll?"el.scrollIntoView({block:'center',inline:'center'});":''}
  const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width,h:r.height}})()`);if(!p)throw Error('No element: '+expr);return p};
 const railEnd=async r=>{const b=await point(`document.querySelectorAll('.rail')[${r}]`,{scroll:false});return {x:b.r-12,y:b.t+20}};
 const mouse=(type,x,y,buttons=0)=>cdp('Input.dispatchMouseEvent',{type,x,y,button:type==='mouseMoved'&&!buttons?'none':'left',buttons,clickCount:1});
@@ -203,13 +203,13 @@ test('touch: a flick scrolls the banks, a sideways pull or a short hold drags, t
  try{
   await open({lesson:'L042'});
   assert.ok(await evaluate("matchMedia('(pointer: coarse)').matches"));
-  const before=await evaluate("document.getElementById('banks').scrollTop");
+  const before=await evaluate("document.querySelector('.bank:not([hidden])').scrollTop");
   const t=await point(bankTile('noun','cake'));
   await touchDrag({x:t.x,y:t.y},{x:t.x,y:t.y-220});
   assert.deepEqual(await all(),[[],[],[]],'a quick up/down flick places nothing');
-  assert.ok(await evaluate("document.getElementById('banks').scrollTop")!==before,'the banks scrolled');
+  assert.ok(await evaluate("document.querySelector('.bank:not([hidden])').scrollTop")!==before,'the banks scrolled');
   // let the flick's glide finish before touching a word, as a person would
-  for(let last=-1,i=0;i<50;i++){const now=await evaluate("document.getElementById('banks').scrollTop");if(now===last)break;last=now;await sleep(80)}
+  for(let last=-1,i=0;i<50;i++){const now=await evaluate("document.querySelector('.bank:not([hidden])').scrollTop");if(now===last)break;last=now;await sleep(80)}
   // a sideways pull drags straight away
   const a1=await point(bankTile('article','the')),end=await railEnd(0);
   await touchPath([{x:a1.x,y:a1.y},{x:a1.x-60,y:a1.y},end]);
@@ -225,7 +225,7 @@ test('touch: a flick scrolls the banks, a sideways pull or a short hold drags, t
   const first=await point(placed(0,0),{scroll:false}),last=await point(placed(0,2),{scroll:false});
   await touchDrag({x:last.x,y:last.y},{x:first.l+3,y:first.y});
   assert.deepEqual(await rail(0),['Came','the','cake'],'touch-drag rearranges');
-  const small=await evaluate(`[...document.querySelectorAll('#banks .tile,.rail .tile,#lessonSelect,#clearBtn,.bank-toggle')].map(el=>el.getBoundingClientRect()).filter(r=>r.width<44||r.height<44).length`);
+  const small=await evaluate(`[...document.querySelectorAll('#banks .tile,.rail .tile,#lessonSelect,#clearBtn,.bank-tab')].map(el=>el.getBoundingClientRect()).filter(r=>(r.width>0||r.height>0)&&(r.width<44||r.height<44)).length`);
   assert.equal(small,0,'every tile and control is at least 44×44');
   assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'no sideways page scroll');
   await cdp('Emulation.setDeviceMetricsOverride',{width:768,height:1024,deviceScaleFactor:2,mobile:true});
@@ -241,6 +241,7 @@ test('without dragging: tap adds to the current rail; keyboard adds, moves and r
  await drag(bankTile('noun','Sam'),await railEnd(2));
  await click(bankTile('verb','nap'));
  assert.deepEqual(await rail(2),['Sam','nap'],'tap follows the rail used last');
+ await click("document.getElementById('tab-article')");
  await evaluate(bankTile('article','the')+'.focus()');await press('Enter');
  assert.deepEqual(await rail(2),['Sam','nap','the'],'Enter on a bank word adds it');
  await evaluate(placed(2,2)+'.focus()');
@@ -270,50 +271,38 @@ test('Clear needs a second tap within 3 seconds; changing lessons keeps the sent
  assert.deepEqual(await all(),[[],[],[]]);
 });
 
-const drawer=pos=>`document.querySelector('#banks .bank[data-pos="${pos}"]')`;
-const drawerState=pos=>evaluate(`(b=>({closed:b.classList.contains('collapsed'),expanded:b.querySelector('.bank-toggle').getAttribute('aria-expanded'),
- tilesHidden:b.querySelector('.bank-tiles').hidden,visibleTiles:[...b.querySelectorAll('.tile')].filter(t=>t.getBoundingClientRect().height>0).length,
- countShown:getComputedStyle(b.querySelector('.bank-count')).display!=='none',count:b.querySelector('.bank-count').textContent}))(${drawer(pos)})`);
-
-test('bank drawers fold shut and open, and stay that way across lessons and refreshes',async()=>{
+const tab=pos=>`document.getElementById('tab-${pos}')`;
+const selected=()=>evaluate("document.querySelector('.bank-tab[aria-selected=true]').dataset.pos");
+test('one bank at a time, keyboard tab navigation, lesson fallback and persistence',async()=>{
  await open({lesson:'L003'});
- let noun=await drawerState('noun');
- assert.deepEqual([noun.closed,noun.expanded,noun.tilesHidden],[false,'true',false],'drawers start open');
- assert.equal(noun.countShown,false,'no count while open');
- await click(drawer('noun')+".querySelector('.bank-toggle')");
- noun=await drawerState('noun');
- assert.deepEqual([noun.closed,noun.expanded,noun.tilesHidden,noun.visibleTiles],[true,'false',true,0],'tap the name to close the drawer');
- assert.deepEqual([noun.countShown,noun.count],[true,String((await bankWords('noun')).length)],'a closed drawer shows how many words are inside');
- assert.equal((await drawerState('verb')).closed,false,'other drawers stay open');
- assert.deepEqual(await all(),[[],[],[]],'tapping a drawer adds no word');
- const box=await point(drawer('noun')+".querySelector('.bank-toggle')");
- assert.ok(box.h>=44,'the drawer name is a 44px target');
- // keyboard
- await evaluate(drawer('verb')+".querySelector('.bank-toggle').focus()");await press('Enter');
- assert.equal((await drawerState('verb')).closed,true,'Enter closes a drawer');
- // kept when the lesson changes and after a refresh
- await evaluate("(s=>{s.value='41';s.dispatchEvent(new Event('change'))})(document.getElementById('lessonSelect'))");
- assert.equal((await drawerState('noun')).closed,true);assert.equal((await drawerState('verb')).closed,true);
- assert.equal((await drawerState('adjective')).closed,false);
- await open({keep:true});
- assert.equal((await drawerState('noun')).closed,true,'still closed after a refresh');
- // a closed drawer still accepts a tile dragged off the board
- await click(drawer('article')+".querySelector('.tile')");
- assert.equal((await all())[0].length,1);
- const shut=await point(drawer('noun'));
- await drag(placed(0,0),{x:shut.x,y:shut.y});
+ assert.equal(await selected(),'noun');
+ assert.equal(await evaluate("document.querySelectorAll('.bank:not([hidden])').length"),1);
+ await click(tab('verb'));
+ assert.equal(await selected(),'verb');
+ assert.equal(await evaluate("document.getElementById('bank-noun').getBoundingClientRect().height"),0);
  assert.deepEqual(await all(),[[],[],[]]);
- await click(drawer('noun')+".querySelector('.bank-toggle')");
- const reopened=await drawerState('noun');
- assert.deepEqual([reopened.closed,reopened.expanded,reopened.visibleTiles>0],[false,'true',true],'tap again to open');
+ await press('ArrowRight');
+ assert.equal(await selected(),'adjective');
+ await press('End');
+ assert.equal(await selected(),'punct');
+ await press('Home');
+ assert.equal(await selected(),'noun');
+ assert.equal(await evaluate("document.querySelectorAll('.bank-tab[tabindex=0]').length"),1);
+ await click(tab('verb'));
+ await evaluate("(s=>{s.value='41';s.dispatchEvent(new Event('change'))})(document.getElementById('lessonSelect'))");
+ assert.equal(await selected(),'verb');
+ await open({keep:true});
+ assert.equal(await selected(),'verb');
+ await click(tab('adjective'));
+ await evaluate("(s=>{s.value='0';s.dispatchEvent(new Event('change'))})(document.getElementById('lessonSelect'))");
+ assert.equal(await selected(),'noun','unavailable part falls back to first bank');
 });
-
 test('blocked browser storage and a missing word list are handled',async()=>{
  await open({script:"Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}});"});
  await evaluate("(s=>{s.value='5';s.dispatchEvent(new Event('change'))})(document.getElementById('lessonSelect'))");
  assert.ok((await bankWords('noun')).length>0,'works without storage');
- await click(drawer('noun')+".querySelector('.bank-toggle')");
- assert.equal((await drawerState('noun')).closed,true,'drawers still fold without storage');
+ await click(tab('verb'));
+ assert.equal(await selected(),'verb','tabs still work without storage');
  dropData=true;
  try{
   await open();

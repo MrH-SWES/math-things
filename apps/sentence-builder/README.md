@@ -12,14 +12,14 @@ Sentence Builder is a blank, creamy canvas with three sentence rails, plus color
 - **Remove a tile** by dragging it off the canvas (for example, back over the banks).
 - **The first word on each rail always shows a capital letter.** The word itself is unchanged: drag it later in the sentence and it shows lowercase again. Names (Sam, Pam) and "I" are always capitalized.
 - **Punctuation:** the last bank has `.` `?` `!` `,`.
-- **Fold a bank's drawer shut** by tapping its name (Nouns, Verbs, and so on), and tap the name again to open it. A closed drawer shows how many words are inside. The device remembers which drawers are closed, even after you change lessons or refresh.
+- **Switch word banks** with the tabs across the top of the drawer. Only one part of speech is shown at a time. Swipe the tab row sideways to reach additional categories; the tabs stay in place while the words scroll. The device remembers your chosen category across lessons and refreshes, falling back to Nouns when that category is unavailable.
 - **Clear** empties all three rails. Tap it, then tap **Clear all?** within 3 seconds, so one stray tap can't wipe the board.
 - Changing the lesson leaves the sentences on the board.
 
 ### Without dragging
 
 - Tap (or click) a bank word to add it to the end of the current rail. The current rail is the one used most recently, starting with the top rail.
-- Keyboard: Tab to a bank word and press Enter to add it. On a placed word, ← and → move it within the sentence, ↑ and ↓ move it to the sentence above or below, and Delete removes it.
+- Keyboard: On the bank tabs, ←/→ switch categories and Home/End go to the first/last category. Tab to a bank word and press Enter to add it. On a placed word, ← and → move it within the sentence, ↑ and ↓ move it to the sentence above or below, and Delete removes it.
 
 On an iPad, a quick swipe up or down on the banks scrolls them. Pulling a word sideways toward the canvas drags it right away. To drag a word straight up or down, press it for a moment until it lifts, then move it.
 

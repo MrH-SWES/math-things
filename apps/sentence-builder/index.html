@@ -57,27 +57,22 @@
   }
   .caret { position: absolute; z-index: 5; width: 3px; height: var(--tile-h); border-radius: 2px; background: #7C9CC4; pointer-events: none; }
 
-  /* word banks */
+  /* One drawer: tabs stay visible while the selected bank scrolls. */
   .banks {
-    flex: 0 0 clamp(300px, 36vw, 460px); overflow-y: auto; overscroll-behavior: contain;
-    background: var(--panel); border-left: 1px solid var(--line); padding: 12px 12px 28px;
+    flex: 0 0 clamp(300px, 36vw, 460px); min-height: 0; min-width: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--panel); border-left: 1px solid var(--line);
   }
-  .bank { background: var(--wash); border-radius: 14px; padding: 4px 8px 10px; margin-bottom: 10px; }
-  .bank.collapsed { padding-bottom: 4px; }
-  .bank-label { font-size: inherit; margin: 0; }
-  /* the bank's name opens and closes its drawer */
-  .bank-toggle {
-    display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 0 4px;
-    border: 0; border-radius: 10px; background: transparent; color: var(--ink); cursor: pointer; text-align: left;
-    font-family: 'Lexend', system-ui, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase;
-    touch-action: manipulation;
-  }
-  .bank-toggle:focus-visible { outline: 3px solid #4A90D9; outline-offset: 2px; }
-  .bank-toggle .chev { width: 8px; height: 8px; margin: -4px 1px 0 3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
-    opacity: .7; transform: rotate(45deg); transition: transform .15s; }
-  .bank.collapsed .chev { transform: rotate(-45deg); margin-top: 0; }
-  .bank-count { font-weight: 400; letter-spacing: .02em; text-transform: none; opacity: .65; }
-  .bank:not(.collapsed) .bank-count { display: none; }
+  .bank-tabs { flex: 0 0 auto; display: flex; overflow-x: auto; gap: 6px;
+    padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .bank-tab { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 8px 12px;
+    border: 2px solid transparent; border-radius: 10px; background: var(--wash); color: var(--ink);
+    font: 600 14px 'Lexend', system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+  .bank-tab[aria-selected="true"] { border-color: var(--ink); background: var(--fill); }
+  .bank-tab:focus-visible, .bank:focus-visible { outline: 3px solid #4A90D9; outline-offset: -3px; }
+  .bank { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--wash); padding: 12px 12px 28px; }
+  .bank-count { font-weight: 400; font-size: 12px; margin-left: 6px; }
   .bank-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
   .banks-empty { color: #8C8475; font-size: 14px; padding: 12px; }
 
@@ -167,7 +162,7 @@
     interjection: 'interjection', punct: 'punctuation' };
   const PUNCT = ['.', '?', '!', ','];
   const STORE_KEY = 'mathThings.sentenceBuilder.lesson';
-  const FOLD_KEY = 'mathThings.sentenceBuilder.closedBanks';
+  const TAB_KEY = 'mathThings.sentenceBuilder.activeBank';
   const DRAG_START = 8;  // px a finger or mouse must travel before a press becomes a drag
   const HOLD_MS = 160;   // on touch, a bank word held this long is picked up and can then go any direction
 
@@ -188,10 +183,7 @@
     get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
     set(key, v) { try { localStorage.setItem(key, v); } catch (e) { /* storage blocked: just don't remember */ } }
   };
-  // Which bank drawers are closed (by part of speech); kept across lessons and refreshes.
-  const closedBanks = new Set((() => {
-    try { const v = JSON.parse(store.get(FOLD_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
-  })());
+  let activeBank = store.get(TAB_KEY) || 'noun';
 
   // ---------- packs: this lesson's printed words + every tricky word taught so far ----------
   function packFor(i) {
@@ -241,51 +233,69 @@
       return;
     }
     const banks = packFor(lessonIndex);
-    BANK_ORDER.filter(b => banks[b].length).forEach(b => banksEl.appendChild(bankSection(b, banks[b])));
-    banksEl.appendChild(bankSection('punct', PUNCT.map(p => ({ word: p, heart: false }))));
-    banksEl.scrollTop = 0;
-  }
-
-  function bankSection(pos, items) {
-    const sec = document.createElement('section');
-    sec.className = 'bank';
-    sec.dataset.pos = pos;
-    sec.setAttribute('aria-label', LABELS[pos]);
-    const box = document.createElement('div');
-    box.className = 'bank-tiles';
-    box.id = 'bank-' + pos;
-    items.forEach(it => box.appendChild(makeTile(it.word, pos, it.heart, false)));
-    const h = document.createElement('h2');
-    h.className = 'bank-label';
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.className = 'bank-toggle';
-    toggle.setAttribute('aria-controls', box.id);
-    const chev = document.createElement('span');
-    chev.className = 'chev';
-    chev.setAttribute('aria-hidden', 'true');
-    const name = document.createElement('span');
-    name.textContent = LABELS[pos];
-    const count = document.createElement('span');
-    count.className = 'bank-count';
-    count.textContent = String(items.length);
-    toggle.append(chev, name, count);
-    toggle.addEventListener('click', () => {
-      const close = !sec.classList.contains('collapsed');
-      setDrawer(sec, close);
-      if (close) closedBanks.add(pos); else closedBanks.delete(pos);
-      store.set(FOLD_KEY, JSON.stringify(Array.from(closedBanks)));
+    banks.punct = PUNCT.map(p => ({ word: p, heart: false }));
+    const parts = [...BANK_ORDER, 'punct'].filter(pos => banks[pos].length);
+    if (!parts.includes(activeBank)) activeBank = parts[0];
+    const tabs = document.createElement('div');
+    tabs.className = 'bank-tabs';
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Parts of speech');
+    banksEl.appendChild(tabs);
+    parts.forEach(pos => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'bank-tab';
+      tab.id = 'tab-' + pos;
+      tab.dataset.pos = pos;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', 'bank-' + pos);
+      tab.textContent = LABELS[pos];
+      const count = document.createElement('span');
+      count.className = 'bank-count';
+      count.textContent = banks[pos].length;
+      count.setAttribute('aria-hidden', 'true');
+      tab.appendChild(count);
+      tab.addEventListener('click', () => selectBank(pos));
+      tab.addEventListener('keydown', e => {
+        let i = parts.indexOf(pos);
+        if (e.key === 'ArrowRight') i = (i + 1) % parts.length;
+        else if (e.key === 'ArrowLeft') i = (i + parts.length - 1) % parts.length;
+        else if (e.key === 'Home') i = 0;
+        else if (e.key === 'End') i = parts.length - 1;
+        else return;
+        e.preventDefault();
+        selectBank(parts[i], true);
+      });
+      tabs.appendChild(tab);
+      const panel = document.createElement('section');
+      panel.className = 'bank';
+      panel.dataset.pos = pos;
+      panel.id = 'bank-' + pos;
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tab.id);
+      panel.tabIndex = 0;
+      const box = document.createElement('div');
+      box.className = 'bank-tiles';
+      banks[pos].forEach(it => box.appendChild(makeTile(it.word, pos, it.heart, false)));
+      panel.appendChild(box);
+      banksEl.appendChild(panel);
     });
-    h.appendChild(toggle);
-    sec.append(h, box);
-    setDrawer(sec, closedBanks.has(pos));
-    return sec;
+    selectBank(activeBank);
   }
 
-  function setDrawer(sec, closed) {
-    sec.classList.toggle('collapsed', closed);
-    sec.querySelector('.bank-toggle').setAttribute('aria-expanded', String(!closed));
-    sec.querySelector('.bank-tiles').hidden = closed;
+  function selectBank(pos, focus = false) {
+    activeBank = pos;
+    store.set(TAB_KEY, pos);
+    banksEl.querySelectorAll('.bank-tab').forEach(tab => {
+      const selected = tab.dataset.pos === pos;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      if (selected) {
+        if (focus) tab.focus({ preventScroll: true });
+        tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    });
+    banksEl.querySelectorAll('.bank').forEach(panel => { panel.hidden = panel.dataset.pos !== pos; });
   }
 
   // ---------- rails ----------
