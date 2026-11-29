@@ -971,7 +971,7 @@ const S = {
   bMode: 'idle',   /* idle | animating */
   /* camera */
   unitH: 44, unitW: 44,
-  fZoom: 1, bZoom: 1, currentZoom: { fa: 1, ba: 1 },
+  fZoom: 1, bZoom: 1, foldZoom: null, currentZoom: { fa: 1, ba: 1 },
   trayIdentityReady: true,
   _deferredRoomCelebration: null,
   _settleTw: null,
@@ -1378,7 +1378,7 @@ function launchTrinketDrop(primeN, segCount, onDone) {
 function enterAltar(n) {
   syncCSSUnit();
   layoutRoom('fa');
-  S.fNum = n; S.segSize = 0; S.handleIndex = 0; S.handleInverted = false;
+  S.fNum = n; S.segSize = 0; S.handleIndex = 0; S.handleInverted = false; S.foldZoom = null;
   S.fDisc = S.fDiscMap[n] ? new Set(S.fDiscMap[n]) : new Set([1, n]);
   S.trayIdentityReady = n === 1;
   S._deferredRoomCelebration = null;
@@ -1478,11 +1478,13 @@ function calcSweepZoom(numPieces, segUnits) {
   const zoomH = avail / (segUnits * S.unitH);
   return Math.min(zoomW, zoomH, S.fZoom);
 }
-function postFoldZoom(numSegs, segUnits) {
-  if (numSegs <= 1) return S.fZoom;
-  const altarW = $id('fa').clientWidth;
-  const avail = availHeight('fa');
-  return Math.min((altarW * 0.72) / (numSegs * S.unitW), (avail * 0.92) / (segUnits * S.unitH), 1.5);
+/* The base segment never moves: it stays centered on the anchor and the rest of
+   the array hangs off the side the accordion fell to. (Will, Apr 7: "base segment is
+   anchored to its spot and it never ever moves… the camera pulls out" instead.) */
+function anchoredMargin(numSegs) {
+  const uW = S.unitW;
+  if (numSegs <= 1) return -uW / 2;
+  return foldLandsLeft(numSegs) ? (-uW / 2 - (numSegs - 1) * uW) : (-uW / 2);
 }
 /* which side the accordion lands on — analytic, no DOM measuring */
 function foldLandsLeft(numPieces) {
@@ -1503,8 +1505,9 @@ function renderSegs(opts = {}) {
   stage.classList.toggle('obelisk-pillar', numSegs === 1);
   stage.classList.toggle('seg-array', numSegs > 1);
 
-  const canonicalMargin = -arrayW / 2;
-  const canonicalZoom = numSegs === 1 ? S.fZoom : postFoldZoom(numSegs, S.segs[0].units);
+  const canonicalMargin = anchoredMargin(numSegs);
+  if (numSegs > 1 && S.foldZoom == null) S.foldZoom = calcSweepZoom(numSegs, S.segs[0].units);
+  const canonicalZoom = numSegs === 1 ? S.fZoom : S.foldZoom;
   stage.style.setProperty('--hzs', String(clamp(0.9 / canonicalZoom, 1, 2.6)));
 
   const glassCount = S.segs.filter(s => s.units === 1).length;
@@ -1538,17 +1541,16 @@ function renderSegs(opts = {}) {
     stage.appendChild(el);
   });
 
-  if (opts.fromMargin != null) {
-    stage.style.marginLeft = opts.fromMargin + 'px';
-    const fromZoom = opts.fromZoom ?? S.currentZoom.fa;
-    S._settleTw?.cancel();
-    S._settleTw = tween({ delay: opts.settleDelay ?? 240, dur: 760, ease: 'p3out',
-      update: e => {
-        stage.style.marginLeft = lerp(opts.fromMargin, canonicalMargin, e) + 'px';
-        setZoomImmediate('fa', lerp(fromZoom, canonicalZoom, e));
-      } });
+  /* No settle: the array stays exactly where it landed. Only the camera may finish
+     easing back out to the room's fit (after an unspool), never a slide or a zoom-in jump. */
+  stage.style.marginLeft = canonicalMargin + 'px';
+  S._settleTw?.cancel();
+  const fromZoom = opts.fromZoom;
+  if (fromZoom != null && Math.abs(fromZoom - canonicalZoom) > 0.002) {
+    setZoomImmediate('fa', fromZoom);
+    S._settleTw = tween({ delay: opts.settleDelay ?? 0, dur: 420, ease: 'p2out',
+      update: e => setZoomImmediate('fa', lerp(fromZoom, canonicalZoom, e)) });
   } else {
-    stage.style.marginLeft = canonicalMargin + 'px';
     setZoomImmediate('fa', canonicalZoom);
   }
   scheduleObeliskIdleHints();
@@ -1657,7 +1659,8 @@ function doFold(f, swipeSide, clickedZone) {
   zoomEl.appendChild(overlay);
 
   const sweepZoom = calcSweepZoom(numPieces, f);
-  if (sweepZoom < S.currentZoom.fa - 0.005) zoomTo('fa', sweepZoom, { dur: 520, ease: 'p2out' });
+  S.foldZoom = sweepZoom; /* the pull-out during the fall is also the resting camera */
+  if (Math.abs(sweepZoom - S.currentZoom.fa) > 0.002) zoomTo('fa', sweepZoom, { dur: 520, ease: 'p2out' });
 
   const { root, hinges } = buildNestTree(numPieces, segH, uW, S.foldDir, false);
   overlay.appendChild(root);
@@ -1696,8 +1699,7 @@ function finishFold(f, numPieces, overlay, sweepZoom) {
   S.handleInverted = (numPieces - 1) % 2 === 1;
   S.fMode = 'idle';
 
-  const landedMargin = landsLeft ? (-uW / 2 - (numPieces - 1) * uW) : (-uW / 2);
-  renderSegs({ fromMargin: landedMargin, fromZoom: sweepZoom });
+  renderSegs();
   overlay.remove();
 
   if (isNewFactor) {
@@ -1833,7 +1835,8 @@ function completeUS(onMove, onUp) {
       US?.overlay?.remove();
       S.segs = [{ units: S.fNum }];
       S.fMode = 'idle'; US = null;
-      renderSegs({ fromMargin: rootMargin, fromZoom, settleDelay: 80 });
+      S.foldZoom = null;
+      renderSegs({ fromZoom });
       thud('fa');
     } });
   document.removeEventListener('pointermove', onMove);
@@ -2400,6 +2403,7 @@ window.addEventListener('resize', () => {
     if (!$id('altar-screen').classList.contains('hidden') && S.fNum) {
       const avail = availHeight('fa');
       S.fZoom = Math.min(1, avail / (S.fNum * S.unitH));
+      S.foldZoom = null;
       if (S.fMode === 'idle') renderSegs();
       renderFT();
     }
