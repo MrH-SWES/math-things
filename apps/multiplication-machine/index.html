@@ -365,6 +365,11 @@
     .bin.ones-bin, .bin.hundreds-bin { 
       flex-wrap: wrap-reverse; align-content: flex-start; width: calc((var(--cube-base) * 10) + 34px); 
     }
+    /* Hundreds stand upright and recede along z in decks of ten (positioned by layoutHundredsBin) —
+       a full deck is ten flats face to face, the shape of the thousand it becomes. */
+    .bin.hundreds-bin { display: block; transform-style: flat; } /* flat so z-index decides which flat is in front */
+    .bin.hundreds-bin > .hundred-flat { position: absolute; }
+    .bin.hundreds-bin > .bin-count { z-index: 40; }
     .bin.tens-bin { 
       flex-direction: column-reverse; align-items: center; justify-content: flex-start; min-width: calc((var(--cube-base) * 10) + 34px); 
     }
@@ -762,6 +767,7 @@ function layout() {
   rightRail.style.height= (H || 60) + 'px';
 
   drawGrid(C, A, B);
+  layoutHundredsBin();
   renderTopRail(C, R, A);
   renderRightRail(C, R, B);
   updateAlg(A, B);
@@ -1641,6 +1647,27 @@ function rebuildBinDOM(binEl, binType) {
   const badge = binEl.querySelector('.bin-count');
   if (badge) binEl.appendChild(badge);
 }
+
+function layoutHundredsBin() {
+  const bin = document.getElementById('binH');
+  if (!bin) return;
+  const flats = Array.from(bin.querySelectorAll(':scope > .hundred-flat'));
+  if (!flats.length) { bin.style.width = ''; bin.style.height = ''; return; }
+  const { w, h } = getBlockSize('hundred-flat');
+  const step = Math.max(5, Math.round(w * 0.075)); // how far each flat sits behind the one in front
+  const deckW = w + 9 * step, deckH = h + 9 * step, gap = 16, pad = 10;
+  const decks = Math.ceil(flats.length / 10);
+  flats.forEach((f, i) => {
+    const d = Math.floor(i / 10), k = i % 10;      // deck, depth within the deck (0 = front)
+    f.style.left   = (pad + d * (deckW + gap) + k * step) + 'px';
+    f.style.top    = (pad + (9 - k) * step) + 'px';
+    f.style.zIndex = String(20 - k);
+  });
+  bin.style.width  = (pad * 2 + decks * deckW + (decks - 1) * gap) + 'px';
+  bin.style.height = (pad * 2 + deckH) + 'px';
+}
+// Re-stack whenever flats land, fuse away, or the bin is rebuilt.
+new MutationObserver(layoutHundredsBin).observe(document.getElementById('binH'), { childList: true });
 
 function updateBinCounts() {
   const setCount = (id, n) => {
