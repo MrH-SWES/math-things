@@ -230,7 +230,8 @@
         border-radius: calc(6px * var(--zoom)); display: flex; flex-direction: row; flex-shrink: 0;
     }
     .rb-one-h {
-        width: var(--cube-base); height: var(--cube-base);
+        /* one cube per grid column: inset by the cube/cell difference so the pitch is exactly one cell */
+        width: var(--cube-base); height: var(--cube-base); margin: 0 calc((var(--cell) - var(--cube-base)) / 2);
         background: var(--ones-front); transform: rotateX(10deg); box-shadow: var(--shadow-block);
         border-radius: calc(6px * var(--zoom)); flex-shrink: 0;
     }
@@ -240,7 +241,7 @@
         border-radius: calc(6px * var(--zoom)); display: flex; flex-direction: column; flex-shrink: 0;
     }
     .rb-one-v {
-        width: var(--cube-base); height: var(--cube-base);
+        width: var(--cube-base); height: var(--cube-base); margin: calc((var(--cell) - var(--cube-base)) / 2) 0;
         background: var(--ones-front); transform: rotateX(10deg); box-shadow: var(--shadow-block);
         border-radius: calc(6px * var(--zoom)); flex-shrink: 0;
     }
@@ -676,6 +677,7 @@ function rp() { return cp(); }
 const GAP = 8; 
 const DIM_PAD = 56; // canvas margin left of the grid, below it, and right of the right rail, where the dimension labels sit
 const AX = DIM_PAD;  // x where the grid (and top rail) start inside the canvas
+const AY = DIM_PAD;  // y where the top rail starts (room above it for the row-2 column label)
 
 let topSegs   = [];
 let rightSegs = [];
@@ -719,7 +721,7 @@ function triggerAutoZoom() {
   const availH = window.innerHeight - bankTopH  - dashFloorH - scrollbarM - 48 - PADDING_OFFSET;
 
   const canvasNatW = AX + Math.max(1, A.total) * CELL_BASE + RAIL_BASE + GAP + DIM_PAD;
-  const canvasNatH = Math.max(1, B.total) * CELL_BASE + RAIL_BASE + DIM_PAD;
+  const canvasNatH = AY + Math.max(1, B.total) * CELL_BASE + RAIL_BASE + DIM_PAD;
 
   const scaleW = availW / canvasNatW;
   const scaleH = availH / canvasNatH;
@@ -739,20 +741,20 @@ function layout() {
   const H = B.total * C;
 
   const canvasW = AX + W + GAP + R + DIM_PAD;
-  const canvasH = R + H + DIM_PAD;
+  const canvasH = AY + R + H + DIM_PAD;
 
   const canvas = document.getElementById('gCanvas');
   canvas.style.width  = canvasW + 'px';
   canvas.style.height = canvasH + 'px';
 
   const topRail = document.getElementById('topRail');
-  topRail.style.top    = '0';
+  topRail.style.top    = AY + 'px';
   topRail.style.left   = AX + 'px';
   topRail.style.height = R + 'px';
   topRail.style.width  = (W || 60) + 'px';
 
   const arrayLeft = AX;
-  const arrayTop  = R;
+  const arrayTop  = AY + R;
   const az = document.getElementById('arrayZone');
   az.style.left   = arrayLeft + 'px';
   az.style.top    = arrayTop  + 'px';
@@ -940,7 +942,7 @@ function placeSqueegee(C, R, A, B) {
   if (sweepState === 'ready' && A.O === 0) promptZero('p1_O', 'record-zero-oo');
 
   const sqHeight = B.O * C;
-  const sqTop    = R + (B.tens * C); 
+  const sqTop    = AY + R + (B.tens * C); 
 
   let sq = document.getElementById('sq-ones');
   if (!sq) {
@@ -1097,7 +1099,7 @@ function placeSqueegee2(C, R, A, B) {
         document.getElementById('gCanvas').appendChild(sq2);
         initSqueegeDrag2(sq2);
     }
-    sq2.style.top = R + 'px';
+    sq2.style.top = (AY + R) + 'px';
     sq2.style.height = (B.tens * C) + 'px';
     sq2.style.width = '6px';
     sq2.style.display = 'block';
@@ -2027,6 +2029,7 @@ function dimPair() {
   const rows = rowsTens ? { from: 0, n: B.tens, val: B.tens, cls: 't' } : { from: B.tens, n: B.O, val: B.O, cls: 'o' };
   // The row label sits beside the rectangle being built: left for the tens columns, right for the ones.
   rows.side = colsTens ? 'left' : 'right';
+  cols.side = rowsTens ? 'top' : 'bottom';
   if (!cols.n || !rows.n) return []; // e.g. 0 x 40: no rectangle to frame
   return [{ axis: 'h', ...cols }, { axis: 'v', ...rows }]
     .map(d => ({ ...d, key: d.axis + '-' + d.cls + (d.side ? '-' + d.side : '') }));
@@ -2065,10 +2068,10 @@ function renderDims() {
     num.style.fontSize = fs + 'px';
     if (d.axis === 'h') {
       el.style.left = (AX + d.from * C) + 'px';  el.style.width  = (d.n * C) + 'px';
-      el.style.top  = (R + H + 8) + 'px';    el.style.height = (DIM_PAD - 16) + 'px';
+      el.style.top  = (d.side === 'top' ? 8 : AY + R + H + 8) + 'px';    el.style.height = (DIM_PAD - 16) + 'px';
     } else {
       el.style.left = (d.side === 'left' ? 8 : AX + W + GAP + R + 8) + 'px'; el.style.width  = (DIM_PAD - 16) + 'px';
-      el.style.top  = (R + d.from * C) + 'px';  el.style.height = (d.n * C) + 'px';
+      el.style.top  = (AY + R + d.from * C) + 'px';  el.style.height = (d.n * C) + 'px';
     }
   });
 }
