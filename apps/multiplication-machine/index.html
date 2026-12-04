@@ -1575,7 +1575,7 @@ function makeSrc(kind, axis) {
 
 document.getElementById('binO').addEventListener('click', e => {
   if (binOnes >= 10 && !sweepState.includes('record-ones')) {
-    const tgt = e.target.closest('.ready-to-fuse');
+    const tgt = e.target.closest('.ready-to-fuse') || e.currentTarget.querySelector('.ready-to-fuse');
     if (tgt) {
         const blocks = Array.from(document.getElementById('binO').querySelectorAll('.cube'));
         const idx = blocks.indexOf(tgt);
@@ -1601,7 +1601,7 @@ document.getElementById('binO').addEventListener('click', e => {
 
 document.getElementById('binT').addEventListener('click', e => {
   if (binTens >= 10 && sweepState !== 'record-carry-oo' && sweepState !== 'record-tens-to' && sweepState !== 'record-tens-ot') {
-    const tgt = e.target.closest('.ready-to-fuse');
+    const tgt = e.target.closest('.ready-to-fuse') || e.currentTarget.querySelector('.ready-to-fuse');
     if (tgt) {
         const blocks = Array.from(document.getElementById('binT').querySelectorAll('.ten-bar, .ten-bar-v'));
         const idx = blocks.indexOf(tgt);
@@ -1646,7 +1646,7 @@ document.getElementById('binT').addEventListener('click', e => {
 
 document.getElementById('binH').addEventListener('click', e => {
   if (binHundreds >= 10 && sweepState !== 'record-hundreds-to' && sweepState !== 'record-carry-ot' && sweepState !== 'record-hundreds-tt') {
-    const tgt = e.target.closest('.ready-to-fuse');
+    const tgt = e.target.closest('.ready-to-fuse') || e.currentTarget.querySelector('.ready-to-fuse');
     if (tgt) {
         const blocks = Array.from(document.getElementById('binH').querySelectorAll('.hundred-flat'));
         const idx = blocks.indexOf(tgt);
