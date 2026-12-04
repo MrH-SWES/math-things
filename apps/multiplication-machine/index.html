@@ -298,6 +298,11 @@
       background: var(--surface); padding: 2px 8px;
     }
     .dim-v .dim-num { padding: 8px 0; }
+    .dim.zero-why .dim-zero { display: inline-block; animation: dimZero 1s ease-in-out infinite alternate; }
+    @keyframes dimZero {
+      0%   { color: inherit; transform: scale(1); }
+      100% { color: var(--ones); transform: scale(1.25); text-shadow: 0 0 10px rgba(220,20,60,.35); }
+    }
 
     /* ══════════════════════════════════════
        QUADRANT fills & ghost labels
@@ -1023,29 +1028,13 @@ function initSqueegeDrag(sq) {
 // ==========================================
 // PHASE 2: ZERO LOCK & SQUEEGEE (Blue)
 // ==========================================
+// Row 1 done. Row 2 (multiplying by the tens) starts straight with its sweep: its 0 is
+// written later, from the ones bin that stays empty, not as a rule up front.
 function triggerZeroLock() {
-    const B = factorB();
-    if (B.T > 0) {
-        sweepState = 'record-zero-2';
-        const z = document.getElementById('p2_0');
-        z.textContent = '0';
-        z.style.opacity = '0.3';
-        z.classList.add('zero-pulse');
-        document.getElementById('pp2').classList.add('lit');
-        document.getElementById('dashDrawer').classList.remove('open');
-    } else {
-        startSumPhase();
-    }
+    if (factorB().T > 0) startPhase2();
+    else startSumPhase();
 }
 
-document.getElementById('p2_0').addEventListener('click', function() {
-    if (sweepState === 'record-zero-2') {
-        this.classList.remove('zero-pulse');
-        this.style.opacity = '1';
-        _popAD('p2_0', 0, 'zero');
-        startPhase2();
-    }
-});
 
 // A partial product with nothing in it: show a pulsing 0 the student taps to record.
 const SQ1_ACTIVE = ['ready', 'sweeping-oo', 'harvested-oo', 'sweeping-to'];
@@ -1074,25 +1063,10 @@ document.getElementById('p1_O').addEventListener('click', function() {
     }
 });
 
-document.getElementById('p2_T').addEventListener('click', function() {
-    if (sweepState !== 'record-zero-ot') return;
-    this.classList.remove('zero-pulse');
-    _popAD('p2_T', 0, 't');
-    sweepState = 'harvested-ot';
-    const sq2 = document.getElementById('sq-tens');
-    if (sq2) { sq2.classList.remove('locked'); sq2.style.pointerEvents = 'auto'; sq2.classList.add('pulsing'); }
-});
-
 function startPhase2() {
     const A = factorA(), B = factorB(), C = cp(), R = rp();
     document.getElementById('dashDrawer').classList.remove('open');
-    
-    // Shift tray Right!
-    const onesGroup = document.getElementById('groupO');
-    if (onesGroup) {
-        const shiftVal = onesGroup.offsetWidth + 20; 
-        document.getElementById('dashDrawer').style.setProperty('--tray-shift', shiftVal + 'px');
-    }
+    // The ones bin stays in view for row 2: it staying empty is why the 0 is there.
 
     if (B.T > 0) {
         // Row 1's carry is used up — fade and strike it, like crossing it out on paper.
@@ -1101,7 +1075,12 @@ function startPhase2() {
         sweepState = 'ready-2';
         sweepX2 = A.total * C;
         document.getElementById('pp2').classList.add('lit');
-        if (A.O === 0) promptZero('p2_T', 'record-zero-ot');
+        if (A.O === 0) {
+            // Nothing to sweep in the ones column: both the ones and tens bins are empty. Record them.
+            sweepState = 'record-ones-ot';
+            document.getElementById('binO').classList.add('record-pulse');
+            document.getElementById('dashDrawer').classList.add('open');
+        }
         placeSqueegee2(C, R, A, B);
     } else {
         startSumPhase();
@@ -1529,7 +1508,7 @@ function checkOverflows() {
   } else if (sweepState === 'regrouping-to' && !anyOverflow) {
     sweepState = 'record-tens-to'; document.getElementById('binT').classList.add('record-pulse');
   } else if (sweepState === 'regrouping-ot' && !anyOverflow) {
-    sweepState = 'record-tens-ot'; document.getElementById('binT').classList.add('record-pulse');
+    sweepState = 'record-ones-ot'; document.getElementById('binO').classList.add('record-pulse');
   } else if (sweepState === 'regrouping-tt' && !anyOverflow) {
     sweepState = 'record-hundreds-tt'; document.getElementById('binH').classList.add('record-pulse');
   }
@@ -1728,6 +1707,15 @@ document.getElementById('binO').addEventListener('click', e => {
         const rowStart = Math.floor(idx / 10) * 10;
         triggerRegroup(document.getElementById('binO'), 'ones', blocks.slice(rowStart, rowStart + 10));
     }
+  }
+  else if (sweepState === 'record-ones-ot') {
+    // Times tens, every piece is a ten or bigger: the ones bin is empty, so row 2's ones digit is 0.
+    document.getElementById('binO').classList.remove('record-pulse');
+    _popAD('p2_0', binOnes, 'o');
+    document.getElementById('pp2').classList.add('lit');
+    sweepState = 'record-tens-ot';
+    document.getElementById('binT').classList.add('record-pulse');
+    document.getElementById('dashDrawer').classList.add('open');
   }
   else if (sweepState === 'record-ones-oo') {
     document.getElementById('binO').classList.remove('record-pulse');
@@ -2023,7 +2011,7 @@ document.documentElement.style.setProperty('--zoom', 1);
 const DIM_STATES = {
   oo: ['sweeping-oo', 'stopped-oo', 'regrouping-oo', 'record-ones-oo', 'record-carry-oo'],
   to: ['sweeping-to', 'stopped-to', 'regrouping-to', 'record-tens-to', 'record-hundreds-to'],
-  ot: ['sweeping-ot', 'stopped-ot', 'regrouping-ot', 'record-tens-ot', 'record-carry-ot'],
+  ot: ['sweeping-ot', 'stopped-ot', 'regrouping-ot', 'record-ones-ot', 'record-tens-ot', 'record-carry-ot'],
   tt: ['sweeping-tt', 'stopped-tt', 'regrouping-tt', 'record-hundreds-tt', 'record-thousands-tt'],
 };
 function dimPair() {
@@ -2039,8 +2027,8 @@ function dimPair() {
   const rows = rowsTens ? { from: 0, n: B.tens, val: B.tens, cls: 't' } : { from: B.tens, n: B.O, val: B.O, cls: 'o' };
   // The row label sits beside the rectangle being built: left for the tens columns, right for the ones.
   rows.side = colsTens ? 'left' : 'right';
+  if (!cols.n || !rows.n) return []; // e.g. 0 x 40: no rectangle to frame
   return [{ axis: 'h', ...cols }, { axis: 'v', ...rows }]
-    .filter(d => d.n > 0)
     .map(d => ({ ...d, key: d.axis + '-' + d.cls + (d.side ? '-' + d.side : '') }));
 }
 
@@ -2071,7 +2059,9 @@ function renderDims() {
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
     }
     const num = el.querySelector('.dim-num');
-    num.textContent = d.val;
+    // Tens values end in a 0 that can pulse with the empty ones bin (the "why" of row 2's 0).
+    num.innerHTML = d.cls === 't' ? `${d.val / 10}<span class="dim-zero">0</span>` : String(d.val);
+    el.classList.toggle('zero-why', d.axis === 'v' && d.cls === 't' && sweepState === 'record-ones-ot');
     num.style.fontSize = fs + 'px';
     if (d.axis === 'h') {
       el.style.left = (AX + d.from * C) + 'px';  el.style.width  = (d.n * C) + 'px';
