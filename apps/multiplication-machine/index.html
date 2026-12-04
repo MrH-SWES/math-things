@@ -18,6 +18,9 @@
 
       --spring: cubic-bezier(0.34,1.56,0.64,1);
 
+      /* Algorithm pane — the written record is the point, so it gets room */
+      --alg-w: clamp(260px, 26vw, 360px);
+
       /* Colors (Base) */
       --thousands: #4CBB17; /* Green */
       --hundreds:  #FFD700; /* Gold */
@@ -442,34 +445,36 @@
        ALGORITHM PANEL
     ══════════════════════════════════════ */
     .alg-panel {
-      width: 170px; flex-shrink: 0; background: var(--glass); backdrop-filter: blur(24px);
+      width: var(--alg-w); flex-shrink: 0; background: var(--glass); backdrop-filter: blur(24px);
       -webkit-backdrop-filter: blur(24px); border-left: 1.5px solid var(--border);
-      display: flex; flex-direction: column; align-items: flex-end; padding: 24px 16px; overflow-y: auto;
+      display: flex; flex-direction: column; padding: 32px 28px; overflow-y: auto;
     }
-    .alg-problem { width: 100%; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin-bottom: 4px; }
-    .carry-row { margin-bottom: -6px; min-height: 20px; }
+    /* The problem sits centered in the pane at its own width, like on paper */
+    .alg-stack { margin: auto; width: max-content; display: flex; flex-direction: column; align-items: flex-end; }
+    .alg-problem { width: 100%; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-bottom: 6px; }
+    .carry-row { margin-bottom: 0; min-height: 24px; }
     .ad.carry { height: 20px; line-height: 20px; font-size: 1.2rem; }
     .alg-row { display:flex; align-items:baseline; gap:0; }
-    .alg-sym { font-size:1.9rem; font-weight:900; color:var(--text-light); line-height:42px; margin-right:2px; }
-    .ad { width:30px; height:42px; text-align:center; line-height:42px; font-size:2.3rem; font-weight:800; letter-spacing:-0.04em; border-radius:8px; }
+    .alg-sym { font-size:2.2rem; font-weight:900; color:var(--text-light); line-height:54px; margin-right:10px; }
+    .ad { width:42px; height:54px; text-align:center; line-height:54px; font-size:2.9rem; font-weight:800; letter-spacing:-0.04em; border-radius:8px; }
     .ad.t   { color:var(--tens); } .ad.o   { color:var(--ones); } .ad.h   { color:var(--hundreds); } .ad.th  { color:var(--thousands); }
     .ad.pop { animation:dPop .35s var(--spring) both; }
     .ad.spent { opacity:.25; text-decoration:line-through; text-decoration-thickness:3px; transition:opacity .4s; }
     @keyframes dPop { 0% { transform:scale(.5) translateY(8px); opacity:0; } 100% { transform:scale(1)  translateY(0);   opacity:1; } }
-    .alg-line { height:2.5px; background:var(--text-main); width:100%; border-radius:2px; margin:5px 0 4px; }
+    .alg-line { height:3px; background:var(--text-main); width:calc(100% + 16px); margin-right:-8px; border-radius:2px; margin-top:10px; margin-bottom:12px; }
     
-    .pp-section { width:100%; display:flex; flex-direction:column; gap:1px; margin-bottom:4px; }
+    .pp-section { width:100%; display:flex; flex-direction:column; gap:6px; margin-bottom:6px; }
     .pp-row { display:flex; align-items:baseline; justify-content:flex-end; gap:0; opacity:.12; transition:opacity .4s; }
     .pp-row.lit { opacity:1; }
-    .pd { width:30px; height:42px; text-align:center; line-height:42px; font-size:2.3rem; font-weight:800; letter-spacing:-0.04em; color:var(--text-main); border-radius:8px; }
+    .pd { width:42px; height:54px; text-align:center; line-height:54px; font-size:2.9rem; font-weight:800; letter-spacing:-0.04em; color:var(--text-main); border-radius:8px; }
     .pd.zero { color:var(--text-light); transition: opacity 0.3s; } 
     .pd.pop  { animation:dPop .35s var(--spring) both; }
     
-    .sum-line { height:2.5px; background:var(--text-main); width:100%; border-radius:2px; margin:4px 0; opacity:.12; transition:opacity .4s; }
+    .sum-line { height:3px; background:var(--text-main); width:calc(100% + 16px); margin-right:-8px; border-radius:2px; margin-top:10px; margin-bottom:12px; opacity:.12; transition:opacity .4s; }
     .sum-line.lit { opacity:1; }
-    .total-row { display:flex; align-items:baseline; justify-content:flex-end; gap:0; opacity:.12; transition:opacity .4s; margin-bottom:20px; }
+    .total-row { display:flex; align-items:baseline; justify-content:flex-end; gap:0; opacity:.12; transition:opacity .4s; margin-bottom:0; }
     .total-row.lit { opacity:1; }
-    .td { width:30px; height:50px; text-align:center; line-height:50px; font-size:2.8rem; font-weight:900; letter-spacing:-0.04em; color:var(--text-main); border-radius:8px; transition: background 0.2s, transform 0.2s; }
+    .td { width:42px; height:62px; text-align:center; line-height:62px; font-size:3.3rem; font-weight:900; letter-spacing:-0.04em; color:var(--text-main); border-radius:8px; transition: background 0.2s, transform 0.2s; }
     .td.pop { animation:dPop .5s var(--spring) both; }
 
     /* Zero and Sum Pulses */
@@ -486,7 +491,7 @@
 
     .watermark { position:fixed; bottom:auto; top:16px; left:16px; font-weight:900; font-size:.8rem; letter-spacing:-0.05em; color:var(--text-light); pointer-events:none; z-index:100; }
     .wbead { width:.2em; height:.2em; border-radius:50%; display:inline-block; margin-left:.04em; margin-bottom:.07em; background:linear-gradient(135deg,#e0e0e0,#a0a0a0,#d0d0d0); box-shadow:0 1px 3px rgba(0,0,0,.2); }
-    .zoom-pill { position:fixed; bottom:8px; right:212px; display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--border); border-radius:99px; padding:4px 12px; box-shadow:0 2px 8px rgba(0,0,0,.07); z-index:50; }
+    .zoom-pill { position:fixed; bottom:8px; right:calc(var(--alg-w) + 42px); display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--border); border-radius:99px; padding:4px 12px; box-shadow:0 2px 8px rgba(0,0,0,.07); z-index:50; }
     .zoom-pill svg { color:var(--text-light); }
     .zoom-slider { width:72px; cursor:pointer; accent-color:var(--accent); }
   </style>
@@ -536,6 +541,7 @@
     <div class="alg-lock-overlay" id="algLock">
       <div class="alg-lock-icon">🔒</div>
     </div>
+    <div class="alg-stack">
     <div class="alg-problem">
       <div class="alg-row carry-row">
         <div class="ad carry h" id="c_H"></div>
@@ -573,6 +579,7 @@
       <div class="td" id="t_H"></div>
       <div class="td" id="t_T"></div>
       <div class="td" id="t_O"></div>
+    </div>
     </div>
   </div>
 </div>
@@ -621,7 +628,7 @@ function triggerAutoZoom() {
   const A = factorA(), B = factorB();
   if (!A.total && !B.total) return;
 
-  const algPanelW   = 170;
+  const algPanelW   = document.querySelector('.alg-panel').offsetWidth || 260;
   const bankTopH    = 60;
   const bankRightW  = 60;
   const dashFloorH  = 32; 
