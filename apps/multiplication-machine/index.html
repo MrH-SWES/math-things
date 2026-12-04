@@ -1565,7 +1565,8 @@ function triggerRegroup(binEl, binType, rowBlocks) {
   } else return;
 
   if (rowBlocks && rowBlocks.length === 10) {
-      rowBlocks.forEach(b => { b.style.opacity = '0'; b.classList.remove('ready-to-fuse'); });
+      // Drop the settle animation too: its fill holds opacity at 1, so the ten never faded.
+      rowBlocks.forEach(b => { b.classList.remove('ready-to-fuse', 'block-settle'); b.style.animation = 'none'; b.style.opacity = '0'; });
   } else {
       rebuildBinDOM(binEl, binType);
   }
