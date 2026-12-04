@@ -95,6 +95,34 @@
       z-index: 10;
     }
 
+    /* Typed problem: sits in the top bar, directly above the algorithm pane */
+    .bank-top { position: relative; }
+    .type-problem {
+      position: absolute; right: 0; top: 0; height: 60px; width: var(--alg-w); z-index: 11;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .type-pill {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--bg); border: 1.5px solid var(--border); border-radius: 99px;
+      padding: 4px 6px 4px 14px; transition: border-color .15s, box-shadow .15s;
+    }
+    .type-pill:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(0,122,255,.12); }
+    .type-pill input {
+      width: 2.1ch; border: none; background: transparent; outline: none;
+      font-family: 'Lexend', sans-serif; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.03em;
+      color: var(--text-main); text-align: center; -webkit-user-select: text; user-select: text;
+    }
+    .type-pill .x { font-size: 1.2rem; font-weight: 900; color: var(--text-light); }
+    .type-go {
+      width: 32px; height: 32px; border-radius: 50%; border: none; cursor: pointer;
+      background: var(--text-main); color: #fff; display: flex; align-items: center; justify-content: center;
+      margin-left: 4px; transition: transform .15s var(--spring), opacity .15s;
+    }
+    .type-go:active { transform: scale(.9); }
+    .type-go:disabled { opacity: .2; cursor: default; }
+    .type-pill.nope { animation: nope .32s ease; }
+    @keyframes nope { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
     /* main row: canvas-side + alg-panel */
     .main-row {
       flex: 1;
@@ -499,6 +527,16 @@
 <body>
 
 <div class="bank-top" id="bankTop"></div>
+<div class="type-problem" id="typeProblem">
+  <div class="type-pill" id="typePill">
+    <input id="typeA" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Top factor">
+    <span class="x">×</span>
+    <input id="typeB" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Bottom factor">
+    <button class="type-go" id="typeGo" aria-label="Build" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>
+    </button>
+  </div>
+</div>
 <div class="main-row">
   <div class="canvas-side">
     <div class="grid-row">
@@ -697,6 +735,7 @@ function layout() {
   renderTopRail(C, R, A);
   renderRightRail(C, R, B);
   updateAlg(A, B);
+  syncTyped();
   
   placeSqueegee(C, R, A, B);
   renderSweepFill(C, A, B);
@@ -1829,6 +1868,86 @@ function resetWork(clearFactors) {
     document.getElementById('pp1').classList.remove('lit');
     document.getElementById('pp2').classList.remove('lit');
     updateBinCounts();
+}
+
+// ── Typed problem: type the factors, the blocks build themselves ──
+const typeA = document.getElementById('typeA');
+const typeB = document.getElementById('typeB');
+const typeGo = document.getElementById('typeGo');
+const splitPlaces = n => [...Array(Math.floor(n / 10)).fill(10), ...Array(n % 10).fill(1)];
+const typedVal = el => { const n = parseInt(el.value, 10); return n >= 1 && n <= 99 ? n : 0; };
+const refreshGo = () => { typeGo.disabled = !(typedVal(typeA) && typedVal(typeB)); };
+
+function buildFromTyped() {
+  const a = typedVal(typeA), b = typedVal(typeB);
+  if (!a || !b) {
+    const pill = document.getElementById('typePill');
+    pill.classList.remove('nope'); void pill.offsetWidth; pill.classList.add('nope');
+    (a ? typeB : typeA).focus();
+    return;
+  }
+  closePad();
+  typeA.blur(); typeB.blur();
+  topSegs = splitPlaces(a);
+  rightSegs = splitPlaces(b);
+  resetWork(true);
+  triggerAutoZoom();
+  layout();
+}
+
+// The shared on-screen number pad (math-things-home.js) opens on these fields.
+// Close it once the problem is built, and let its ✓ key build the problem.
+let closingPad = false;
+function closePad() {
+  const pad = document.getElementById('math-things-number-pad');
+  if (!pad || pad.hidden) return;
+  closingPad = true;
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  closingPad = false;
+}
+function hookPadDone() {
+  const pad = document.getElementById('math-things-number-pad');
+  const done = pad && pad.shadowRoot && pad.shadowRoot.querySelector('[data-action="done"]');
+  if (!done) return;
+  done.addEventListener('pointerdown', () => {
+    const el = document.activeElement;
+    if (el !== typeA && el !== typeB) return;
+    setTimeout(() => { if (el === typeA && !typedVal(typeB)) typeB.focus(); else buildFromTyped(); }, 0);
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(hookPadDone, 0));
+else setTimeout(hookPadDone, 0);
+
+[typeA, typeB].forEach(el => {
+  el.addEventListener('input', () => {
+    el.value = el.value.replace(/\D/g, '').slice(0, 2);
+    if (!closingPad && el === typeA && el.value.length === 2 && document.activeElement === typeA) { typeB.focus(); typeB.select(); }
+    refreshGo();
+  });
+  el.addEventListener('focus', () => el.select());
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (el === typeA && !typedVal(typeB)) typeB.focus(); else buildFromTyped();
+    } else if (e.key === 'Escape') {
+      el.blur(); syncTyped();
+    } else if (e.key === 'Backspace' && el === typeB && el.value === '') {
+      typeA.focus();
+    }
+  });
+  el.addEventListener('blur', () => setTimeout(() => {
+    if (document.activeElement !== typeA && document.activeElement !== typeB) syncTyped();
+  }, 0));
+});
+typeGo.addEventListener('mousedown', e => e.preventDefault()); // keep the half-typed fields
+typeGo.addEventListener('click', buildFromTyped);
+
+// Fields always show what the blocks say (unless someone is typing).
+function syncTyped() {
+  if (document.activeElement === typeA || document.activeElement === typeB) return;
+  const a = totalTop(), b = totalRight();
+  typeA.value = a || ''; typeB.value = b || '';
+  refreshGo();
 }
 
 document.getElementById('zoomSlider').addEventListener('input', e => {
