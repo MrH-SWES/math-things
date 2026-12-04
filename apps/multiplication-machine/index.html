@@ -454,6 +454,7 @@
     .ad { width:30px; height:42px; text-align:center; line-height:42px; font-size:2.3rem; font-weight:800; letter-spacing:-0.04em; border-radius:8px; }
     .ad.t   { color:var(--tens); } .ad.o   { color:var(--ones); } .ad.h   { color:var(--hundreds); } .ad.th  { color:var(--thousands); }
     .ad.pop { animation:dPop .35s var(--spring) both; }
+    .ad.spent { opacity:.25; text-decoration:line-through; text-decoration-thickness:3px; transition:opacity .4s; }
     @keyframes dPop { 0% { transform:scale(.5) translateY(8px); opacity:0; } 100% { transform:scale(1)  translateY(0);   opacity:1; } }
     .alg-line { height:2.5px; background:var(--text-main); width:100%; border-radius:2px; margin:5px 0 4px; }
     
@@ -975,6 +976,9 @@ function startPhase2() {
     }
 
     if (B.T > 0) {
+        // Row 1's carry is used up — fade and strike it, like crossing it out on paper.
+        const c1 = document.getElementById('c_T');
+        if (c1 && c1.textContent) c1.classList.add('spent');
         sweepState = 'ready-2';
         sweepX2 = A.total * C;
         document.getElementById('pp2').classList.add('lit');
