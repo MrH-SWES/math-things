@@ -664,7 +664,8 @@
 function cp() { return 36 * parseFloat(document.documentElement.style.getPropertyValue('--zoom') || 1); }
 function rp() { return cp(); }
 const GAP = 8; 
-const DIM_PAD = 56; // canvas margin below the grid and right of the right rail, where the dimension labels sit
+const DIM_PAD = 56; // canvas margin left of the grid, below it, and right of the right rail, where the dimension labels sit
+const AX = DIM_PAD;  // x where the grid (and top rail) start inside the canvas
 
 let topSegs   = [];
 let rightSegs = [];
@@ -707,7 +708,7 @@ function triggerAutoZoom() {
   const availW = window.innerWidth  - algPanelW - bankRightW - scrollbarM - 48 - PADDING_OFFSET;
   const availH = window.innerHeight - bankTopH  - dashFloorH - scrollbarM - 48 - PADDING_OFFSET;
 
-  const canvasNatW = Math.max(1, A.total) * CELL_BASE + RAIL_BASE + GAP + DIM_PAD;
+  const canvasNatW = AX + Math.max(1, A.total) * CELL_BASE + RAIL_BASE + GAP + DIM_PAD;
   const canvasNatH = Math.max(1, B.total) * CELL_BASE + RAIL_BASE + DIM_PAD;
 
   const scaleW = availW / canvasNatW;
@@ -727,7 +728,7 @@ function layout() {
   const W = A.total * C;
   const H = B.total * C;
 
-  const canvasW = W + GAP + R + DIM_PAD;
+  const canvasW = AX + W + GAP + R + DIM_PAD;
   const canvasH = R + H + DIM_PAD;
 
   const canvas = document.getElementById('gCanvas');
@@ -736,11 +737,11 @@ function layout() {
 
   const topRail = document.getElementById('topRail');
   topRail.style.top    = '0';
-  topRail.style.left   = '0';
+  topRail.style.left   = AX + 'px';
   topRail.style.height = R + 'px';
   topRail.style.width  = (W || 60) + 'px';
 
-  const arrayLeft = 0;
+  const arrayLeft = AX;
   const arrayTop  = R;
   const az = document.getElementById('arrayZone');
   az.style.left   = arrayLeft + 'px';
@@ -756,7 +757,7 @@ function layout() {
 
   const rightRail = document.getElementById('rightRail');
   rightRail.style.top   = arrayTop + 'px';
-  rightRail.style.left  = (W + GAP) + 'px';
+  rightRail.style.left  = (AX + W + GAP) + 'px';
   rightRail.style.width = R + 'px';
   rightRail.style.height= (H || 60) + 'px';
 
@@ -946,7 +947,7 @@ function placeSqueegee(C, R, A, B) {
       sq.style.height = sqHeight + 'px';
       sq.style.width  = '6px';
       sq.style.display = 'block';
-      sq.style.left = (sweepX - 3) + 'px';
+      sq.style.left = (AX + sweepX - 3) + 'px';
       const locked = !SQ1_ACTIVE.includes(sweepState);
       sq.classList.toggle('locked', locked);
       sq.classList.toggle('pulsing', sweepState === 'ready' || sweepState === 'harvested-oo');
@@ -1115,7 +1116,7 @@ function placeSqueegee2(C, R, A, B) {
     sq2.style.height = (B.tens * C) + 'px';
     sq2.style.width = '6px';
     sq2.style.display = 'block';
-    sq2.style.left = (sweepX2 - 3) + 'px';
+    sq2.style.left = (AX + sweepX2 - 3) + 'px';
     
     const locked2 = !SQ2_ACTIVE.includes(sweepState);
     sq2.classList.toggle('locked', locked2);
@@ -1152,7 +1153,7 @@ function initSqueegeDrag2(sq2) {
             } else { sweepState = 'sweeping-tt'; }
         }
         sweepX2 = newX; renderSweepFill2(C, A, B);
-        sq2.style.left = (sweepX2 - 3) + 'px';
+        sq2.style.left = (AX + sweepX2 - 3) + 'px';
     };
     
     const onEnd = () => {
@@ -1171,9 +1172,9 @@ function initSqueegeDrag2(sq2) {
 
 function updateSqPosition() {
   const sq = document.getElementById('sq-ones');
-  if (sq) sq.style.left = (sweepX - 3) + 'px';
+  if (sq) sq.style.left = (AX + sweepX - 3) + 'px';
   const sq2 = document.getElementById('sq-tens');
-  if (sq2) sq2.style.left = (sweepX2 - 3) + 'px';
+  if (sq2) sq2.style.left = (AX + sweepX2 - 3) + 'px';
 }
 
 const makeBlockWrapper = (cls, left, top, w, h, blockType, count, cols, fullW) => {
@@ -2008,9 +2009,11 @@ function dimPair() {
   const rowsTens = q === 'ot' || q === 'tt';
   const cols = colsTens ? { from: 0, n: A.tens, val: A.tens, cls: 't' } : { from: A.tens, n: A.O, val: A.O, cls: 'o' };
   const rows = rowsTens ? { from: 0, n: B.tens, val: B.tens, cls: 't' } : { from: B.tens, n: B.O, val: B.O, cls: 'o' };
+  // The row label sits beside the rectangle being built: left for the tens columns, right for the ones.
+  rows.side = colsTens ? 'left' : 'right';
   return [{ axis: 'h', ...cols }, { axis: 'v', ...rows }]
     .filter(d => d.n > 0)
-    .map(d => ({ ...d, key: d.axis + '-' + d.cls }));
+    .map(d => ({ ...d, key: d.axis + '-' + d.cls + (d.side ? '-' + d.side : '') }));
 }
 
 const dimEls = {};
@@ -2043,10 +2046,10 @@ function renderDims() {
     num.textContent = d.val;
     num.style.fontSize = fs + 'px';
     if (d.axis === 'h') {
-      el.style.left = (d.from * C) + 'px';  el.style.width  = (d.n * C) + 'px';
+      el.style.left = (AX + d.from * C) + 'px';  el.style.width  = (d.n * C) + 'px';
       el.style.top  = (R + H + 8) + 'px';    el.style.height = (DIM_PAD - 16) + 'px';
     } else {
-      el.style.left = (W + GAP + R + 8) + 'px'; el.style.width  = (DIM_PAD - 16) + 'px';
+      el.style.left = (d.side === 'left' ? 8 : AX + W + GAP + R + 8) + 'px'; el.style.width  = (DIM_PAD - 16) + 'px';
       el.style.top  = (R + d.from * C) + 'px';  el.style.height = (d.n * C) + 'px';
     }
   });
