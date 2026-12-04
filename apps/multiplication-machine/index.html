@@ -272,6 +272,34 @@
     }
 
     /* ══════════════════════════════════════
+       DIMENSION LABELS — the pair being multiplied right now
+    ══════════════════════════════════════ */
+    .dim {
+      position: absolute; pointer-events: none; z-index: 5;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity .35s ease;
+    }
+    .dim.show { opacity: 1; }
+    .dim.o { color: var(--ones); }
+    .dim.t { color: var(--tens); }
+    .dim-line { position: absolute; opacity: .4; }
+    .dim-h .dim-line {
+      left: 1px; right: 1px; top: 50%; height: 12px; transform: translateY(-50%);
+      border-left: 2px solid currentColor; border-right: 2px solid currentColor;
+      background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+    }
+    .dim-v .dim-line {
+      top: 1px; bottom: 1px; left: 50%; width: 12px; transform: translateX(-50%);
+      border-top: 2px solid currentColor; border-bottom: 2px solid currentColor;
+      background: linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+    }
+    .dim-num {
+      position: relative; font-weight: 900; letter-spacing: -0.04em; line-height: 1;
+      background: var(--surface); padding: 2px 8px;
+    }
+    .dim-v .dim-num { padding: 8px 0; }
+
+    /* ══════════════════════════════════════
        QUADRANT fills & ghost labels
     ══════════════════════════════════════ */
     .sweep-fill { position: absolute; pointer-events: none; }
@@ -636,6 +664,7 @@
 function cp() { return 36 * parseFloat(document.documentElement.style.getPropertyValue('--zoom') || 1); }
 function rp() { return cp(); }
 const GAP = 8; 
+const DIM_PAD = 56; // canvas margin below the grid and right of the right rail, where the dimension labels sit
 
 let topSegs   = [];
 let rightSegs = [];
@@ -678,8 +707,8 @@ function triggerAutoZoom() {
   const availW = window.innerWidth  - algPanelW - bankRightW - scrollbarM - 48 - PADDING_OFFSET;
   const availH = window.innerHeight - bankTopH  - dashFloorH - scrollbarM - 48 - PADDING_OFFSET;
 
-  const canvasNatW = Math.max(1, A.total) * CELL_BASE + RAIL_BASE + GAP + 32;
-  const canvasNatH = Math.max(1, B.total) * CELL_BASE + RAIL_BASE + 32;
+  const canvasNatW = Math.max(1, A.total) * CELL_BASE + RAIL_BASE + GAP + DIM_PAD;
+  const canvasNatH = Math.max(1, B.total) * CELL_BASE + RAIL_BASE + DIM_PAD;
 
   const scaleW = availW / canvasNatW;
   const scaleH = availH / canvasNatH;
@@ -698,8 +727,8 @@ function layout() {
   const W = A.total * C;
   const H = B.total * C;
 
-  const canvasW = W + GAP + R + 32;
-  const canvasH = R + H + 32;
+  const canvasW = W + GAP + R + DIM_PAD;
+  const canvasH = R + H + DIM_PAD;
 
   const canvas = document.getElementById('gCanvas');
   canvas.style.width  = canvasW + 'px';
@@ -1959,6 +1988,78 @@ document.getElementById('drawerHandle').addEventListener('click', () => {
 });
 
 document.documentElement.style.setProperty('--zoom', 1);
+// ── Dimension labels: while a partial product is being worked, label the
+// columns and rows it covers (7 and 8, or 40 and 8, ...) in place colors.
+// They appear when the sweep starts and fade when the next one begins.
+const DIM_STATES = {
+  oo: ['sweeping-oo', 'stopped-oo', 'regrouping-oo', 'record-ones-oo', 'record-carry-oo'],
+  to: ['sweeping-to', 'stopped-to', 'regrouping-to', 'record-tens-to', 'record-hundreds-to'],
+  ot: ['sweeping-ot', 'stopped-ot', 'regrouping-ot', 'record-tens-ot', 'record-carry-ot'],
+  tt: ['sweeping-tt', 'stopped-tt', 'regrouping-tt', 'record-hundreds-tt', 'record-thousands-tt'],
+};
+function dimPair() {
+  const A = factorA(), B = factorB();
+  if (!A.total || !B.total) return [];
+  let q = Object.keys(DIM_STATES).find(k => DIM_STATES[k].includes(sweepState));
+  if (!q) return [];
+  // One-digit top factor: the tens/hundreds recorded after the ones still belong to that same pair.
+  if (A.T === 0) q = q === 'to' ? 'oo' : q === 'tt' ? 'ot' : q;
+  const colsTens = q === 'to' || q === 'tt';
+  const rowsTens = q === 'ot' || q === 'tt';
+  const cols = colsTens ? { from: 0, n: A.tens, val: A.tens, cls: 't' } : { from: A.tens, n: A.O, val: A.O, cls: 'o' };
+  const rows = rowsTens ? { from: 0, n: B.tens, val: B.tens, cls: 't' } : { from: B.tens, n: B.O, val: B.O, cls: 'o' };
+  return [{ axis: 'h', ...cols }, { axis: 'v', ...rows }]
+    .filter(d => d.n > 0)
+    .map(d => ({ ...d, key: d.axis + '-' + d.cls }));
+}
+
+const dimEls = {};
+function renderDims() {
+  const canvas = document.getElementById('gCanvas');
+  const C = cp(), R = rp(), A = factorA(), B = factorB();
+  const W = A.total * C, H = B.total * C;
+  const want = dimPair();
+  const keys = new Set(want.map(d => d.key));
+
+  Object.keys(dimEls).forEach(k => {
+    if (keys.has(k)) return;
+    const el = dimEls[k]; delete dimEls[k];
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 400);
+  });
+
+  const fs = Math.round(Math.max(20, Math.min(30, C * 0.9)));
+  want.forEach(d => {
+    let el = dimEls[d.key];
+    if (!el) {
+      el = document.createElement('div');
+      el.className = `dim dim-${d.axis} ${d.cls}`;
+      el.innerHTML = '<span class="dim-line"></span><span class="dim-num"></span>';
+      canvas.appendChild(el);
+      dimEls[d.key] = el;
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
+    }
+    const num = el.querySelector('.dim-num');
+    num.textContent = d.val;
+    num.style.fontSize = fs + 'px';
+    if (d.axis === 'h') {
+      el.style.left = (d.from * C) + 'px';  el.style.width  = (d.n * C) + 'px';
+      el.style.top  = (R + H + 8) + 'px';    el.style.height = (DIM_PAD - 16) + 'px';
+    } else {
+      el.style.left = (W + GAP + R + 8) + 'px'; el.style.width  = (DIM_PAD - 16) + 'px';
+      el.style.top  = (R + d.from * C) + 'px';  el.style.height = (d.n * C) + 'px';
+    }
+  });
+}
+
+// sweepState changes in many places; watch it (and size) instead of threading calls everywhere.
+let _dimKey = '';
+(function watchDims() {
+  const k = sweepState + '|' + cp() + '|' + totalTop() + '|' + totalRight();
+  if (k !== _dimKey) { _dimKey = k; renderDims(); }
+  requestAnimationFrame(watchDims);
+})();
+
 buildBanks(); triggerAutoZoom(); layout();
 </script>
   <script src="../../math-things-home.js"></script>
