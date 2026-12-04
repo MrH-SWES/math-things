@@ -452,7 +452,7 @@
     .alg-row { display:flex; align-items:baseline; gap:0; }
     .alg-sym { font-size:1.9rem; font-weight:900; color:var(--text-light); line-height:42px; margin-right:2px; }
     .ad { width:30px; height:42px; text-align:center; line-height:42px; font-size:2.3rem; font-weight:800; letter-spacing:-0.04em; border-radius:8px; }
-    .ad.t   { color:var(--tens); } .ad.o   { color:var(--ones); } .ad.h   { color:var(--hundreds); }
+    .ad.t   { color:var(--tens); } .ad.o   { color:var(--ones); } .ad.h   { color:var(--hundreds); } .ad.th  { color:var(--thousands); }
     .ad.pop { animation:dPop .35s var(--spring) both; }
     @keyframes dPop { 0% { transform:scale(.5) translateY(8px); opacity:0; } 100% { transform:scale(1)  translateY(0);   opacity:1; } }
     .alg-line { height:2.5px; background:var(--text-main); width:100%; border-radius:2px; margin:5px 0 4px; }
@@ -1684,7 +1684,7 @@ document.getElementById('binH').addEventListener('click', e => {
 document.getElementById('binTh').addEventListener('click', () => {
   if (sweepState === 'record-thousands-tt') {
     document.getElementById('binTh').classList.remove('record-pulse');
-    _popAD('p2_TH', binThousands, 't'); 
+    _popAD('p2_TH', binThousands, 'th');
     binThousands = 0; rebuildBinDOM(document.getElementById('binTh'), 'thousands'); updateBinCounts(); checkDrawerRetract();
     sweepState = 'phase-2-done'; startSumPhase();
   }
