@@ -56,17 +56,17 @@
       --thou-top:   #5EE024;
       --thou-side:  #2E750E;
       --thou-front: #4CBB17;
-      /* The thousand cube is drawn as a full deck of ten hundreds fused solid: same front size as a
-         flat (10 cells) and the same depth step the hundreds decks use (0.75 cell per flat). */
+      /* The thousand cube is a full deck of ten hundreds fused solid: same front size as a flat
+         (10 cells) and the same depth the hundreds decks use. Depth is half the width (cabinet
+         projection), which is what makes a drawn cube read as a cube. */
       --thousands-front: var(--thou-front);
       --thousands-side:  var(--thou-side);
       --thousands-top:   var(--thou-top);
-      --th-step:  calc(var(--cell) * 0.75);
+      --th-step:  calc(var(--cell) * 10 / 18);
       --th-depth: calc(var(--th-step) * 9);
       --th-face:  linear-gradient(rgba(0,0,0,.10) 1px, transparent 1px) 0 0 / 10% 10%,
                   linear-gradient(90deg, rgba(0,0,0,.10) 1px, transparent 1px) 0 0 / 10% 10%,
                   var(--thou-front);
-      --th-extrude: calc(var(--th-step) * 1) calc(var(--th-step) * -1) 0 var(--thou-side), calc(var(--th-step) * 2) calc(var(--th-step) * -2) 0 var(--thou-side), calc(var(--th-step) * 3) calc(var(--th-step) * -3) 0 var(--thou-side), calc(var(--th-step) * 4) calc(var(--th-step) * -4) 0 var(--thou-side), calc(var(--th-step) * 5) calc(var(--th-step) * -5) 0 var(--thou-side), calc(var(--th-step) * 6) calc(var(--th-step) * -6) 0 var(--thou-side), calc(var(--th-step) * 7) calc(var(--th-step) * -7) 0 var(--thou-side), calc(var(--th-step) * 8) calc(var(--th-step) * -8) 0 var(--thou-side), calc(var(--th-step) * 9) calc(var(--th-step) * -9) 0 var(--thou-side);
 
       /* UI Shadows */
       --shadow-block: 
@@ -446,8 +446,24 @@
     .thousand-cube {
       width: calc(var(--cell) * 10); height: calc(var(--cell) * 10);
       background: var(--th-face); border-radius: calc(3px * var(--zoom));
-      box-shadow: var(--th-extrude), 0 8px 24px rgba(0,0,0,0.2);
+      box-shadow: none;
       position: relative; flex-shrink: 0 !important; cursor: grab;
+    }
+    /* Top and side faces (oblique, receding up-right like the hundreds decks), gridded 10 x 10. */
+    .thousand-cube::before, .thousand-cube::after { content: ''; position: absolute; pointer-events: none; }
+    .thousand-cube::before {
+      left: 0; top: calc(var(--th-depth) * -1); width: 100%; height: var(--th-depth);
+      background: linear-gradient(90deg, rgba(0,0,0,.10) 1px, transparent 1px) 0 0 / 10% 100%,
+                  linear-gradient(rgba(0,0,0,.10) 1px, transparent 1px) 0 0 / 100% 10%,
+                  var(--thou-top);
+      transform: skewX(-45deg); transform-origin: bottom left;
+    }
+    .thousand-cube::after {
+      left: 100%; top: 0; width: var(--th-depth); height: 100%;
+      background: linear-gradient(rgba(0,0,0,.14) 1px, transparent 1px) 0 0 / 100% 10%,
+                  linear-gradient(90deg, rgba(0,0,0,.14) 1px, transparent 1px) 0 0 / 10% 100%,
+                  var(--thou-side);
+      transform: skewY(-45deg); transform-origin: top left;
     }
     .bin.thousands-bin { transform-style: flat; } /* 3-D context was clipping the cube's depth */
     .bin.thousands-bin > .thousand-cube { margin: var(--th-depth) var(--th-depth) 0 0; }
@@ -472,7 +488,7 @@
     .block-fly.thousand-cube, .carry-fly.thousand-cube {
       width: calc(var(--cell) * 10); height: calc(var(--cell) * 10); background: var(--th-face);
       border-radius: calc(3px * var(--zoom));
-      box-shadow: var(--th-extrude), 0 12px 30px rgba(0,0,0,0.4);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.4);
     }
 
     .block-settle { animation: blockSettle .3s var(--spring) both; }
@@ -489,7 +505,7 @@
     }
     .carry-fly.thousand-cube {
       width: calc(var(--cell) * 10); height: calc(var(--cell) * 10); background: var(--th-face);
-      box-shadow: var(--th-extrude), 0 6px 18px rgba(0,0,0,.4);
+      box-shadow: 0 6px 18px rgba(0,0,0,.4);
     }
 
     .ready-to-fuse { animation: fusePulse 1.2s infinite alternate; cursor: pointer; z-index: 10; }
@@ -1643,7 +1659,7 @@ function layoutHundredsBin() {
   const flats = Array.from(bin.querySelectorAll(':scope > .hundred-flat'));
   if (!flats.length) { bin.style.width = ''; bin.style.height = ''; return; }
   const { w, h } = getBlockSize('hundred-flat');
-  const step = Math.max(5, Math.round(w * 0.075)); // how far each flat sits behind the one in front
+  const step = Math.max(4, w / 18); // nine steps back = half a flat's width, matching the thousand cube
   const deckW = w + 9 * step, deckH = h + 9 * step, gap = 16, pad = 10;
   const decks = Math.ceil(flats.length / 10);
   flats.forEach((f, i) => {
