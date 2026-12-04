@@ -31,6 +31,7 @@ Use `harness/APP_AUDIT_TEMPLATE.md` to conduct each audit.
 | App Name | Path | Status | Mathematical Object | Core Action | Notes |
 |---|---|---|---|---|---|
 | Rounding Waves | `apps/rounding-waves/` | Needs audit | TBD | TBD | TBD |
+| Multiple Stacks | [App](../apps/multiple-stacks/index.html) | New build; needs audit | 1–50 number mat with stackable factor cubes | Build and compare stacks on multiples | Explore shared multiples and factor patterns using colored cubes labeled 2–10 |
 | Prime Altar | `apps/prime-altar/` | Needs audit | TBD | TBD | TBD |
 | The Dial | `apps/the-dial/` | Needs audit | TBD | TBD | TBD |
 | Decimal Order | `apps/decimal-order/` | Needs audit | TBD | TBD | TBD |
