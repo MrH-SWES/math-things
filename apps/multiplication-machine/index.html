@@ -555,6 +555,10 @@
     .alg-line { height:3px; background:var(--text-main); width:calc(100% + 16px); margin-right:-8px; border-radius:2px; margin-top:10px; margin-bottom:12px; }
     
     .pp-section { width:100%; display:flex; flex-direction:column; gap:6px; margin-bottom:6px; }
+    .sum-carry-row { display:flex; justify-content:flex-end; height:30px; margin:-8px 0 -4px; }
+    .scd { width:42px; height:30px; line-height:30px; text-align:center; font-size:1.8rem; font-weight:800; letter-spacing:-0.04em; }
+    .scd.t { color:var(--tens); } .scd.h { color:var(--hundreds); } .scd.th { color:var(--thousands); }
+    .scd.pop { animation:dPop .35s var(--spring) both; }
     .pp-row { display:flex; align-items:baseline; justify-content:flex-end; gap:0; opacity:.12; transition:opacity .4s; }
     .pp-row.lit { opacity:1; }
     .pd { width:42px; height:54px; text-align:center; line-height:54px; font-size:2.9rem; font-weight:800; letter-spacing:-0.04em; color:var(--text-main); border-radius:8px; }
@@ -661,6 +665,13 @@
       <div class="alg-line"></div>
     </div>
     <div class="pp-section">
+      <!-- carries for the final addition: written above the partial products, like on paper -->
+      <div class="sum-carry-row">
+        <div class="scd" id="sc_TH"></div>
+        <div class="scd" id="sc_H"></div>
+        <div class="scd" id="sc_T"></div>
+        <div class="scd" id="sc_O"></div>
+      </div>
       <div class="pp-row" id="pp1">
         <div class="pd" id="p1_TH"></div>
         <div class="pd" id="p1_H"></div>
@@ -1867,6 +1878,7 @@ document.getElementById('binTh').addEventListener('click', () => {
 });
 
 // Final Guided Sum Logic
+let sumCarry = 0;
 const sumCells = ['t_O', 't_T', 't_H', 't_TH'];
 const sumStates = ['sum-ones', 'sum-tens', 'sum-hundreds', 'sum-thousands'];
 sumCells.forEach((id, idx) => {
@@ -1875,12 +1887,19 @@ sumCells.forEach((id, idx) => {
             this.classList.remove('sum-pulse');
             const A = factorA(), B = factorB();
             const total = A.total * B.total;
-            
-            let val;
-            if (idx === 0) val = total % 10;
-            else if (idx === 1) val = Math.floor(total / 10) % 10;
-            else if (idx === 2) val = Math.floor(total / 100) % 10;
-            else if (idx === 3) val = Math.floor(total / 1000) % 10;
+
+            // Add the column like on paper: row-1 digit + row-2 digit + any carry from the column to the right.
+            if (idx === 0) sumCarry = 0;
+            const digit = (n, i) => Math.floor(n / Math.pow(10, i)) % 10;
+            const colSum = digit(A.total * B.O, idx) + digit(A.total * B.tens, idx) + sumCarry;
+            const val = colSum % 10;
+            sumCarry = Math.floor(colSum / 10);
+            if (sumCarry > 0 && idx < 3) {
+                // 10 or more in this column: carry the 1 to the top of the next column, in that place's color.
+                const c = document.getElementById(['sc_T', 'sc_H', 'sc_TH'][idx]);
+                c.textContent = sumCarry;
+                c.className = 'scd ' + ['t', 'h', 'th'][idx] + ' pop';
+            }
             
             if (val > 0 || idx === 0 || total >= Math.pow(10, idx)) {
                 _popTD(id, val); 
@@ -1919,6 +1938,8 @@ function resetWork(clearFactors) {
       if (el) { el.textContent = ''; el.className = 'ad ' + (id.includes('_T') ? 't' : id.includes('_H') ? 'h' : 'o'); }
     });
     
+    sumCarry = 0;
+    ['sc_TH', 'sc_H', 'sc_T', 'sc_O'].forEach(id => { const el = document.getElementById(id); if (el) { el.textContent = ''; el.className = 'scd'; } });
     ['t_TH', 't_H', 't_T', 't_O'].forEach(id => {
       const el = document.getElementById(id);
       if (el) { el.textContent = ''; el.className = 'td'; el.classList.remove('sum-pulse'); }
