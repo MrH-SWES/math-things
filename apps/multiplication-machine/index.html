@@ -402,6 +402,10 @@
     .bin.tens-bin.accepting     { border-color:var(--tens);     background:rgba(65,105,225,.05); }
     .bin.ones-bin.accepting     { border-color:var(--ones);     background:rgba(220,20,60,.05); }
 
+    .bin.ones-bin.closed {
+      opacity: .5; border-style: solid; border-color: rgba(220,20,60,.25);
+      background: repeating-linear-gradient(-45deg, rgba(220,20,60,.06) 0 6px, transparent 6px 12px);
+    }
     .bin.ones-bin.record-pulse { border-color: var(--ones) !important; box-shadow: 0 0 15px 4px rgba(220, 20, 60, 0.35) !important; cursor: pointer; animation: recPulse 1s ease-in-out infinite alternate; }
     .bin.tens-bin.record-pulse { border-color: var(--tens) !important; box-shadow: 0 0 15px 4px rgba(65, 105, 225, 0.35) !important; cursor: pointer; animation: recPulse 1s ease-in-out infinite alternate; }
     .bin.hundreds-bin.record-pulse { border-color: var(--hundreds) !important; box-shadow: 0 0 15px 4px rgba(255, 215, 0, 0.35) !important; cursor: pointer; animation: recPulse 1s ease-in-out infinite alternate; }
@@ -1109,15 +1113,13 @@ function startPhase2() {
         // Row 1's carry is used up — fade and strike it, like crossing it out on paper.
         const c1 = document.getElementById('c_T');
         if (c1 && c1.textContent) c1.classList.add('spent');
-        sweepState = 'ready-2';
         sweepX2 = A.total * C;
         document.getElementById('pp2').classList.add('lit');
-        if (A.O === 0) {
-            // Nothing to sweep in the ones column: both the ones and tens bins are empty. Record them.
-            sweepState = 'record-ones-ot';
-            document.getElementById('binO').classList.add('record-pulse');
-            document.getElementById('dashDrawer').classList.add('open');
-        }
+        // Row 2 multiplies by tens, so nothing it makes can be a loose one: predict the 0 first.
+        // The side label (40) shows with its 0 pulsing, and the empty ones bin waits for a tap.
+        sweepState = 'record-ones-ot';
+        document.getElementById('binO').classList.add('record-pulse');
+        document.getElementById('dashDrawer').classList.add('open');
         placeSqueegee2(C, R, A, B);
     } else {
         startSumPhase();
@@ -1545,7 +1547,7 @@ function checkOverflows() {
   } else if (sweepState === 'regrouping-to' && !anyOverflow) {
     sweepState = 'record-tens-to'; document.getElementById('binT').classList.add('record-pulse');
   } else if (sweepState === 'regrouping-ot' && !anyOverflow) {
-    sweepState = 'record-ones-ot'; document.getElementById('binO').classList.add('record-pulse');
+    sweepState = 'record-tens-ot'; document.getElementById('binT').classList.add('record-pulse');
   } else if (sweepState === 'regrouping-tt' && !anyOverflow) {
     sweepState = 'record-hundreds-tt'; document.getElementById('binH').classList.add('record-pulse');
   }
@@ -1563,6 +1565,7 @@ function checkDrawerRetract() {
 
 function startSumPhase() {
     sweepState = 'sum-ones';
+    document.getElementById('binO').classList.remove('closed');
     document.getElementById('sumLine').classList.add('lit');
     document.getElementById('totalRow').classList.add('lit');
     checkDrawerRetract();
@@ -1746,13 +1749,22 @@ document.getElementById('binO').addEventListener('click', e => {
     }
   }
   else if (sweepState === 'record-ones-ot') {
-    // Times tens, every piece is a ten or bigger: the ones bin is empty, so row 2's ones digit is 0.
-    document.getElementById('binO').classList.remove('record-pulse');
-    _popAD('p2_0', binOnes, 'o');
+    // Times tens, every piece will be a ten or bigger: the ones bin will stay empty, so row 2's ones digit is 0.
+    const binO = document.getElementById('binO');
+    binO.classList.remove('record-pulse');
+    _popAD('p2_0', 0, 'o');
     document.getElementById('pp2').classList.add('lit');
-    sweepState = 'record-tens-ot';
-    document.getElementById('binT').classList.add('record-pulse');
-    document.getElementById('dashDrawer').classList.add('open');
+    binO.classList.add('closed'); // nothing from row 2 can land here
+    if (factorA().O === 0) {
+      // No ones column on top either: the tens bin is empty too.
+      sweepState = 'record-tens-ot';
+      document.getElementById('binT').classList.add('record-pulse');
+    } else {
+      sweepState = 'ready-2';
+      document.getElementById('dashDrawer').classList.remove('open');
+      const sq2 = document.getElementById('sq-tens');
+      if (sq2) { sq2.classList.remove('locked'); sq2.style.pointerEvents = 'auto'; sq2.classList.add('pulsing'); }
+    }
   }
   else if (sweepState === 'record-ones-oo') {
     document.getElementById('binO').classList.remove('record-pulse');
@@ -1948,7 +1960,7 @@ function resetWork(clearFactors) {
     document.querySelectorAll('.squeegee,.sweep-fill,.harvest-fill,.quad-ghost,.block-fly,.carry-fly').forEach(e=>e.remove());
     ['binO','binT','binH','binTh'].forEach(id => {
       const el = document.getElementById(id);
-      if(el) { el.querySelectorAll('.cube,.ten-bar,.ten-bar-v,.hundred-flat,.thousand-cube').forEach(e=>e.remove()); el.classList.remove('accepting', 'record-pulse'); }
+      if(el) { el.querySelectorAll('.cube,.ten-bar,.ten-bar-v,.hundred-flat,.thousand-cube').forEach(e=>e.remove()); el.classList.remove('accepting', 'record-pulse', 'closed'); }
     });
     
     document.getElementById('algLock').classList.remove('active');
