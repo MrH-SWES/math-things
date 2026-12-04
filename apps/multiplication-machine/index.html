@@ -827,12 +827,8 @@ function addRight(units) {
   triggerAutoZoom();
   layout();
 }
-function resetSweep() {
-  sweepState = 'idle';
-  sweepX = 0; sweepX2 = 0;
-  document.querySelectorAll('.squeegee').forEach(e=>e.remove());
-  document.querySelectorAll('.sweep-fill,.harvest-fill,.quad-ghost').forEach(e=>e.remove());
-}
+// Changing a factor makes any work in progress wrong, so clear all of it.
+function resetSweep() { resetWork(); }
 
 // ==========================================
 // PHASE 1: SQUEEGEE (Red)
@@ -846,11 +842,15 @@ function placeSqueegee(C, R, A, B) {
   }
 
   if (B.O === 0) {
+    // No ones in the bottom factor: row 1 is just 0.
     const sq = document.getElementById('sq-ones');
     if (sq) sq.style.display = 'none';
-    if (sweepState === 'ready' || sweepState === 'idle') sweepState = 'done'; 
+    if (sweepState === 'ready') promptZero('p1_O', 'record-zero-1');
     return;
   }
+
+  // No ones in the top factor: ones x ones is 0, so record 0 and go on to the tens.
+  if (sweepState === 'ready' && A.O === 0) promptZero('p1_O', 'record-zero-oo');
 
   const sqHeight = B.O * C;
   const sqTop    = R + (B.tens * C); 
@@ -872,7 +872,7 @@ function placeSqueegee(C, R, A, B) {
       sq.style.width  = '6px';
       sq.style.display = 'block';
       sq.style.left = (sweepX - 3) + 'px';
-      const locked = (sweepState === 'stopped-oo' || sweepState === 'regrouping-oo' || sweepState === 'record-ones-oo' || sweepState === 'record-carry-oo' || sweepState === 'stopped-to' || sweepState === 'regrouping-to' || sweepState === 'record-tens-to' || sweepState === 'record-hundreds-to' || sweepState === 'phase-1-done');
+      const locked = !SQ1_ACTIVE.includes(sweepState);
       sq.classList.toggle('locked', locked);
       sq.classList.toggle('pulsing', sweepState === 'ready' || sweepState === 'harvested-oo');
   }
@@ -885,7 +885,7 @@ function initSqueegeDrag(sq) {
   const onStart = (clientX) => {
     const A = factorA();
     if (!A.total) return;
-    if (sweepState === 'stopped-oo' || sweepState === 'regrouping-oo' || sweepState === 'record-ones-oo' || sweepState === 'record-carry-oo' || sweepState === 'stopped-to' || sweepState === 'regrouping-to' || sweepState === 'record-tens-to' || sweepState === 'record-hundreds-to' || sweepState === 'phase-1-done') return; 
+    if (!SQ1_ACTIVE.includes(sweepState)) return;
     dragging = true;
     startClientX = clientX;
     startSweepX  = sweepX;
@@ -895,7 +895,7 @@ function initSqueegeDrag(sq) {
 
   const onMove = (clientX) => {
     if (!dragging) return;
-    if (sweepState === 'stopped-oo' || sweepState === 'regrouping-oo' || sweepState === 'record-ones-oo' || sweepState === 'record-carry-oo' || sweepState === 'stopped-to' || sweepState === 'regrouping-to' || sweepState === 'record-tens-to' || sweepState === 'record-hundreds-to' || sweepState === 'phase-1-done') {
+    if (!SQ1_ACTIVE.includes(sweepState)) {
       dragging = false; sq.style.cursor = ''; return;
     }
 
@@ -949,6 +949,7 @@ function triggerZeroLock() {
         z.textContent = '0';
         z.style.opacity = '0.3';
         z.classList.add('zero-pulse');
+        document.getElementById('pp2').classList.add('lit');
         document.getElementById('dashDrawer').classList.remove('open');
     } else {
         startSumPhase();
@@ -962,6 +963,42 @@ document.getElementById('p2_0').addEventListener('click', function() {
         _popAD('p2_0', 0, 'zero');
         startPhase2();
     }
+});
+
+// A partial product with nothing in it: show a pulsing 0 the student taps to record.
+const SQ1_ACTIVE = ['ready', 'sweeping-oo', 'harvested-oo', 'sweeping-to'];
+const SQ2_ACTIVE = ['ready-2', 'sweeping-ot', 'harvested-ot', 'sweeping-tt'];
+function promptZero(id, state) {
+    sweepState = state;
+    const z = document.getElementById(id);
+    z.textContent = '0';
+    z.style.opacity = '';
+    z.classList.add('zero-pulse');
+    const row = z.closest('.pp-row');
+    if (row) row.classList.add('lit');
+}
+
+document.getElementById('p1_O').addEventListener('click', function() {
+    if (sweepState !== 'record-zero-1' && sweepState !== 'record-zero-oo') return;
+    this.classList.remove('zero-pulse');
+    _popAD('p1_O', 0, 'o');
+    if (sweepState === 'record-zero-1') {
+        sweepState = 'phase-1-done';
+        triggerZeroLock();
+    } else {
+        sweepState = 'harvested-oo';
+        const sq = document.getElementById('sq-ones');
+        if (sq) { sq.classList.remove('locked'); sq.style.pointerEvents = 'auto'; sq.classList.add('pulsing'); }
+    }
+});
+
+document.getElementById('p2_T').addEventListener('click', function() {
+    if (sweepState !== 'record-zero-ot') return;
+    this.classList.remove('zero-pulse');
+    _popAD('p2_T', 0, 't');
+    sweepState = 'harvested-ot';
+    const sq2 = document.getElementById('sq-tens');
+    if (sq2) { sq2.classList.remove('locked'); sq2.style.pointerEvents = 'auto'; sq2.classList.add('pulsing'); }
 });
 
 function startPhase2() {
@@ -982,6 +1019,7 @@ function startPhase2() {
         sweepState = 'ready-2';
         sweepX2 = A.total * C;
         document.getElementById('pp2').classList.add('lit');
+        if (A.O === 0) promptZero('p2_T', 'record-zero-ot');
         placeSqueegee2(C, R, A, B);
     } else {
         startSumPhase();
@@ -1004,7 +1042,7 @@ function placeSqueegee2(C, R, A, B) {
     sq2.style.display = 'block';
     sq2.style.left = (sweepX2 - 3) + 'px';
     
-    const locked2 = (sweepState === 'stopped-ot' || sweepState === 'regrouping-ot' || sweepState === 'record-tens-ot' || sweepState === 'record-carry-ot' || sweepState === 'stopped-tt' || sweepState === 'regrouping-tt' || sweepState === 'record-hundreds-tt' || sweepState === 'record-thousands-tt' || sweepState === 'phase-2-done');
+    const locked2 = !SQ2_ACTIVE.includes(sweepState);
     sq2.classList.toggle('locked', locked2);
     sq2.classList.toggle('pulsing', sweepState === 'ready-2' || sweepState === 'harvested-ot');
 }
@@ -1592,7 +1630,15 @@ document.getElementById('binO').addEventListener('click', e => {
     _popAD('p1_O', binOnes, 'o'); document.getElementById('pp1').classList.add('lit');
     binOnes = 0; rebuildBinDOM(document.getElementById('binO'), 'ones'); updateBinCounts(); checkDrawerRetract();
     
-    if (binTens > 0) {
+    if (factorA().T === 0) {
+      // No tens digit on top: nothing left to multiply, so the tens are written in row 1.
+      if (binTens > 0) {
+        sweepState = 'record-tens-to'; document.getElementById('binT').classList.add('record-pulse');
+        document.getElementById('dashDrawer').classList.add('open');
+      } else {
+        sweepState = 'phase-1-done'; triggerZeroLock();
+      }
+    } else if (binTens > 0) {
       sweepState = 'record-carry-oo'; document.getElementById('binT').classList.add('record-pulse');
     } else {
       sweepState = 'harvested-oo';
@@ -1637,7 +1683,15 @@ document.getElementById('binT').addEventListener('click', e => {
     _popAD('p2_T', binTens, 't'); 
     binTens = 0; rebuildBinDOM(document.getElementById('binT'), 'tens'); updateBinCounts(); checkDrawerRetract();
     
-    if (binHundreds > 0) {
+    if (factorA().T === 0) {
+      // No tens digit on top: the hundreds are written in row 2.
+      if (binHundreds > 0) {
+        sweepState = 'record-hundreds-tt'; document.getElementById('binH').classList.add('record-pulse');
+        document.getElementById('dashDrawer').classList.add('open');
+      } else {
+        sweepState = 'phase-2-done'; startSumPhase();
+      }
+    } else if (binHundreds > 0) {
       sweepState = 'record-carry-ot'; document.getElementById('binH').classList.add('record-pulse');
     } else {
       sweepState = 'harvested-ot';
@@ -1730,10 +1784,17 @@ document.getElementById('gCanvas').addEventListener('dblclick', e => {
   const az     = document.getElementById('arrayZone');
   const svg    = document.getElementById('gridSVG');
   if (tgt===canvas||tgt===az||tgt===svg||tgt.tagName==='line') {
-    topSegs=[]; rightSegs=[]; activeGhosts=[];
+    topSegs=[]; rightSegs=[];
+    resetWork(true);
+    layout();
+  }
+});
+
+function resetWork(clearFactors) {
+    activeGhosts=[];
     sweepState='idle'; sweepX=0; sweepX2=0;
     binOnes=0; binTens=0; binHundreds=0; binThousands=0;
-    Object.keys(_prev).forEach(k=>delete _prev[k]);
+    Object.keys(_prev).forEach(k => { if (clearFactors || !/^a[AB]_/.test(k)) delete _prev[k]; });
     
     ['c_H', 'c_T', 'c_O', 'p1_TH', 'p1_H', 'p1_T', 'p1_O', 'p2_TH', 'p2_H', 'p2_T', 'p2_0'].forEach(id => {
       const el = document.getElementById(id);
@@ -1758,11 +1819,10 @@ document.getElementById('gCanvas').addEventListener('dblclick', e => {
     document.getElementById('p2_0').style.opacity = '1';
     document.getElementById('sumLine').classList.remove('lit');
     document.getElementById('totalRow').classList.remove('lit');
-
+    document.getElementById('pp1').classList.remove('lit');
+    document.getElementById('pp2').classList.remove('lit');
     updateBinCounts();
-    layout();
-  }
-});
+}
 
 document.getElementById('zoomSlider').addEventListener('input', e => {
   const z = e.target.value; document.documentElement.style.setProperty('--zoom', z); buildBanks(); layout();
