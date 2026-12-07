@@ -78,6 +78,11 @@ prepare() {
   printf '[Desktop Entry]\nType=Application\nName=Update Notifier (disabled in classroom kiosk)\nHidden=true\n' | \
     as_root tee "$KIOSK_HOME/.config/autostart/update-notifier.desktop" >/dev/null
   as_root chown -R "$KIOSK_USER:$KIOSK_USER" "$KIOSK_HOME/.config"
+  # GNOME Initial Setup's 'Welcome' window competes with the classroom
+  # browser for the single fullscreen slot in GNOME Kiosk 46.
+  # Mark it complete for the disposable kiosk account only.
+  as_root install -o "$KIOSK_USER" -g "$KIOSK_USER" -m 600 \
+    /dev/null "$KIOSK_HOME/.config/gnome-initial-setup-done"
   local temp
   temp="$(mktemp)"
   cat > "$temp" <<EOF
