@@ -44,7 +44,7 @@ prepare() {
     exit 1
   fi
   if id "$KIOSK_USER" >/dev/null 2>&1; then
-    if [ ! -f "$KIOSK_HOME/.local/bin/gnome-kiosk-script" ]; then
+    if ! as_root test -f "$KIOSK_HOME/.local/bin/gnome-kiosk-script"; then
       echo "Another kiosk account already exists; refusing to overwrite it." >&2
       exit 1
     fi
@@ -149,7 +149,7 @@ EOF
 }
 enable() {
   check_system
-  if [ ! -x "$KIOSK_HOME/.local/bin/gnome-kiosk-script" ]; then
+  if ! as_root test -x "$KIOSK_HOME/.local/bin/gnome-kiosk-script"; then
     echo "Run prepare first." >&2
     exit 1
   fi
@@ -202,7 +202,7 @@ status() {
   check_system
   echo "Host: $(hostname)"
   if id "$KIOSK_USER" >/dev/null 2>&1; then echo 'Kiosk account exists'; else echo 'No kiosk account'; fi
-  if [ -x "$KIOSK_HOME/.local/bin/gnome-kiosk-script" ]; then echo 'Kiosk script installed'; else echo 'No kiosk script'; fi
+  if as_root test -x "$KIOSK_HOME/.local/bin/gnome-kiosk-script"; then echo 'Kiosk script installed'; else echo 'No kiosk script'; fi
   if [ -r "$GDM_CONFIG" ]; then
     grep -E '^[[:space:]]*(AutomaticLogin|AutomaticLoginEnable)[[:space:]]*=' "$GDM_CONFIG" || true
   fi
