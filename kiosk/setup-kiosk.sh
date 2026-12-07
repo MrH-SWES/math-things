@@ -38,7 +38,7 @@ prepare() {
   browser="$(find_browser)"
   echo "Using browser $browser"
   as_root apt-get update
-  as_root apt-get install -y gnome-kiosk-script-session
+  as_root apt-get install -y gnome-kiosk-script-session wmctrl
   if [ ! -f /usr/share/xsessions/gnome-kiosk-script-xorg.desktop ]; then
     echo "GNOME kiosk X11 session was not installed; stopping." >&2
     exit 1
@@ -105,13 +105,30 @@ if command -v xinput >/dev/null 2>&1 && command -v xrandr >/dev/null 2>&1; then
     fi
   fi
 fi
+# On GNOME Kiosk 46, Chrome can fail to fill the display despite --kiosk.
+# Request fullscreen through the X11 window manager for our specific page.
+force_fullscreen() {
+  command -v wmctrl >/dev/null 2>&1 || return 0
+  local n id
+  for n in {1..30}; do
+    while IFS= read -r id; do
+      [ -n "\$id" ] || continue
+      wmctrl -ir "\$id" -b add,fullscreen >/dev/null 2>&1 || true
+    done < <(wmctrl -l 2>/dev/null | grep -F 'Classroom Station' | awk '{print \$1}')
+    sleep 1
+  done
+}
 while true; do
-  "$browser" --kiosk --no-first-run --no-default-browser-check \
+  force_fullscreen &
+  guard_pid=\$!
+  "$browser" --kiosk --start-fullscreen --ozone-platform=x11 --no-first-run --no-default-browser-check \
     --password-store=basic \
     --noerrdialogs --disable-session-crashed-bubble \
     --overscroll-history-navigation=0 \
     --user-data-dir="\$HOME/.config/classroom-kiosk-chrome" \
     "$KIOSK_URL" || true
+  kill "\$guard_pid" 2>/dev/null || true
+  wait "\$guard_pid" 2>/dev/null || true
   sleep 2
 done
 EOF
