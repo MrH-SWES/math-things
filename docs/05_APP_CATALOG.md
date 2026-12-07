@@ -39,6 +39,7 @@ Use `harness/APP_AUDIT_TEMPLATE.md` to conduct each audit.
 | Color Sorter | `apps/color-sorter/` | Needs audit | TBD | TBD | TBD |
 | Pair Sorter | `apps/pair-sorter/` | Needs audit | TBD | TBD | TBD |
 | Walker Ellie | `apps/walker-ellie/` | Needs audit | TBD | TBD | TBD |
+| Plates & Bags | `apps/plates-and-bags/` | New build (live touch QA pending) | Red enamel counters, glazed plates, and fixed-size bags with one well per counter | Tap a plate or bag (or drag a counter) to share counters equally onto plates, or to fill bags one at a time; a full bag resists | Two meanings of division (3.OA.A.2): plates fix the number of groups, bags fix how many in each. Record colors the divisor and quotient by meaning (teal = groups, orange = in each) and swaps them between modes; compare view unlocks once a problem is solved both ways; remainders stay in the tray; act-it-out, undo, record toggle, 10 presets, steppers 2–40 ÷ 2–9. Teacher lesson lives outside the app |
 
 ## Bridges
 
