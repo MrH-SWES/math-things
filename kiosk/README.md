@@ -61,6 +61,23 @@ If the kiosk runs correctly, return to the administrator desktop and run the cur
 
 The current installer recognizes Caroline's **Advanced Silicon S.A CoolTouch(TM) System** and automatically maps it to HDMI-3 (or the only connected monitor if there is exactly one and HDMI-3 isn't present). Other touchscreen models are unaffected and may need their own mapping.
 
+## Chrome maintenance and fullscreen on Ubuntu 24.04
+
+Chrome for Linux is updated from your Ubuntu administrator account, not by using the browser's in-app update download. Switch from the manual kiosk session back to your administrator desktop (on Caroline, Ctrl+Alt+F2 usually switches back to the original will session), open Terminal and run:
+
+    sudo apt update
+    sudo apt install --only-upgrade google-chrome-stable
+
+If Chrome says there is no upgrade candidate, inspect your Google Chrome APT repository configuration before installing a downloaded .deb; older Ubuntu upgrades sometimes leave Google's package source disabled. An administrator can install the official downloaded .deb if needed.
+
+On GNOME Kiosk 46 (Ubuntu 24.04), the latest shared installer now installs wmctrl, launches Chrome with --start-fullscreen, and asks the X11 window manager to fullscreen the specific window titled "Classroom Station". GNOME Kiosk's window-config.ini was not introduced until GNOME 48, so do not rely on that feature on Ubuntu 24.04. The normal F11 key can be used as a temporary test if Chrome opens windowed.
+
+After pulling the latest setup-kiosk.sh and running prepare, the kiosk account must log out and sign back in for the newly installed startup script to take effect. From a separate administrator session:
+
+    sudo loginctl terminate-user kiosk
+
+Then switch to kiosk manually and verify the launch, touch, Home button, and Chrome version before enabling automatic login again.
+
 ## Undo automatic login
 
 From a text terminal or another administrator session:
