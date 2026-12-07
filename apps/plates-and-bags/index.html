@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<title>Math Things. | Plates &amp; Bags</title>
+<meta name="claude:search" content="A wordless digital math manipulative for the two meanings of division. Students share red counters onto plates (how many in each group) or fill bags of a fixed size (how many groups), then compare both pictures of the same equation side by side. Teal marks groups and orange marks how many in each group.">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;800;900&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --glass: rgba(247,246,243,0.82);
+    --text-main: #1D1D1F;
+    --text-gray: #86868B;
+    --text-light: #AEAEB2;
+    --accent: #007AFF;
+    --border: rgba(0,0,0,0.06);
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --heavy: cubic-bezier(0.22, 1, 0.36, 1);
+    --ones: #DC143C;
+    --groups: #0E8C80;   /* teal: the number of groups */
+    --each: #E8641E;     /* orange: how many in each group */
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Lexend', system-ui, sans-serif; color: var(--text-main);
+    background: radial-gradient(130% 95% at 50% 40%, #FBFAF8 0%, #F3F1ED 55%, #E7E3DC 100%);
+    overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-font-smoothing: antialiased;
+    touch-action: manipulation; display: flex; flex-direction: column;
+  }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ── HEADER (Volume Space chrome) ── */
+  header {
+    flex: none; height: 64px; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 20px; background: var(--glass); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+    border-bottom: 1px solid var(--border);
+  }
+  .logo { display: inline-flex; align-items: baseline; font-weight: 900; font-size: 1.4rem; letter-spacing: -0.05em; flex-shrink: 0; }
+  .logo-bead, .footer-bead {
+    width: 0.22em; height: 0.22em; margin-left: 0.04em; margin-bottom: 0.08em; flex-shrink: 0; border-radius: 50%; display: inline-block;
+    background: radial-gradient(circle at 33% 28%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.3) 40%, transparent 65%),
+                radial-gradient(circle at 67% 72%, rgba(0,0,0,0.15) 0%, transparent 55%),
+                linear-gradient(135deg, #efefef 0%, #d0d0d0 25%, #a8a8a8 50%, #c0c0c0 75%, #e0e0e0 100%);
+    box-shadow: inset 1px 1px 2px rgba(255,255,255,0.8), inset -1px -1px 2px rgba(0,0,0,0.2), 0 2px 5px rgba(0,0,0,0.22);
+  }
+  .header-controls { display: flex; align-items: center; gap: 16px; }
+  .seg { display: flex; background: #E5E5EA; border-radius: 9px; padding: 2px; gap: 2px; flex-shrink: 0; }
+  .seg-btn {
+    width: 40px; height: 34px; border: none; background: transparent; border-radius: 7px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; color: var(--text-gray); padding: 0;
+    transition: background 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, opacity 0.2s ease;
+  }
+  .seg-btn[aria-pressed="true"] { background: white; color: var(--text-main); box-shadow: 0 1px 4px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.06); }
+  .seg-btn:disabled { opacity: 0.35; cursor: default; }
+  .seg-btn:focus-visible, .st:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .seg-btn svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .seg-btn .digits { font-weight: 800; font-size: 12px; letter-spacing: -0.02em; }
+  #bC:not(:disabled) { color: var(--each); }
+
+  /* ── THE RECORD (follows the object) ── */
+  .record { flex: none; display: flex; justify-content: center; padding: 10px 12px 0; transition: opacity 0.3s ease; }
+  .record.off { opacity: 0; pointer-events: none; }
+  .rec-expr { display: flex; align-items: center; white-space: nowrap; font-weight: 900; font-size: clamp(2rem, 4.8vw, 3.6rem); letter-spacing: -0.035em; line-height: 1.05; text-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+  .rec-expr .op { color: var(--text-light); font-weight: 600; margin: 0 0.2em; }
+  .num { display: flex; flex-direction: column; align-items: center; }
+  .num span { min-width: 1.15em; text-align: center; font-variant-numeric: tabular-nums; transition: color 0.3s ease; }
+  .st { width: 44px; height: 22px; border: 0; background: none; color: var(--text-light); cursor: pointer; display: grid; place-items: center; border-radius: 6px; }
+  .st:hover { color: var(--text-gray); background: rgba(0,0,0,0.035); }
+  .st svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .ans { min-width: 1.5em; padding: 0 0.12em; display: flex; align-items: baseline; justify-content: center; gap: 0.18em; color: var(--text-light); border-bottom: 0.07em solid currentColor; }
+  .ans small { font-size: 0.45em; color: var(--text-gray); font-weight: 800; }
+  .rec-pop { animation: recPop 0.3s var(--spring); }
+  @keyframes recPop { 50% { transform: scale(1.14); } }
+
+  /* ── THE MAT ── */
+  #stage { position: relative; flex: 1; touch-action: none; overflow: hidden; }
+  #groups { position: absolute; inset: 0; z-index: 1; }
+  #tray {
+    position: absolute; border-radius: 18px;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.18) 0 1px, rgba(0,0,0,0.025) 1px 3px), linear-gradient(180deg, #ECECEE 0%, #D6D6D9 100%);
+    box-shadow: inset 0 3px 8px rgba(0,0,0,0.16), inset 0 -1px 0 rgba(255,255,255,0.8), 0 1px 0 rgba(255,255,255,0.9), 0 10px 24px rgba(0,0,0,0.08);
+  }
+  /* Plates: glazed ceramic with a teal enamel band (a plate is a group) */
+  .plate {
+    position: absolute; border-radius: 50%; cursor: pointer;
+    background: radial-gradient(circle at 50% 44%, #FFFFFF 0%, #FBFAF7 54%, #EFEDE8 60%, #FFFFFF 66%, #F2F0EB 80%);
+    box-shadow: 0 0 0 5px var(--groups), 0 0 0 6px rgba(0,0,0,0.08), 0 14px 22px rgba(0,0,0,0.13), 0 3px 5px rgba(0,0,0,0.1);
+  }
+  .plate.over { animation: wob 0.5s var(--heavy) 2; box-shadow: 0 0 0 5px var(--groups), 0 0 0 11px rgba(232,100,30,0.35), 0 14px 22px rgba(0,0,0,0.13); }
+  @keyframes wob { 30% { rotate: -4deg; } 70% { rotate: 4deg; } }
+  /* Bags: satin canvas with a teal edge; the wells are the fixed size (how many in each) */
+  .bag { position: absolute; cursor: pointer; }
+  .bag .body {
+    position: absolute; left: 0; right: 0; top: 18%; bottom: 0; border-radius: 12px 12px 26px 26px;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F4F2EE 100%); border: 4px solid var(--groups);
+    box-shadow: 0 14px 22px rgba(0,0,0,0.12), 0 3px 5px rgba(0,0,0,0.1), inset 0 2px 0 rgba(255,255,255,0.9);
+  }
+  .bag .lip { position: absolute; left: 12%; right: 12%; top: 4%; height: 16%; border: 4px solid var(--groups); border-bottom: 0; border-radius: 14px 14px 0 0; }
+  .bag.full .body { background: linear-gradient(180deg, color-mix(in srgb, var(--groups) 14%, #fff) 0%, color-mix(in srgb, var(--groups) 22%, #F4F2EE) 100%); }
+  .bag.full .lip { left: 41%; right: 41%; top: 1%; height: 19%; border: 0; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, #13A396, var(--groups)); box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+  .well { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 50% 60%, #E9E6E0 0%, #DAD6CF 100%); box-shadow: inset 0 2px 4px rgba(0,0,0,0.18), 0 0 0 2.5px var(--each); }
+  .badge, .tag {
+    position: absolute; top: -8px; right: -8px; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 17px; color: #fff;
+    font-weight: 800; font-size: 17px; display: grid; place-items: center;
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.4), inset 0 -2px 3px rgba(0,0,0,0.2), 0 3px 6px rgba(0,0,0,0.22);
+    animation: recPop 0.35s var(--spring);
+  }
+  .badge { background: linear-gradient(180deg, #F27A3A, var(--each)); }
+  .tag { background: linear-gradient(180deg, #13A396, var(--groups)); top: 10%; }
+  /* Counters: red enamel cast iron (a counter is a one) */
+  .chip {
+    position: absolute; left: 0; top: 0; z-index: 2; border-radius: 50%; cursor: grab;
+    background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0) 34%),
+                radial-gradient(circle at 50% 48%, #EC2D52 0%, var(--ones) 52%, #A30E2C 100%);
+    box-shadow: inset 0 -3px 5px rgba(0,0,0,0.22), inset 0 2px 2px rgba(255,255,255,0.3), 0 3px 4px rgba(0,0,0,0.25), 0 1px 1px rgba(0,0,0,0.2);
+    transition: transform 0.42s var(--heavy), width 0.42s var(--heavy), height 0.42s var(--heavy);
+  }
+  .chip.left { outline: 2.5px dashed var(--text-gray); outline-offset: 3px; }
+  .chip.drag { transition: none; z-index: 5; cursor: grabbing; box-shadow: inset 0 -3px 5px rgba(0,0,0,0.22), 0 16px 22px rgba(0,0,0,0.3); }
+  .nt { transition: none !important; }
+  .shake { animation: shake 0.4s var(--heavy); }
+  @keyframes shake { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+
+  /* ── COMPARE ── */
+  #cmp { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: radial-gradient(130% 95% at 50% 40%, #FBFAF8 0%, #F3F1ED 55%, #E7E3DC 100%); overflow: auto; }
+  #cmp header { justify-content: flex-end; }
+  .cgrid { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding: 20px; }
+  .pane { background: rgba(255,255,255,0.7); border: 1px solid var(--border); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+  .pane .pi { color: var(--text-gray); }
+  .pane .pi svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .pane svg.mini { width: 100%; height: auto; max-height: 52vh; }
+  .peq { font-weight: 900; font-size: clamp(1.8rem, 4vw, 3rem); letter-spacing: -0.035em; white-space: nowrap; }
+  .peq .op { color: var(--text-light); font-weight: 600; margin: 0 0.15em; }
+  .peq small { font-size: 0.45em; color: var(--text-gray); }
+  .mp { fill: #FFFFFF; stroke: var(--groups); stroke-width: 6; }
+  .md { fill: var(--ones); }
+  .mb { fill: color-mix(in srgb, var(--groups) 16%, #fff); stroke: var(--groups); stroke-width: 4; }
+  .mk { fill: var(--groups); }
+  .ms { fill: var(--ones); stroke: var(--each); stroke-width: 2.5; }
+  .mr { fill: var(--ones); stroke: var(--text-gray); stroke-width: 2; stroke-dasharray: 4 3; }
+  .mtr { fill: #DADADD; }
+  .mt { fill: #fff; font: 800 16px Lexend, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+
+  /* ── FOOTER ── */
+  footer {
+    flex: none; text-align: center; padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom));
+    font-size: 0.65rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-light); pointer-events: none;
+  }
+  .footer-bead { margin: 0 0.25em; vertical-align: baseline; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @media (max-width: 760px) {
+    header { padding: 0 10px; gap: 8px; }
+    .logo { font-size: 1.1rem; }
+    .header-controls { gap: 6px; }
+    .seg-btn { width: 34px; height: 32px; }
+    .cgrid { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
+    .pane svg.mini { max-height: 28vh; }
+  }
+  @media (max-width: 520px) {
+    .logo { display: none; }
+    header { justify-content: center; }
+    .seg-btn { width: 31px; }
+    .seg-btn svg { width: 19px; height: 19px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Math Things<span class="logo-bead"></span></div>
+  <div class="header-controls">
+    <div class="seg" role="group" aria-label="Meaning">
+      <button class="seg-btn" id="bP" aria-label="Share onto plates" title="Share onto plates" aria-pressed="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="10" ry="6.5"/><ellipse cx="12" cy="12.6" rx="5" ry="3"/></svg></button>
+      <button class="seg-btn" id="bB" aria-label="Fill bags" title="Fill bags" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5.5 9h13l1.5 10.5a1.6 1.6 0 0 1-1.6 1.8H5.6A1.6 1.6 0 0 1 4 19.5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/></svg></button>
+    </div>
+    <div class="seg" role="group" aria-label="Tools">
+      <button class="seg-btn" id="bU" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M8.5 6L4 10.5 8.5 15"/><path d="M4 10.5h10.5a5 5 0 0 1 0 10H11"/></svg></button>
+      <button class="seg-btn" id="bPl" aria-label="Act it out" title="Act it out"><svg viewBox="0 0 24 24" id="plI"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button>
+      <button class="seg-btn" id="bR" aria-label="Reset" title="Reset"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M18 2.5v4.6h-4.6"/></svg></button>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button class="seg-btn" id="bRec" aria-label="Number record" title="Number record" aria-pressed="true"><span class="digits" aria-hidden="true">123</span></button>
+      <button class="seg-btn" id="bC" aria-label="Compare both pictures" title="Compare both pictures" disabled><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="7.5" height="15" rx="2"/><rect x="13.5" y="4.5" width="7.5" height="15" rx="2"/></svg></button>
+      <button class="seg-btn" id="bN" aria-label="Next problem" title="Next problem"><svg viewBox="0 0 24 24"><path d="M4.5 12h14.5"/><path d="M13.5 6.5L19 12l-5.5 5.5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<div class="record" id="record">
+  <div class="rec-expr">
+    <div class="num"><button class="st" data-k="N" data-d="1" aria-label="Bigger total"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><span id="vN">12</span><button class="st" data-k="N" data-d="-1" aria-label="Smaller total"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    <span class="op">÷</span>
+    <div class="num"><button class="st" data-k="D" data-d="1" aria-label="Bigger divisor"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><span id="vD">3</span><button class="st" data-k="D" data-d="-1" aria-label="Smaller divisor"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    <span class="op">=</span>
+    <div class="ans" id="ans"><span id="vQ">?</span><small id="vR"></small></div>
+  </div>
+</div>
+
+<main id="stage" aria-label="Division mat"><div id="groups"></div><div id="tray"></div></main>
+<div id="live" class="sr-only" aria-live="polite"></div>
+<footer>Math Things <span class="footer-bead"></span> | Math, in your hands <span class="footer-bead"></span></footer>
+
+<div id="cmp" hidden>
+  <header><div class="seg"><button class="seg-btn" id="bX" aria-label="Close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></header>
+  <div class="cgrid">
+    <div class="pane"><div class="pi"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="10" ry="6.5"/><ellipse cx="12" cy="12.6" rx="5" ry="3"/></svg></div><svg id="cP" class="mini"></svg><div class="peq" id="eP"></div></div>
+    <div class="pane"><div class="pi"><svg viewBox="0 0 24 24"><path d="M5.5 9h13l1.5 10.5a1.6 1.6 0 0 1-1.6 1.8H5.6A1.6 1.6 0 0 1 4 19.5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/></svg></div><svg id="cB" class="mini"></svg><div class="peq" id="eB"></div></div>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),gl=$('#groups'),tray=$('#tray'),live=$('#live');
+const PRE=[[12,3],[15,5],[18,3],[20,4],[24,6],[16,2],[21,7],[14,3],[30,5],[27,9]];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const G='var(--groups)',E='var(--each)';
+let pi=0,N=12,D=3,mode='P',S=null,chips=[],tick=0,ok={P:false,B:false},auto=null,drag=null;
+
+const fresh=()=>({own:Array(N).fill(-1),seq:Array.from({length:N},(_,i)=>i),bags:[],nid:0,hist:[]});
+const cnt=(st,g)=>st.own.reduce((a,o)=>a+(o===g?1:0),0);
+const members=(st,g)=>st.own.map((o,i)=>o===g?i:-1).filter(i=>i>=0).sort((a,b)=>st.seq[a]-st.seq[b]);
+const pileOf=st=>members(st,-1);
+const scOf=d=>d<=3?d:d===4?2:3;
+const buzz=n=>{try{if(!RM&&navigator.vibrate)navigator.vibrate(n);}catch(_){}};
+
+function fit(n,w,h,a){let b=null;for(let c=1;c<=n;c++){const r=Math.ceil(n/c),cw=w/c,ch=h/r,s=Math.min(cw,ch*a);if(!b||s>b.s)b={c,r,cw,ch,s};}return b;}
+function cellXY(f,n,idx,gx,gy){const row=Math.floor(idx/f.c),col=idx%f.c,inRow=row===f.r-1?n-row*f.c:f.c;return[gx+(f.c-inRow)*f.cw/2+col*f.cw+f.cw/2,gy+row*f.ch+f.ch/2];}
+
+// Bags: a new empty bag appears only when every bag on the mat is full and counters remain.
+function norm(){const st=S.B;st.bags=st.bags.filter(id=>cnt(st,id)>0);if(pileOf(st).length&&!st.bags.some(id=>cnt(st,id)<D))st.bags.push(st.nid++);}
+
+function status(m){
+  const st=S[m],pile=pileOf(st).length;
+  if(m==='P'){const c=Array.from({length:D},(_,g)=>cnt(st,g)),eq=c.every(x=>x===c[0]);return{done:eq&&c[0]>0&&pile<D,q:c[0],r:pile,c};}
+  const full=st.bags.filter(id=>cnt(st,id)===D).length,rem=N-full*D;return{done:rem<D&&full>0,q:full,r:rem};
+}
+
+function layout(inst){
+  if(!S)return;
+  const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
+  const st=S[mode],s=status(mode),pos=Array(N);
+  const rows=Math.ceil(N/10),pc=Math.min((W-40)/10.9,(H*.3)/(rows+.5),46);
+  const tw=pc*10.9,th=pc*(rows+.5),tx=(W-tw)/2,ty=H-th-10;
+  tray.style.cssText=`left:${tx}px;top:${ty}px;width:${tw}px;height:${th}px`;
+  pileOf(st).forEach((i,j)=>{const r=Math.floor(j/10),c=j%10;pos[i]=[tx+pc*.25+c*pc+(c>=5?pc*.4:0)+pc/2,ty+pc*.25+r*pc+pc/2,pc*.8];});
+  const ax=18,ay=22,aw=W-36,ah=ty-40;let html='';
+  if(mode==='P'){
+    const f=fit(D,aw,ah,1),P=Math.min(f.cw,f.ch)*.82,counts=s.c;
+    const k=Math.ceil(Math.sqrt(Math.max(Math.ceil(N/D),...counts))),cs=Math.min(P*.66/k,52);
+    const gx=ax+(aw-f.c*f.cw)/2,gy=ay+(ah-f.r*f.ch)/2,mn=Math.min(...counts),empty=!pileOf(st).length;
+    for(let g=0;g<D;g++){
+      const[cx,cy]=cellXY(f,D,g,gx,gy);
+      html+=`<div class="plate${empty&&!s.done&&counts[g]>mn?' over':''}" data-g="${g}" style="left:${cx-P/2}px;top:${cy-P/2}px;width:${P}px;height:${P}px">${s.done?`<span class="badge">${counts[g]}</span>`:''}</div>`;
+      const ids=members(st,g),R=Math.ceil(ids.length/k);
+      ids.forEach((i,j)=>{const r=Math.floor(j/k),c=j%k,inRow=Math.min(k,ids.length-r*k);pos[i]=[cx+(c-(inRow-1)/2)*cs*1.08,cy+(r-(R-1)/2)*cs*1.08,cs];});
+    }
+  }else{
+    const slots=Math.max(Math.ceil(N/D),st.bags.length),f=fit(slots,aw,ah,.8);
+    const bw=Math.min(f.cw*.84,f.ch*.84*.8),bh=bw/.8,sc=scOf(D),sr=Math.ceil(D/sc);
+    const cs=Math.min(bw*.74/sc,bh*.58/sr,52),gx=ax+(aw-f.c*f.cw)/2,gy=ay+(ah-f.r*f.ch)/2;
+    const sxy=(j,cx,cy)=>{const r=Math.floor(j/sc),c=j%sc,inRow=Math.min(sc,D-r*sc);return[cx+(c-(inRow-1)/2)*cs*1.1,cy+(r-(sr-1)/2)*cs*1.1];};
+    st.bags.forEach((id,b)=>{
+      if(s.done&&!cnt(st,id))return;
+      const[cx,cy]=cellXY(f,slots,b,gx,gy),top=cy-bh/2,full=cnt(st,id)===D;let wells='';
+      for(let j=0;j<D;j++){const[x,y]=sxy(j,bw/2,bh*.59);wells+=`<i class="well" style="left:${x}px;top:${y}px;width:${cs*.96}px;height:${cs*.96}px"></i>`;}
+      html+=`<div class="bag${full?' full':''}" data-g="${id}" style="left:${cx-bw/2}px;top:${top}px;width:${bw}px;height:${bh}px"><b class="lip"></b><b class="body"></b>${wells}${s.done&&full?`<span class="tag">${b+1}</span>`:''}</div>`;
+      members(st,id).forEach((i,j)=>{const[x,y]=sxy(j,cx,top+bh*.59);pos[i]=[x,y,cs*.86];});
+    });
+  }
+  gl.innerHTML=html;
+  if(inst)chips.forEach(c=>c.classList.add('nt'));
+  chips.forEach((c,i)=>{if(drag&&drag.i===i&&drag.moved)return;const[x,y,z]=pos[i];c.style.width=c.style.height=z+'px';c.style.transform=`translate(${x-z/2}px,${y-z/2}px)`;});
+  if(inst){void stage.offsetWidth;chips.forEach(c=>c.classList.remove('nt'));}
+}
+
+function update(inst){
+  layout(inst);
+  const s=status(mode),a=$('#ans'),was=a.dataset.ok==='1'&&a.dataset.m===mode;
+  ok[mode]=s.done;a.dataset.m=mode;a.dataset.ok=s.done?'1':'0';
+  $('#vQ').textContent=s.done?s.q:'?';
+  $('#vR').textContent=s.done&&s.r?'R '+s.r:'';
+  a.style.color=s.done?(mode==='P'?E:G):'';
+  $('#vD').style.color=mode==='P'?G:E;
+  if(s.done&&!was&&!inst){a.classList.remove('rec-pop');void a.offsetWidth;a.classList.add('rec-pop');buzz([10,40,16]);
+    live.textContent=mode==='P'?`${N} shared onto ${D} plates: ${s.q} on each plate${s.r?`, ${s.r} left over`:''}.`:`${N} in bags of ${D}: ${s.q} full bags${s.r?`, ${s.r} left over`:''}.`;}
+  $('#bC').disabled=!(ok.P&&ok.B);
+  $('#bP').setAttribute('aria-pressed',mode==='P');$('#bB').setAttribute('aria-pressed',mode==='B');
+  const st=S[mode];
+  chips.forEach((c,i)=>{const o=st.own[i];c.classList.toggle('left',s.done&&s.r>0&&(o<0||(mode==='B'&&cnt(st,o)<D)));});
+}
+
+function newProblem(){
+  stopAuto();S={P:fresh(),B:fresh()};tick=N;ok={P:false,B:false};
+  chips.forEach(c=>c.remove());
+  chips=Array.from({length:N},(_,i)=>{const c=document.createElement('div');c.className='chip';c.dataset.i=i;c.addEventListener('pointerdown',down);stage.appendChild(c);return c;});
+  norm();$('#vN').textContent=N;$('#vD').textContent=D;$('#cmp').hidden=true;update(true);
+}
+
+const snap=st=>JSON.stringify({own:st.own,seq:st.seq,bags:st.bags,nid:st.nid});
+function move(i,g){const st=S[mode];st.hist.push(snap(st));if(st.hist.length>300)st.hist.shift();st.own[i]=g;st.seq[i]=tick++;if(mode==='B')norm();buzz(6);update();}
+const isFull=g=>mode==='B'&&cnt(S.B,g)>=D;
+function shake(el){if(!el)return;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');}
+const gEl=g=>gl.querySelector(`[data-g="${g}"]`);
+function addTo(g){const p=pileOf(S[mode]);if(!p.length||isFull(g)){shake(gEl(g));return;}move(p[p.length-1],g);}
+
+function down(e){
+  stopAuto();const i=+e.currentTarget.dataset.i;
+  try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}
+  drag={i,x0:e.clientX,y0:e.clientY,moved:false,r:stage.getBoundingClientRect()};e.preventDefault();
+}
+function target(x,y){for(const el of gl.children){const b=el.getBoundingClientRect();if(x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom)return +el.dataset.g;}return -1;}
+stage.addEventListener('pointermove',e=>{
+  if(!drag)return;const c=chips[drag.i];
+  if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>6){drag.moved=true;c.classList.add('drag');}
+  if(drag.moved){const z=parseFloat(c.style.width)||30;c.style.transform=`translate(${e.clientX-drag.r.left-z/2}px,${e.clientY-drag.r.top-z/2}px)`;}
+});
+stage.addEventListener('pointerup',e=>{
+  if(!drag)return;const d=drag;drag=null;chips[d.i].classList.remove('drag');
+  const o=S[mode].own[d.i];
+  if(!d.moved){if(o>=0)addTo(o);return;}          // tapping a counter on a plate or bag = tapping that plate or bag
+  const t=target(e.clientX,e.clientY);
+  if(t===o){update();return;}
+  if(t>=0&&isFull(t)){update();shake(gEl(t));return;}  // a full bag resists
+  move(d.i,t);
+});
+stage.addEventListener('pointercancel',()=>{if(drag){chips[drag.i].classList.remove('drag');drag=null;update();}});
+gl.addEventListener('click',e=>{const el=e.target.closest('[data-g]');if(el){stopAuto();addTo(+el.dataset.g);}});
+
+function setPlay(on){$('#plI').innerHTML=on?'<rect x="7" y="6" width="10" height="12" rx="1.5" fill="currentColor"/>':'<path d="M8 5l11 7-11 7z" fill="currentColor"/>';}
+function stopAuto(){if(auto){clearInterval(auto);auto=null;setPlay(false);}}
+function step(){
+  const st=S[mode],p=pileOf(st);
+  if(mode==='P'){const c=Array.from({length:D},(_,g)=>cnt(st,g)),eq=c.every(x=>x===c[0]);if(!p.length||(eq&&p.length<D))return stopAuto();move(p[p.length-1],c.indexOf(Math.min(...c)));return;}
+  const open=st.bags.find(id=>cnt(st,id)<D);
+  if(open===undefined||!p.length||p.length+cnt(st,open)<D)return stopAuto();
+  move(p[p.length-1],open);
+}
+$('#bPl').onclick=()=>{if(auto)return stopAuto();auto=setInterval(step,RM?90:300);setPlay(true);step();};
+$('#bU').onclick=()=>{stopAuto();const st=S[mode],h=st.hist.pop();if(!h)return;const v=JSON.parse(h);st.own=v.own;st.seq=v.seq;st.bags=v.bags;st.nid=v.nid;update();};
+$('#bR').onclick=()=>{stopAuto();S[mode]=fresh();if(mode==='B')norm();update();};
+$('#bN').onclick=()=>{pi=(pi+1)%PRE.length;[N,D]=PRE[pi];newProblem();};
+$('#bP').onclick=()=>{stopAuto();mode='P';update();};
+$('#bB').onclick=()=>{stopAuto();mode='B';update();};
+$('#bRec').onclick=()=>{const on=$('#bRec').getAttribute('aria-pressed')!=='true';$('#bRec').setAttribute('aria-pressed',on);$('#record').classList.toggle('off',!on);};
+document.querySelectorAll('.st').forEach(b=>b.addEventListener('click',()=>{
+  const d=+b.dataset.d,n0=N,d0=D;
+  if(b.dataset.k==='N')N=Math.min(40,Math.max(D,N+d));else D=Math.min(9,Math.max(2,Math.min(N,D+d)));
+  if(N!==n0||D!==d0)newProblem();else shake(b.parentElement.querySelector('span'));
+}));
+
+function rest(r){if(!r)return'';const w=r*28+14;return`<rect class="mtr" x="${200-w/2}" y="246" width="${w}" height="38" rx="12"/>`+Array.from({length:r},(_,j)=>`<circle class="mr" cx="${200-w/2+21+j*28}" cy="265" r="10"/>`).join('');}
+function miniP(q,r){
+  let o='';const f=fit(D,380,210,1),R=Math.min(f.cw,f.ch)*.42,k=Math.ceil(Math.sqrt(q)),ds=Math.min(R*1.25/k,24);
+  const gx=10+(380-f.c*f.cw)/2,gy=10+(210-f.r*f.ch)/2,rr=Math.ceil(q/k);
+  for(let g=0;g<D;g++){const[cx,cy]=cellXY(f,D,g,gx,gy);o+=`<circle class="mp" cx="${cx}" cy="${cy}" r="${R}"/>`;
+    for(let j=0;j<q;j++){const a=Math.floor(j/k),b=j%k,inRow=Math.min(k,q-a*k);o+=`<circle class="md" cx="${cx+(b-(inRow-1)/2)*ds*1.1}" cy="${cy+(a-(rr-1)/2)*ds*1.1}" r="${ds*.45}"/>`;}
+    const br=Math.max(11,Math.min(15,R*.3));o+=`<circle style="fill:var(--each)" cx="${cx+R*.75}" cy="${cy-R*.75}" r="${br}"/><text class="mt" x="${cx+R*.75}" y="${cy-R*.75}" style="font-size:${br*1.05}px">${q}</text>`;}
+  return o+rest(r);
+}
+function miniB(q,r){
+  let o='';const f=fit(q,380,210,.8),bw=Math.min(f.cw*.84,f.ch*.84*.8),bh=bw/.8,sc=scOf(D),sr=Math.ceil(D/sc),cs=Math.min(bw*.74/sc,bh*.58/sr);
+  const gx=10+(380-f.c*f.cw)/2,gy=10+(210-f.r*f.ch)/2;
+  for(let b=0;b<q;b++){const[cx,cy]=cellXY(f,q,b,gx,gy),top=cy-bh/2;
+    o+=`<rect class="mk" x="${cx-bw*.09}" y="${top}" width="${bw*.18}" height="${bh*.2}" rx="3"/><rect class="mb" x="${cx-bw/2}" y="${top+bh*.18}" width="${bw}" height="${bh*.82}" rx="${bw*.16}"/>`;
+    for(let j=0;j<D;j++){const a=Math.floor(j/sc),c=j%sc,inRow=Math.min(sc,D-a*sc);o+=`<circle class="ms" cx="${cx+(c-(inRow-1)/2)*cs*1.1}" cy="${top+bh*.59+(a-(sr-1)/2)*cs*1.1}" r="${cs*.4}"/>`;}
+    const tr=Math.max(10,Math.min(15,bw*.2));o+=`<circle class="mk" cx="${cx+bw/2}" cy="${top+bh*.24}" r="${tr}"/><text class="mt" x="${cx+bw/2}" y="${top+bh*.24}" style="font-size:${tr*1.05}px">${b+1}</text>`;}
+  return o+rest(r);
+}
+const eqH=(dc,qc,q,r)=>`${N}<span class="op">÷</span><span style="color:${dc}">${D}</span><span class="op">=</span><span style="color:${qc}">${q}</span>${r?` <small>R ${r}</small>`:''}`;
+$('#bC').onclick=()=>{
+  const q=Math.floor(N/D),r=N%D,vb=`0 0 400 ${r?300:236}`;
+  const p=$('#cP'),b=$('#cB');p.setAttribute('viewBox',vb);b.setAttribute('viewBox',vb);
+  p.innerHTML=miniP(q,r);b.innerHTML=miniB(q,r);
+  $('#eP').innerHTML=eqH(G,E,q,r);$('#eB').innerHTML=eqH(E,G,q,r);
+  $('#cmp').hidden=false;
+};
+$('#bX').onclick=()=>{$('#cmp').hidden=true;};
+addEventListener('keydown',e=>{if(e.key==='Escape')$('#cmp').hidden=true;});
+
+const ro=new ResizeObserver(()=>layout(true));ro.observe(stage);
+newProblem();
+}
+</script>
+</body>
+</html>
