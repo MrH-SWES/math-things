@@ -71,6 +71,13 @@ prepare() {
     "$KIOSK_HOME/.local/state" \
     "$KIOSK_HOME/.local/state/wireplumber"
   as_root chown -R "$KIOSK_USER:$KIOSK_USER" "$KIOSK_HOME/.local"
+  # Prevent Ubuntu's interactive release-upgrade prompt from appearing in
+  # the student kiosk. This override affects kiosk only, never the admin.
+  as_root install -d -o "$KIOSK_USER" -g "$KIOSK_USER" -m 700 "$KIOSK_HOME/.config"
+  as_root install -d -o "$KIOSK_USER" -g "$KIOSK_USER" -m 700 "$KIOSK_HOME/.config/autostart"
+  printf '[Desktop Entry]\nType=Application\nName=Update Notifier (disabled in classroom kiosk)\nHidden=true\n' | \
+    as_root tee "$KIOSK_HOME/.config/autostart/update-notifier.desktop" >/dev/null
+  as_root chown -R "$KIOSK_USER:$KIOSK_USER" "$KIOSK_HOME/.config"
   local temp
   temp="$(mktemp)"
   cat > "$temp" <<EOF
