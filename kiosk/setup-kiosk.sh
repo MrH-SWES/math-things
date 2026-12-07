@@ -92,6 +92,19 @@ if command -v gsettings >/dev/null 2>&1; then
   gsettings set org.gnome.desktop.session idle-delay 0 >/dev/null 2>&1 || true
   gsettings set org.gnome.desktop.screensaver lock-enabled false >/dev/null 2>&1 || true
 fi
+# On Caroline, keep the CoolTouch input mapped to its HDMI touchscreen.
+# On other machines, change nothing unless this exact controller is present.
+if command -v xinput >/dev/null 2>&1 && command -v xrandr >/dev/null 2>&1; then
+  if xinput list --name-only | grep -Fxq 'Advanced Silicon S.A CoolTouch(TM) System'; then
+    xinput enable 'Advanced Silicon S.A CoolTouch(TM) System' || true
+    if xrandr --query | grep -q '^HDMI-3 connected'; then
+      xinput map-to-output 'Advanced Silicon S.A CoolTouch(TM) System' HDMI-3 || true
+    elif [ "\$(xrandr --query | grep -c ' connected')" -eq 1 ]; then
+      xinput map-to-output 'Advanced Silicon S.A CoolTouch(TM) System' \
+        "\$(xrandr --query | awk '\$2=="connected" {print \$1; exit}')" || true
+    fi
+  fi
+fi
 while true; do
   "$browser" --kiosk --no-first-run --no-default-browser-check \
     --password-store=basic \
