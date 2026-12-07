@@ -78,6 +78,17 @@ After pulling the latest setup-kiosk.sh and running prepare, the kiosk account m
 
 Then switch to kiosk manually and verify the launch, touch, Home button, and Chrome version before enabling automatic login again.
 
+## Fix: Classroom Chrome launches as a small window with a Welcome dialog behind it
+
+GNOME Kiosk 46 may allow GNOME Initial Setup to display a first-login Welcome window on a new kiosk account. This can compete with the browser's fullscreen request. The current installer now stamps /home/kiosk/.config/gnome-initial-setup-done to prevent that onboarding screen for kiosk only.
+
+For an already-prepared workstation, from the administrator session:
+
+    sudo install -o kiosk -g kiosk -m 600 /dev/null /home/kiosk/.config/gnome-initial-setup-done
+    sudo loginctl terminate-user kiosk
+
+Then Switch User and sign into kiosk again. Closing the old kiosk session is necessary because the Welcome dialog is already running; the stamp prevents it on the next login. Test fullscreen and touch before enabling automatic login.
+
 ## Undo automatic login
 
 From a text terminal or another administrator session:
