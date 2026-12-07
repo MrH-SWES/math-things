@@ -87,6 +87,7 @@ if command -v gsettings >/dev/null 2>&1; then
 fi
 while true; do
   "$browser" --kiosk --no-first-run --no-default-browser-check \
+    --password-store=basic \
     --noerrdialogs --disable-session-crashed-bubble \
     --overscroll-history-navigation=0 \
     --user-data-dir="\$HOME/.config/classroom-kiosk-chrome" \
