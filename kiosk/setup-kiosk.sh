@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Classroom Kiosk installer for Ubuntu 24.04, GDM3 and GNOME X11.
+# prepare -> test the hosted launcher -> enable -> reboot
+# Recovery: sudo /usr/local/sbin/classroom-kiosk-control disable
+
+KIOSK_USER=kiosk
+KIOSK_HOME=/home/kiosk
+KIOSK_URL=https://mrh-swes.github.io/math-things/kiosk/
+GDM_CONFIG=/etc/gdm3/custom.conf
+GDM_BACKUP=/etc/gdm3/custom.conf.classroom-kiosk-original
+
+as_root() {
+  if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
+}
+check_system() {
+  . /etc/os-release
+  if [ "$ID" != ubuntu ] || [ "$VERSION_ID" != 24.04 ]; then
+    echo "This installer supports Ubuntu 24.04 only; no changes made." >&2
+    exit 1
+  fi
+  if [ ! -f "$GDM_CONFIG" ]; then
+    echo "GDM3 missing at $GDM_CONFIG; refusing to change login." >&2
+    exit 1
+  fi
+}
+find_browser() {
+  for name in google-chrome google-chrome-stable chromium chromium-browser; do
+    if command -v "$name" >/dev/null 2>&1; then command -v "$name"; return 0; fi
+  done
+  echo "Install Google Chrome or Chromium before continuing." >&2
+  return 1
+}
+prepare() {
+  check_system
+  local browser
+  browser="$(find_browser)"
+  echo "Using browser $browser"
+  as_root apt-get update
+  as_root apt-get install -y gnome-kiosk-script-session
+  if [ ! -f /usr/share/xsessions/gnome-kiosk-script-xorg.desktop ]; then
+    echo "GNOME kiosk X11 session was not installed; stopping." >&2
+    exit 1
+  fi
+  if id "$KIOSK_USER" >/dev/null 2>&1; then
+    if [ ! -f "$KIOSK_HOME/.local/bin/gnome-kiosk-script" ]; then
+      echo "Another kiosk account already exists; refusing to overwrite it." >&2
+      exit 1
+    fi
+    echo "Updating existing classroom kiosk account."
+  else
+    as_root adduser --disabled-password --gecos 'Classroom Kiosk' "$KIOSK_USER"
+    local secret
+    secret="$(python3 -c 'import secrets;print(secrets.token_hex(32))')"
+    printf '%s:%s\n' "$KIOSK_USER" "$secret" | as_root chpasswd
+    unset secret
+  fi
+  if id -nG "$KIOSK_USER" | tr ' ' '\n' | grep -qx sudo; then
+    echo "The kiosk account has sudo privileges; refusing." >&2
+    exit 1
+  fi
+  as_root install -d -o "$KIOSK_USER" -g "$KIOSK_USER" -m 755 "$KIOSK_HOME/.local/bin"
+  local temp
+  temp="$(mktemp)"
+  cat > "$temp" <<EOF
+#!/usr/bin/env bash
+set -u
+if command -v xset >/dev/null 2>&1; then
+  xset s off >/dev/null 2>&1 || true
+  xset s noblank >/dev/null 2>&1 || true
+  xset -dpms >/dev/null 2>&1 || true
+fi
+if command -v gsettings >/dev/null 2>&1; then
+  gsettings set org.gnome.desktop.session idle-delay 0 >/dev/null 2>&1 || true
+  gsettings set org.gnome.desktop.screensaver lock-enabled false >/dev/null 2>&1 || true
+fi
+while true; do
+  "$browser" --kiosk --no-first-run --no-default-browser-check \
+    --noerrdialogs --disable-session-crashed-bubble \
+    --overscroll-history-navigation=0 \
+    --user-data-dir="\$HOME/.config/classroom-kiosk-chrome" \
+    "$KIOSK_URL" || true
+  sleep 2
+done
+EOF
+  as_root install -o "$KIOSK_USER" -g "$KIOSK_USER" -m 755 "$temp" "$KIOSK_HOME/.local/bin/gnome-kiosk-script"
+  rm -f "$temp"
+  as_root install -d -m 755 /var/lib/AccountsService/users
+  printf '[User]\nSession=gnome-kiosk-script-xorg\nXSession=gnome-kiosk-script-xorg\nSystemAccount=false\n' |
+    as_root tee "/var/lib/AccountsService/users/$KIOSK_USER" >/dev/null
+  as_root chmod 644 "/var/lib/AccountsService/users/$KIOSK_USER"
+  as_root install -m 755 "$(readlink -f "$0")" /usr/local/sbin/classroom-kiosk-control
+  echo "PREPARED; automatic login unchanged."
+  echo "Test $KIOSK_URL in Chrome, then run: bash $0 enable"
+}
+enable() {
+  check_system
+  if [ ! -x "$KIOSK_HOME/.local/bin/gnome-kiosk-script" ]; then
+    echo "Run prepare first." >&2
+    exit 1
+  fi
+  if [ ! -f "$GDM_BACKUP" ]; then as_root cp -p "$GDM_CONFIG" "$GDM_BACKUP"; fi
+  as_root python3 - "$GDM_CONFIG" <<'PY'
+from pathlib import Path
+import re,sys
+p=Path(sys.argv[1])
+s=p.read_text()
+m=re.search(r'^\[daemon\][ \t]*(?:\r?\n|$)',s,re.M)
+if not m: raise SystemExit('Missing [daemon] section; login unchanged.')
+start=m.end()
+n=re.search(r'^\[[^\r\n]+\]',s[start:],re.M)
+end=start+n.start() if n else len(s)
+section=s[start:end]
+section=re.sub(r'^[ \t]*(?:AutomaticLoginEnable|AutomaticLogin)[ \t]*=.*(?:\r?\n|$)','',section,flags=re.M)
+p.write_text(s[:start]+'AutomaticLoginEnable=true\nAutomaticLogin=kiosk\n'+section+s[end:])
+PY
+  echo "ENABLED. Reboot to start the kiosk with no password prompt."
+}
+disable() {
+  check_system
+  if [ ! -f "$GDM_BACKUP" ]; then
+    echo "Original GDM backup missing; refusing to overwrite login settings." >&2
+    exit 1
+  fi
+  as_root cp -p "$GDM_BACKUP" "$GDM_CONFIG"
+  echo "Original login configuration restored. Reboot to apply."
+}
+status() {
+  check_system
+  echo "Host: $(hostname)"
+  if id "$KIOSK_USER" >/dev/null 2>&1; then echo 'Kiosk account exists'; else echo 'No kiosk account'; fi
+  if [ -x "$KIOSK_HOME/.local/bin/gnome-kiosk-script" ]; then echo 'Kiosk script installed'; else echo 'No kiosk script'; fi
+  if [ -r "$GDM_CONFIG" ]; then
+    grep -E '^[[:space:]]*(AutomaticLogin|AutomaticLoginEnable)[[:space:]]*=' "$GDM_CONFIG" || true
+  fi
+}
+case "$*" in
+  prepare) prepare ;;
+  enable) enable ;;
+  disable) disable ;;
+  status) status ;;
+  *) echo 'Usage: bash setup-kiosk.sh {prepare|enable|disable|status}'; exit 2 ;;
+esac
