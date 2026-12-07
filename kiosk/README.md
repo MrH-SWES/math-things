@@ -50,7 +50,15 @@ From a text terminal or another administrator session:
     sudo /usr/local/sbin/classroom-kiosk-control disable
     sudo reboot
 
-This restores the original GDM configuration backed up at /etc/gdm3/custom.conf.classroom-kiosk-original. It does not delete the kiosk account. If the key combination does not reach a terminal on your device, arrange another administrator recovery method before enabling autologin.
+This restores the original GDM configuration backed up at /etc/gdm3/custom.conf.classroom-kiosk-original. It does not delete the kiosk account.
+
+If you installed an older kiosk version and the recovery command says the original GDM backup is missing, log in as your administrator at Ctrl+Alt+F3 and disable automatic login manually:
+
+    sudo cp -a /etc/gdm3/custom.conf /etc/gdm3/custom.conf.before-recovery
+    sudo sed -i -e 's/^AutomaticLoginEnable=true/AutomaticLoginEnable=false/' -e 's/^AutomaticLogin=kiosk/#AutomaticLogin=kiosk/' /etc/gdm3/custom.conf
+    sudo reboot
+
+The current installer no longer refuses recovery just because the backup is missing. Chrome now also uses the basic password store in the isolated student account to avoid prompting for a GNOME keyring on startup. Do not save personal or school credentials in this kiosk browser. If the key combination does not reach a terminal on your device, arrange another administrator recovery method before enabling autologin.
 
 Show setup status:
 
