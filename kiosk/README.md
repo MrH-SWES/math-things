@@ -89,6 +89,10 @@ For an already-prepared workstation, from the administrator session:
 
 Then Switch User and sign into kiosk again. Closing the old kiosk session is necessary because the Welcome dialog is already running; the stamp prevents it on the next login. Test fullscreen and touch before enabling automatic login.
 
+## Fix: prepare says "Another kiosk account already exists" and enable says "Run prepare first"
+
+On older installer versions, the launcher check was performed as the regular administrator user. When /home/kiosk is mode 750, this check falsely fails even if the launcher exists. Download the current setup-kiosk.sh from GitHub and rerun prepare, then enable. The updated script performs these checks with administrative privileges and works with a previously prepared kiosk account. Do not delete or recreate the existing account.
+
 ## Undo automatic login
 
 From a text terminal or another administrator session:
