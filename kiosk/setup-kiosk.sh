@@ -129,12 +129,31 @@ PY
 }
 disable() {
   check_system
-  if [ ! -f "$GDM_BACKUP" ]; then
-    echo "Original GDM backup missing; refusing to overwrite login settings." >&2
-    exit 1
+  if [ -f "$GDM_BACKUP" ]; then
+    as_root cp -p "$GDM_BACKUP" "$GDM_CONFIG"
+    echo "Original login configuration restored. Reboot to apply."
+  else
+    # A previous/manual installation might have no backup. Safe fallback:
+    # disable kiosk autologin without overwriting other GDM settings.
+    as_root python3 - "$GDM_CONFIG" <<'PY'
+from pathlib import Path
+import re, sys
+p = Path(sys.argv[1])
+s = p.read_text()
+m = re.search(r'^\[daemon\][ \t]*(?:\r?\n|$)', s, re.M)
+if not m:
+    raise SystemExit('Missing [daemon] section; no changes made.')
+start = m.end()
+next_section = re.search(r'^\[[^\r\n]+\]', s[start:], re.M)
+end = start + next_section.start() if next_section else len(s)
+section = s[start:end]
+section = re.sub(r'^[ \t]*AutomaticLoginEnable[ \t]*=.*(?:\r?\n|$)', '', section, flags=re.M)
+section = re.sub(r'^[ \t]*AutomaticLogin[ \t]*=[ \t]*kiosk[ \t]*(?:\r?\n|$)', '', section, flags=re.M)
+p.write_text(s[:start] + 'AutomaticLoginEnable=false\n' + section + s[end:])
+PY
+    echo "Original backup not found; safely disabled automatic kiosk login."
+    echo "Other GDM settings were preserved. Reboot to apply."
   fi
-  as_root cp -p "$GDM_BACKUP" "$GDM_CONFIG"
-  echo "Original login configuration restored. Reboot to apply."
 }
 status() {
   check_system
