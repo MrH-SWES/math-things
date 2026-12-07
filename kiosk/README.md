@@ -1,0 +1,60 @@
+# Classroom Kiosk (Math Things, IMSE, Chess)
+
+Shared launcher: https://mrh-swes.github.io/math-things/kiosk/
+
+This page is a full-screen-friendly, touchscreen-first home screen with three choices:
+- Math Things: https://mrh-swes.github.io/math-things/
+- IMSE All-in-One: https://mrh-swes.github.io/imse_all_in_one/
+- Chess: https://mrh-swes.github.io/chess/
+
+Each app opens in the same browser window, with a persistent Home button. Both new machines and Caroline will load this same hosted launcher, so updating kiosk/index.html updates them all on the next page refresh.
+
+## Ubuntu 24.04 GNOME kiosk setup
+
+This installer is for **Ubuntu 24.04 with GDM3 and Google Chrome or Chromium installed**. It is not an all-Linux installer. Other machines need an OS check before running it. You need an existing administrator account with sudo.
+
+From the administrator desktop, paste:
+
+    mkdir -p ~/classroom-kiosk
+    curl -fL https://raw.githubusercontent.com/MrH-SWES/math-things/main/kiosk/setup-kiosk.sh -o ~/classroom-kiosk/setup-kiosk.sh
+    less ~/classroom-kiosk/setup-kiosk.sh
+
+Review the script before running it; it installs packages, creates an account, and can change login settings. To prepare without enabling automatic login:
+
+    bash ~/classroom-kiosk/setup-kiosk.sh prepare
+
+Open the shared homepage and try all three tiles and the Home button. Check touchscreen accuracy and the browser fullscreen presentation. Make sure you can reach a text terminal (normally Ctrl+Alt+F3) and sign in with the existing administrator account BEFORE enabling kiosk autologin.
+
+When the tests pass, run:
+
+    bash ~/classroom-kiosk/setup-kiosk.sh enable
+    sudo reboot
+
+Expected startup: power on -> automatically log in as separate "kiosk" user -> Google Chrome or Chromium opens the hosted launcher in kiosk mode. The kiosk login requires no password prompt; the kiosk account itself gets a random strong password, not a blank password. The existing administrator account is not modified. Closing Chrome will automatically relaunch it.
+
+## Undo automatic login
+
+From a text terminal or another administrator session:
+
+    sudo /usr/local/sbin/classroom-kiosk-control disable
+    sudo reboot
+
+This restores the original GDM configuration backed up at /etc/gdm3/custom.conf.classroom-kiosk-original. It does not delete the kiosk account. If the key combination does not reach a terminal on your device, arrange another administrator recovery method before enabling autologin.
+
+Show setup status:
+
+    sudo /usr/local/sbin/classroom-kiosk-control status
+
+## Important limits
+
+- Requires internet access for the three hosted applications. No offline content is bundled.
+- The GNOME kiosk session and Chrome --kiosk hide the normal desktop, but this is **not** a hardened website allowlist. A determined person with a keyboard or browser features may still navigate beyond the three apps. For an administratively managed school device, apply separate network/browser policies and physical-access controls.
+- User data and app state may reset when an iframe is closed or the browser restarts. Do not depend on this kiosk for saved student work.
+- The installer intentionally does not hard-code a hostname or administrator username. On Ubuntu versions or desktop environments other than the supported configuration, stop and adapt the script instead of forcing it to run.
+- This folder does not change the existing Math Things launcher or any of the three application repositories.
+
+## Updating
+
+To change the kiosk homepage for every station, update kiosk/index.html in this repository. Devices already running the kiosk may need the page refreshed or Chrome restarted before the new design appears.
+
+To update the installer on a new Ubuntu 24.04 machine, download setup-kiosk.sh again before running it.
