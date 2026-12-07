@@ -43,6 +43,24 @@ An earlier installer version could accidentally leave /home/kiosk/.local owned b
 
 The shared installer was updated to create these directories with correct ownership. For a new machine, download the current installer rather than using an old copy.
 
+## Safely test a kiosk session before enabling autologin
+
+If you have already repaired the kiosk account and installed the current setup script, you can test the actual GNOME kiosk session **without** changing boot behavior. From your existing administrator desktop, run:
+
+    sudo passwd kiosk
+
+Choose a temporary manual-login password for kiosk. Use Ubuntu's Switch User action (do not reboot or enable autologin yet), select kiosk, and choose **Kiosk Script Session (X11 Display Server)** using the gear icon on the login screen if it isn't already selected. Sign in with that password. Confirm Chrome opens the hosted three-app launcher, the Home button works, the touchscreen works, and no keyring/upgrade dialogs appear.
+
+To escape a failed test, press Ctrl+Alt+F3, log in as your administrator account, and run:
+
+    sudo loginctl terminate-user kiosk
+
+If the kiosk runs correctly, return to the administrator desktop and run the current installer with enable, then reboot. Autologin bypasses the account password prompt. Keep the kiosk account unprivileged.
+
+### CoolTouch on Caroline
+
+The current installer recognizes Caroline's **Advanced Silicon S.A CoolTouch(TM) System** and automatically maps it to HDMI-3 (or the only connected monitor if there is exactly one and HDMI-3 isn't present). Other touchscreen models are unaffected and may need their own mapping.
+
 ## Undo automatic login
 
 From a text terminal or another administrator session:
