@@ -32,6 +32,17 @@ When the tests pass, run:
 
 Expected startup: power on -> automatically log in as separate "kiosk" user -> Google Chrome or Chromium opens the hosted launcher in kiosk mode. The kiosk login requires no password prompt; the kiosk account itself gets a random strong password, not a blank password. The existing administrator account is not modified. Closing Chrome will automatically relaunch it.
 
+## Fix: kiosk signs in and immediately returns to login screen
+
+An earlier installer version could accidentally leave /home/kiosk/.local owned by root. This prevents GNOME Kiosk X11 from writing files such as ~/.local/share/xorg/Xorg.pid-*.log. If boot logs contain Cannot open log file or Permission denied under /home/kiosk/.local, sign in with your administrator account and run:
+
+    sudo chown -R kiosk:kiosk /home/kiosk/.local
+    sudo install -d -o kiosk -g kiosk /home/kiosk/.local/share/xorg /home/kiosk/.local/share/keyrings /home/kiosk/.local/state/wireplumber
+    sudo -u kiosk test -w /home/kiosk/.local/share/xorg && echo "Kiosk permissions repaired"
+    sudo reboot
+
+The shared installer was updated to create these directories with correct ownership. For a new machine, download the current installer rather than using an old copy.
+
 ## Undo automatic login
 
 From a text terminal or another administrator session:
