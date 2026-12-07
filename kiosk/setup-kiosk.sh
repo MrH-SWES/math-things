@@ -60,7 +60,17 @@ prepare() {
     echo "The kiosk account has sudo privileges; refusing." >&2
     exit 1
   fi
+  # install -d may create intermediate directories as root. GNOME/Xorg
+  # must be able to create files in ~/.local/share and ~/.local/state.
+  as_root install -d -o "$KIOSK_USER" -g "$KIOSK_USER" -m 700 "$KIOSK_HOME/.local"
   as_root install -d -o "$KIOSK_USER" -g "$KIOSK_USER" -m 755 "$KIOSK_HOME/.local/bin"
+  as_root install -d -o "$KIOSK_USER" -g "$KIOSK_USER" -m 700 \
+    "$KIOSK_HOME/.local/share" \
+    "$KIOSK_HOME/.local/share/xorg" \
+    "$KIOSK_HOME/.local/share/keyrings" \
+    "$KIOSK_HOME/.local/state" \
+    "$KIOSK_HOME/.local/state/wireplumber"
+  as_root chown -R "$KIOSK_USER:$KIOSK_USER" "$KIOSK_HOME/.local"
   local temp
   temp="$(mktemp)"
   cat > "$temp" <<EOF
