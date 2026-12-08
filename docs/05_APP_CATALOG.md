@@ -65,6 +65,7 @@ Use `harness/APP_AUDIT_TEMPLATE.md` to conduct each audit.
 | App Name | Path | Status | Mathematical Object | Core Action | Notes |
 |---|---|---|---|---|---|
 | Geo Lab | `apps/geo-lab/` | Needs audit | TBD | TBD | TBD |
+| Quadrilateral Jig | `apps/quadrilateral-jig/` | Needs audit | Four hinged sides with stackable constraints | Lock parallel sides, equal side lengths, and right angles, then drag the corners | Grade 5 geometry: show the shape names to see which categories still apply |
 | Euclid's Playground | `apps/euclids-playground/` | Needs audit | TBD | TBD | TBD |
 | Sentences | `apps/sentences/` | Needs audit | TBD | TBD | TBD |
 | Sentence Builder | `apps/sentence-builder/` | New | Decodable word tiles on three sentence rails | Drag lesson words onto a rail and rearrange them | Word packs follow the Reading & Spelling lesson sequence; see `apps/sentence-builder/README.md` |
