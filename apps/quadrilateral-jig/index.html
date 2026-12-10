@@ -69,6 +69,9 @@ footer{display:grid;place-items:center;font-size:9px;font-weight:700;letter-spac
 @media(max-width:680px){.title{display:flex}.shape-tab{width:42px}.tray{max-width:100%;gap:5px;padding-inline:7px}.jig:not(.reset){width:clamp(46px,13.7vw,68px)}.jig .lamp{width:7px;height:7px;right:6px;top:6px}.reset{margin-left:0;width:44px}.jig.has-caption .jig-caption{font-size:9px}.jig.has-caption svg{width:31px;height:31px}}
 @media(max-width:380px){header{padding-inline:9px}.brand{font-size:14px}}
 @media(max-height:470px){.bench{min-height:0}}
+#randomShape svg{stroke:currentColor;stroke-width:1.8;fill:none}
+#randomShape circle{fill:currentColor;stroke:none}
+@media(max-width:380px){.header-tools{gap:5px}.header-tools .icon-button{width:36px;height:36px}}
 </style>
 </head>
 <body>
@@ -86,6 +89,9 @@ footer{display:grid;place-items:center;font-size:9px;font-weight:700;letter-spac
     </div>
   </div>
   <div class="header-tools">
+    <button class="icon-button" id="randomShape" type="button" aria-label="Random shape" title="Random shape (quiz)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" transform="rotate(-10 12 12)"/><circle cx="7.5" cy="8.5" r="1.45"/><circle cx="12" cy="12" r="1.45"/><circle cx="16.5" cy="15.5" r="1.45"/></svg>
+    </button>
     <button class="icon-button" id="namesToggle" type="button" aria-label="Teacher Names layer" aria-controls="namesLayer" aria-pressed="false" title="Names layer">
       <span class="names-glyph" aria-hidden="true">Aa</span>
     </button>
@@ -359,6 +365,65 @@ function setShape(shape){
   Object.assign(state,saved[shape],{shape});makeShape();render();announce(shape==='tri'?'Triangle. ':'Quadrilateral. ');
 }
 function reset(){Object.assign(state,newShape(state.shape));render();announce('All constraints removed. ')}
+
+// Deal categories evenly, then vary which compatible locks are applied.
+// Several lock combinations imply the same category, e.g. three equal angles
+// and three equal sides. Sampling raw lock combinations would skew the quiz.
+const challengeDeck=[
+  ['quad','quadrilateral',[[]]],
+  ['quad','trapezoid',[['oneParallel']]],
+  ['quad','parallelogram',[['parallel'],['oneParallel','parallel']]],
+  ['quad','rhombus',[['equal'],['equal','parallel'],['equal','oneParallel']]],
+  ['quad','rectangle',[['right'],['right','parallel'],['right','oneParallel']]],
+  ['quad','square',[['equal','right'],['equal','right','oneParallel'],['equal','right','parallel']]],
+  ['tri','triangle',[[]]],
+  ['tri','isosceles triangle',[['twoAngles'],['twoSides'],['twoAngles','twoSides']]],
+  ['tri','equilateral triangle',[['threeAngles'],['threeSides'],['threeAngles','threeSides'],['twoAngles','threeSides'],['twoSides','threeAngles']]],
+];
+let lastChallenge='';
+const rand=(a,b)=>a+(b-a)*Math.random();
+const pick=xs=>xs[Math.floor(Math.random()*xs.length)];
+function challengePoints(name){
+  let w,h,k,xy;
+  switch(name){
+    case 'quadrilateral': xy=[[-205,-115],[130+rand(-15,15),-162],[225,29+rand(-10,10)],[48,157]];break;
+    case 'trapezoid':
+      w=rand(100,139);h=rand(98,135);k=rand(-32,38);
+      xy=[[-w+k,-h],[w+k,-h],[198,h],[-198,h]];break;
+    case 'parallelogram':
+      w=rand(175,205);h=rand(84,110);k=rand(43,73)*(Math.random()<.5?-1:1);
+      xy=[[-w-k,-h],[w-k,-h],[w+k,h],[-w+k,h]];break;
+    case 'rhombus':
+      w=rand(180,216);h=rand(91,124);
+      xy=[[-w,0],[0,-h],[w,0],[0,h]];break;
+    case 'rectangle':
+      w=rand(175,205);h=rand(84,117);
+      xy=[[-w,-h],[w,-h],[w,h],[-w,h]];break;
+    case 'square':
+      w=rand(105,150);xy=[[-w,-w],[w,-w],[w,w],[-w,w]];break;
+    case 'triangle':
+      w=rand(170,205);h=rand(125,142);k=(Math.random()<.5?-1:1)*rand(70,93);
+      xy=[[k,-h],[w,46],[-w,46]];break;
+    case 'isosceles triangle':
+      w=rand(148,187);h=w*(Math.random()<.5?rand(.8,1.22):rand(2.25,2.55));
+      xy=[[0,-h/2],[w,h/2],[-w,h/2]];break;
+    case 'equilateral triangle':
+      w=rand(137,185);h=Math.sqrt(3)*w;
+      xy=[[0,-2*h/3],[w,h/3],[-w,h/3]];break;
+  }
+  const angle=rand(-.52,.52)+(Math.random()<.29?Math.PI:0);
+  const center={x:W/2+rand(-22,22),y:H/2+rand(-14,14)};
+  return clampAll(xy.map(([x,y])=>add(center,rotate({x,y},angle))));
+}
+function randomShape(){
+  if(state.dragging!==-1)return;
+  const [shape,name,choices]=pick(challengeDeck.filter(([,name])=>name!==lastChallenge));
+  lastChallenge=name;
+  if(state.shape!==shape)saved[state.shape]={points:state.points,jigs:state.jigs};
+  Object.assign(state,newShape(shape),{shape,names:false,points:challengePoints(name)});
+  for(const lock of pick(choices))state.jigs[lock]=true;
+  makeShape();render();announce('New shape challenge. ');
+}
 function pointerToSvg(e){const matrix=board.getScreenCTM();if(!matrix)return{x:e.clientX,y:e.clientY};const pt=board.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(matrix.inverse())}
 function beginGhost(){ghostPath.setAttribute('d',`M${state.points.map(p=>`${p.x},${p.y}`).join(' L')} Z`);bench.classList.remove('ghost-released');bench.classList.add('dragging')}
 function endGhost(){bench.classList.remove('dragging','ghost-released');void bench.offsetWidth;bench.classList.add('ghost-released')}
@@ -368,9 +433,10 @@ $('quadMode').addEventListener('click',()=>setShape('quad'));
 $('triMode').addEventListener('click',()=>setShape('tri'));
 Object.entries(jigButtons).forEach(([key,btn])=>btn.addEventListener('click',()=>toggleConstraint(key)));
 $('resetJigs').addEventListener('click',reset);
+$('randomShape').addEventListener('click',randomShape);
 $('namesToggle').addEventListener('click',()=>{state.names=!state.names;render();status.textContent=state.names?`Names layer on. ${family()}.`:'Names layer off.'});
 document.addEventListener('keydown',e=>{if(e.target.closest('.joint')||e.altKey||e.ctrlKey||e.metaKey)return;const key=(state.shape==='quad'?['parallel','equal','right','oneParallel']:locks.tri)[Number(e.key)-1];if(key)toggleConstraint(key);if(e.key.toLowerCase()==='r')reset();if(e.key.toLowerCase()==='n')$('namesToggle').click()});
-window.__quadrilateralJig={state,setConstraint,toggleConstraint,setShape,reset,movePoint,getSnapshot:()=>({points:state.points.map(p=>({...p})),imposed:{...state.jigs},automatic:{parallel:!state.jigs.parallel&&(state.jigs.equal||state.jigs.right),equal:false,right:false},effective:{parallel:derivedParallel(),equal:state.jigs.equal,right:state.jigs.right},mode:family(),shape:state.shape,names:state.names})};
+window.__quadrilateralJig={state,setConstraint,toggleConstraint,setShape,reset,randomShape,movePoint,getSnapshot:()=>({points:state.points.map(p=>({...p})),imposed:{...state.jigs},automatic:{parallel:!state.jigs.parallel&&(state.jigs.equal||state.jigs.right),equal:false,right:false},effective:{parallel:derivedParallel(),equal:state.jigs.equal,right:state.jigs.right},mode:family(),shape:state.shape,names:state.names})};
 render();
 })();
 </script>
