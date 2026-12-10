@@ -53,13 +53,38 @@ footer{display:grid;place-items:center;font-size:9px;font-weight:700;letter-spac
 @media(max-width:680px){.shell{grid-template-rows:52px minmax(0,1fr) 108px 22px}.title{display:none}.bench{width:calc(100vw - 16px);min-height:250px;border-radius:17px}.stage-wrap{padding:7px 8px 2px}.name-plate{top:10px;padding:5px 12px 6px;font-size:13px}.tray{height:90px;padding:9px 10px;gap:8px}.jig{width:68px;height:66px}.jig svg{width:42px;height:42px}.reset{width:50px;height:50px}.brand{font-size:17px}header{padding:0 13px}.icon-button{width:42px;height:42px}}
 @media(max-height:550px){.shell{grid-template-rows:50px minmax(0,1fr) 88px 20px}.tray{height:76px;padding:6px 10px}.jig{height:58px}.jig svg{width:38px;height:38px}.reset{width:48px;height:48px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+
+.shape-tabs{display:flex;gap:3px;align-items:center;padding:3px;background:#e2dfd7;border:1px solid #c9c5bd;border-radius:12px}
+.shape-tab{display:grid;place-items:center;width:56px;height:36px;padding:0;border:0;border-radius:8px;background:transparent;cursor:pointer}
+.shape-tab svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linejoin:round}
+.shape-tab[aria-pressed="true"]{background:#315f72;color:white;box-shadow:0 1px 2px #21323a60}
+.shape-tab:focus-visible{outline:3px solid var(--enamel-hi);outline-offset:2px}
+.names-on .title{opacity:1}
+.jig[hidden]{display:none}
+.jig-caption{display:none}
+.jig.has-caption svg{transform:translateY(-7px);width:35px;height:35px}
+.jig.has-caption .jig-caption{display:block;position:absolute;bottom:7px;inset-inline:1px;font-size:11px;font-weight:700;line-height:1;color:#202629;white-space:nowrap}
+.jig.has-caption.latched .jig-caption{color:#fff6db}
+.jig .lamp{pointer-events:none}
+@media(max-width:680px){.title{display:flex}.shape-tab{width:42px}.tray{max-width:100%;gap:5px;padding-inline:7px}.jig:not(.reset){width:clamp(46px,13.7vw,68px)}.jig .lamp{width:7px;height:7px;right:6px;top:6px}.reset{margin-left:0;width:44px}.jig.has-caption .jig-caption{font-size:9px}.jig.has-caption svg{width:31px;height:31px}}
+@media(max-width:380px){header{padding-inline:9px}.brand{font-size:14px}}
+@media(max-height:470px){.bench{min-height:0}}
 </style>
 </head>
 <body>
 <div class="shell">
 <header>
   <div class="brand">Math Things<span class="brand-dot"></span></div>
-  <div class="title">Quadrilateral Jig</div>
+  <div class="title">
+    <div class="shape-tabs" role="group" aria-label="Choose a shape">
+      <button type="button" class="shape-tab" id="quadMode" aria-pressed="true" aria-label="Quadrilateral" title="Quadrilateral">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6 19 4 21 20 3 19Z"/></svg>
+      </button>
+      <button type="button" class="shape-tab" id="triMode" aria-pressed="false" aria-label="Triangle" title="Triangle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 21H2Z"/></svg>
+      </button>
+    </div>
+  </div>
   <div class="name-plate" id="namesLayer" hidden aria-live="polite"></div>
   <div class="header-tools">
     <button class="icon-button" id="namesToggle" type="button" aria-label="Teacher Names layer" aria-controls="namesLayer" aria-pressed="false" title="Names layer">
@@ -89,9 +114,15 @@ footer{display:grid;place-items:center;font-size:9px;font-weight:700;letter-spac
 </main>
 <nav class="jig-tray" aria-label="Physical constraint controls">
   <div class="tray">
-    <button class="jig" id="parallelJig" type="button" aria-label="Toggle opposite sides parallel" aria-pressed="false" title="Opposite sides parallel">
+    <button class="jig has-caption" id="oneParallelJig" type="button" aria-label="Lock one pair of opposite sides parallel" aria-pressed="false" title="Lock one pair of opposite sides parallel">
       <span class="lamp" aria-hidden="true"></span>
-      <svg viewBox="0 0 56 56" aria-hidden="true"><line x1="10" y1="19" x2="46" y2="19"/><line x1="10" y1="37" x2="46" y2="37"/><polyline points="25,13 31,19 25,25"/><polyline points="25,31 31,37 25,43"/></svg>
+      <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M13 17H43L52 39H4Z"/><path d="M23 11l6 6-6 6M23 33l6 6-6 6"/></svg>
+      <span class="jig-caption" aria-hidden="true">1 pair</span>
+    </button>
+    <button class="jig has-caption" id="parallelJig" type="button" aria-label="Lock both pairs of opposite sides parallel" aria-pressed="false" title="Lock both pairs of opposite sides parallel">
+      <span class="lamp" aria-hidden="true"></span>
+      <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M14 17H51L42 39H5Z"/><path d="M23 11l6 6-6 6M23 33l6 6-6 6"/><path d="M9 21l2 6 6-2M7 27l2 6 6-2M46 21l2 6 6-2M44 27l2 6 6-2"/></svg>
+      <span class="jig-caption" aria-hidden="true">2 pairs</span>
     </button>
     <button class="jig" id="equalJig" type="button" aria-label="Toggle all four sides equal" aria-pressed="false" title="All four sides equal">
       <span class="lamp" aria-hidden="true"></span>
@@ -100,6 +131,26 @@ footer{display:grid;place-items:center;font-size:9px;font-weight:700;letter-spac
     <button class="jig" id="rightJig" type="button" aria-label="Toggle all four corners right angles" aria-pressed="false" title="All four corners right angles">
       <span class="lamp" aria-hidden="true"></span>
       <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M9 9V47H47V9Z"/><path d="M9 21H21V9M35 9V21H47M47 35H35V47M21 47V35H9"/></svg>
+    </button>
+    <button class="jig has-caption" id="twoAnglesJig" type="button" aria-label="Lock two equal angles" aria-pressed="false" title="Lock two equal angles" hidden>
+      <span class="lamp" aria-hidden="true"></span>
+      <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M28 7 51 47H5Z"/><path d="M13 33Q21 37 21 47M43 33Q35 37 35 47"/></svg>
+      <span class="jig-caption" aria-hidden="true">2 angles</span>
+    </button>
+    <button class="jig has-caption" id="threeAnglesJig" type="button" aria-label="Lock three equal angles" aria-pressed="false" title="Lock three equal angles" hidden>
+      <span class="lamp" aria-hidden="true"></span>
+      <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M28 7 51 47H5Z"/><path d="M13 33Q21 37 21 47M43 33Q35 37 35 47"/><path d="M20 21Q28 27 36 21"/></svg>
+      <span class="jig-caption" aria-hidden="true">3 angles</span>
+    </button>
+    <button class="jig has-caption" id="twoSidesJig" type="button" aria-label="Lock two equal sides" aria-pressed="false" title="Lock two equal sides" hidden>
+      <span class="lamp" aria-hidden="true"></span>
+      <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M28 7 51 47H5Z"/><path d="M12 22l10 6M34 28l10-6"/></svg>
+      <span class="jig-caption" aria-hidden="true">2 sides</span>
+    </button>
+    <button class="jig has-caption" id="threeSidesJig" type="button" aria-label="Lock three equal sides" aria-pressed="false" title="Lock three equal sides" hidden>
+      <span class="lamp" aria-hidden="true"></span>
+      <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M28 7 51 47H5Z"/><path d="M12 22l10 6M34 28l10-6"/><path d="M28 41v12"/></svg>
+      <span class="jig-caption" aria-hidden="true">3 sides</span>
     </button>
     <button class="jig reset" id="resetJigs" type="button" aria-label="Remove all constraints and restore the loose shape" title="Remove all">
       <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M15 19A17 17 0 1 1 13 33"/><polyline points="8,12 15,19 23,12"/></svg>
@@ -113,30 +164,46 @@ footer{display:grid;place-items:center;font-size:9px;font-weight:700;letter-spac
 'use strict';
 const W=900,H=520,M=66,STEP=8;
 const initial=[{x:230,y:145},{x:650,y:120},{x:710,y:385},{x:185,y:405}];
-const state={points:initial.map(p=>({...p})),jigs:{parallel:false,equal:false,right:false},names:false,dragging:-1};
+const triangleInitial=[{x:348,y:115},{x:690,y:390},{x:218,y:411}];
+const starts={quad:initial,tri:triangleInitial};
+const locks={quad:['oneParallel','parallel','equal','right'],tri:['twoAngles','threeAngles','twoSides','threeSides']};
+const newShape=shape=>({points:starts[shape].map(p=>({...p})),jigs:Object.fromEntries(locks[shape].map(key=>[key,false]))});
+const saved={quad:newShape('quad'),tri:newShape('tri')};
+const state={...saved.quad,shape:'quad',names:false,dragging:-1};
 const $=id=>document.getElementById(id);
 const board=$('board'),bench=$('bench'),grid=$('grid'),guides=$('guides'),beams=$('beams'),marks=$('marks'),joints=$('joints'),shapeFill=$('shapeFill'),ghostPath=$('ghostPath'),namesLayer=$('namesLayer'),status=$('status');
-const jigButtons={parallel:$('parallelJig'),equal:$('equalJig'),right:$('rightJig')};
+const jigButtons=Object.fromEntries(Object.values(locks).flat().map(key=>[key,$(key+'Jig')]));
+const labels={oneParallel:'one pair of opposite sides parallel',parallel:'both pairs of opposite sides parallel',equal:'all four sides equal',right:'all four corners right angles',twoAngles:'two equal angles',threeAngles:'three equal angles',twoSides:'two equal sides',threeSides:'three equal sides'};
 const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y}),sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y}),mul=(a,s)=>({x:a.x*s,y:a.y*s});
 const len=a=>Math.hypot(a.x,a.y),dot=(a,b)=>a.x*b.x+a.y*b.y,mid=(a,b)=>mul(add(a,b),.5),perp=a=>({x:-a.y,y:a.x});
 const unit=(a,fallback={x:1,y:0})=>{const n=len(a);return n<.0001?fallback:mul(a,1/n)};
 const clampPoint=p=>({x:Math.max(M,Math.min(W-M,p.x)),y:Math.max(M,Math.min(H-M,p.y))});
 const centroid=pts=>mul(pts.reduce((s,p)=>add(s,p),{x:0,y:0}),1/pts.length);
-const family=()=>state.jigs.equal&&state.jigs.right?'square':state.jigs.equal?'rhombus':state.jigs.right?'rectangle':state.jigs.parallel?'parallelogram':'quadrilateral';
-const derivedParallel=()=>state.jigs.parallel||state.jigs.equal||state.jigs.right;
+const cross=(a,b)=>a.x*b.y-a.y*b.x;
+const rotate=(a,angle)=>({x:a.x*Math.cos(angle)-a.y*Math.sin(angle),y:a.x*Math.sin(angle)+a.y*Math.cos(angle)});
+const triangleLock=()=>state.jigs.threeAngles||state.jigs.threeSides?3:state.jigs.twoAngles||state.jigs.twoSides?2:0;
+const family=()=>state.shape==='tri'
+  ? triangleLock()===3?'equilateral triangle':triangleLock()===2?'isosceles triangle':'triangle'
+  : state.jigs.equal&&state.jigs.right?'square':state.jigs.equal?'rhombus':state.jigs.right?'rectangle':state.jigs.parallel?'parallelogram':state.jigs.oneParallel?'trapezoid':'quadrilateral';
+const derivedParallel=()=>Boolean(state.jigs.parallel||state.jigs.equal||state.jigs.right);
+const validConvex=p=>p.every((a,i)=>{
+  const b=p[(i+1)%p.length],c=p[(i+2)%p.length],ab=sub(b,a),bc=sub(c,b);
+  return len(ab)>=32&&cross(ab,bc)>len(ab)*len(bc)*.035;
+});
 const svgEl=(name,attrs={})=>{const el=document.createElementNS('http://www.w3.org/2000/svg',name);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));return el};
 function makeGrid(){for(let x=50;x<W;x+=50)grid.appendChild(svgEl('line',{x1:x,y1:0,x2:x,y2:H}));for(let y=50;y<H;y+=50)grid.appendChild(svgEl('line',{x1:0,y1:y,x2:W,y2:y}))}
 function makeShape(){
-  for(let i=0;i<4;i++){
+  [beams,guides,marks,joints].forEach(g=>g.replaceChildren());
+  for(let i=0;i<state.points.length;i++){
     const g=svgEl('g');
     ['beam-shadow','beam','beam-gloss','beam-shine'].forEach(c=>g.appendChild(svgEl('line',{class:c,'data-side':i})));
     beams.appendChild(g);
-    guides.appendChild(svgEl('line',{class:'property-mark guide hidden','data-guide':i,'data-mark-property':'parallel'}));
+    guides.appendChild(svgEl('line',{class:'property-mark guide hidden','data-guide':i,'data-mark-property':i%2?'parallel2':'parallel1'}));
     const sm=svgEl('path',{class:'property-mark hidden','data-side-mark':i,'data-mark-property':'equal'});marks.appendChild(sm);
-    const pm=svgEl('path',{class:'property-mark hidden','data-parallel-mark':i,'data-mark-property':'parallel'});marks.appendChild(pm);
+    const pm=svgEl('path',{class:'property-mark hidden','data-parallel-mark':i,'data-mark-property':i%2?'parallel2':'parallel1'});marks.appendChild(pm);
     const cs=svgEl('path',{class:'property-mark hidden','data-corner':i,'data-mark-property':'right'});marks.appendChild(cs);
     const j=svgEl('g',{class:'joint',tabindex:'0',role:'button','aria-label':`Corner ${i+1}. Use arrow keys to move.`,'data-joint':i});
-    j.appendChild(svgEl('circle',{class:'joint-hit',r:54}));j.appendChild(svgEl('circle',{class:'joint-ring',r:19}));j.appendChild(svgEl('circle',{class:'joint-cap',r:7}));joints.appendChild(j);
+    j.appendChild(svgEl('circle',{class:'joint-hit',r:54}));j.appendChild(svgEl('circle',{class:'joint-ring',r:19}));j.appendChild(svgEl('circle',{class:'joint-cap',r:7}));joints.appendChild(j);setupJoint(j,i);
   }
 }
 function clampAll(points){
@@ -147,9 +214,51 @@ function clampAll(points){
   let dx=0,dy=0;if(minX<M)dx=M-minX;else if(maxX>W-M)dx=W-M-maxX;if(minY<M)dy=M-minY;else if(maxY>H-M)dy=H-M-maxY;
   return out.map(p=>({x:p.x+dx,y:p.y+dy}));
 }
+// Keep the two side lengths independent when just one opposite pair is locked.
+function projectOne(p){
+  const top=sub(p[1],p[0]),bottom=sub(p[2],p[3]);
+  const axis=unit(add(unit(top),unit(bottom)),unit(top));
+  const t=mid(p[0],p[1]),b=mid(p[2],p[3]);
+  const u=mul(axis,len(top)/2),v=mul(axis,len(bottom)/2);
+  return clampAll([sub(t,u),add(t,u),add(b,v),sub(b,v)]);
+}
+function moveOne(i,target){
+  const p=state.points.slice(),partner=i^1;
+  const axis=i<2?unit(sub(p[2],p[3])):unit(sub(p[1],p[0]));
+  const orient=i===0||i===3?-1:1;
+  const width=Math.max(48,orient*dot(sub(target,p[partner]),axis));
+  p[partner]=sub(target,mul(axis,orient*width));
+  p[i]=target;
+  return clampAll(p);
+}
+function apexFromBase(p,height,minHeight=45){
+  const axis=unit(sub(p[2],p[1])),base=mid(p[1],p[2]);
+  p[0]=add(base,mul(perp(axis),Math.max(minHeight,height)));
+  return p;
+}
+function moveTriangle(i,target,level){
+  if(!level)return moveFree(i,target);
+  const p=state.points.slice();
+  if(level===3){
+    const next=(i+1)%3,third=(i+2)%3;
+    p[i]=target;
+    p[third]=add(target,rotate(sub(p[next],target),Math.PI/3));
+  }else{
+    const height=dot(sub(p[0],mid(p[1],p[2])),perp(unit(sub(p[2],p[1]))));
+    if(i===0)apexFromBase(p,dot(sub(target,mid(p[1],p[2])),perp(unit(sub(p[2],p[1])))));
+    else{p[i]=target;apexFromBase(p,height)}
+  }
+  return clampAll(p);
+}
 function projectTo(nextFamily){
   const p=state.points,c=centroid(p);
-  if(nextFamily==='parallelogram'){
+  if(nextFamily==='isosceles triangle'||nextFamily==='equilateral triangle'){
+    const length=len(sub(p[2],p[1])),axis=unit(sub(p[2],p[1]));
+    const height=nextFamily==='equilateral triangle'?Math.sqrt(3)*length/2:dot(sub(p[0],mid(p[1],p[2])),perp(axis));
+    state.points=clampAll(apexFromBase(p.slice(),height,nextFamily==='equilateral triangle'?0:45));
+  }else if(nextFamily==='trapezoid'){
+    state.points=projectOne(p);
+  }else if(nextFamily==='parallelogram'){
     let u=mul(add(sub(p[1],p[0]),sub(p[2],p[3])),.25),v=mul(add(sub(p[3],p[0]),sub(p[2],p[1])),.25);
     if(len(u)<55)u={x:170,y:0};if(len(v)<55)v={x:0,y:105};
     state.points=clampAll([sub(sub(c,u),v),add(sub(c,v),u),add(add(c,u),v),add(sub(c,u),v)]);
@@ -172,40 +281,96 @@ function moveRhombus(i,target){const p=state.points,opp=(i+2)%4,c=mid(target,p[o
 function moveRectangle(i,target){const p=state.points,opp=(i+2)%4,c=mid(target,p[opp]),d=mul(sub(p[opp],target),.5),oldQ=mul(sub(p[(i+3)%4],p[(i+1)%4]),.5),q=mul(unit(oldQ,perp(d)),len(d)),out=[];out[i]=target;out[opp]=p[opp];out[(i+1)%4]=sub(c,q);out[(i+3)%4]=add(c,q);return clampAll(out)}
 function moveSquare(i,target){const p=state.points,opp=(i+2)%4,c=mid(target,p[opp]),d=mul(sub(p[opp],target),.5),oldQ=mul(sub(p[(i+3)%4],p[(i+1)%4]),.5);let q=perp(d);if(dot(q,oldQ)<0)q=mul(q,-1);const out=[];out[i]=target;out[opp]=p[opp];out[(i+1)%4]=sub(c,q);out[(i+3)%4]=add(c,q);return clampAll(out)}
 function movePoint(i,target){target=clampPoint(target);const f=family();
-  state.points=f==='quadrilateral'?moveFree(i,target):f==='parallelogram'?moveParallelogram(i,target):f==='rhombus'?moveRhombus(i,target):f==='rectangle'?moveRectangle(i,target):moveSquare(i,target);render();
+  if(!state.points[i])return;
+  const next=state.shape==='tri'?moveTriangle(i,target,triangleLock()):f==='quadrilateral'?moveFree(i,target):f==='trapezoid'?moveOne(i,target):f==='parallelogram'?moveParallelogram(i,target):f==='rhombus'?moveRhombus(i,target):f==='rectangle'?moveRectangle(i,target):moveSquare(i,target);
+  if(f==='quadrilateral'||validConvex(next)){state.points=next;render()}
 }
 function lineAttrs(el,a,b){el.setAttribute('x1',a.x);el.setAttribute('y1',a.y);el.setAttribute('x2',b.x);el.setAttribute('y2',b.y)}
 function markPath(a,b,count=1){const d=sub(b,a),e=unit(d),n=perp(e),m=mid(a,b),pieces=[];for(let k=0;k<count;k++){const offset=(k-(count-1)/2)*10,q=add(m,mul(e,offset));pieces.push(`M${q.x+n.x*8},${q.y+n.y*8} L${q.x-n.x*8},${q.y-n.y*8}`)}return pieces.join(' ')}
 function parallelPath(a,b,count){const e=unit(sub(b,a)),n=perp(e),m=mid(a,b),pieces=[];for(let k=0;k<count;k++){const q=add(m,mul(e,(k-(count-1)/2)*18)),back=sub(q,mul(e,7));pieces.push(`M${back.x+n.x*7},${back.y+n.y*7} L${q.x},${q.y} L${back.x-n.x*7},${back.y-n.y*7}`)}return pieces.join(' ')}
 function cornerPath(prev,p,next){const a=unit(sub(prev,p)),b=unit(sub(next,p)),r=31,A=add(p,mul(a,r)),B=add(A,mul(b,r)),C=add(p,mul(b,r));return `M${A.x},${A.y} L${B.x},${B.y} L${C.x},${C.y}`}
-function markMode(property,mode){document.querySelectorAll(`[data-mark-property="${property}"]`).forEach(el=>{el.classList.toggle('hidden',mode==='hidden');el.classList.toggle('imposed',mode==='imposed');el.classList.toggle('automatic',mode==='automatic')})}
+function anglePath(prev,p,next){
+  const u=unit(sub(prev,p)),v=unit(sub(next,p)),r=37;
+  const a=add(p,mul(u,r)),b=add(p,mul(v,r));
+  return `M${a.x},${a.y} A${r},${r} 0 0,${cross(u,v)>0?1:0} ${b.x},${b.y}`;
+}
+function styleMark(el,mode){
+  el.classList.toggle('hidden',mode==='hidden');
+  el.classList.toggle('imposed',mode==='imposed');
+  el.classList.toggle('automatic',mode==='automatic');
+}
+const parallelMode=i=>state.shape==='tri'?'hidden':state.jigs.parallel||(!i&&state.jigs.oneParallel)?'imposed':derivedParallel()?'automatic':'hidden';
+function triangleMark(key,index){
+  const l=triangleLock(),angles=key==='Angles',match=angles?index!==0:index!==1;
+  const direct=state.jigs['three'+key]||match&&state.jigs['two'+key];
+  return direct?'imposed':l===3||l===2&&match?'automatic':'hidden';
+}
 function render(){
-  const p=state.points,f=family(),par=derivedParallel();
+  const p=state.points,f=family(),n=p.length,tri=state.shape==='tri';
   shapeFill.setAttribute('points',p.map(v=>`${v.x},${v.y}`).join(' '));
-  for(let i=0;i<4;i++){
-    const a=p[i],b=p[(i+1)%4];document.querySelectorAll(`[data-side="${i}"]`).forEach(el=>lineAttrs(el,a,b));
-    const e=unit(sub(b,a)),extA=sub(a,mul(e,34)),extB=add(b,mul(e,34));lineAttrs(guides.querySelector(`[data-guide="${i}"]`),extA,extB);
-    marks.querySelector(`[data-side-mark="${i}"]`).setAttribute('d',markPath(a,b,1));marks.querySelector(`[data-parallel-mark="${i}"]`).setAttribute('d',parallelPath(a,b,i%2===0?1:2));marks.querySelector(`[data-corner="${i}"]`).setAttribute('d',cornerPath(p[(i+3)%4],a,b));
+  for(let i=0;i<n;i++){
+    const a=p[i],b=p[(i+1)%n],prev=p[(i+n-1)%n];
+    beams.querySelectorAll(`[data-side="${i}"]`).forEach(el=>lineAttrs(el,a,b));
+    const e=unit(sub(b,a)),guide=guides.querySelector(`[data-guide="${i}"]`);
+    lineAttrs(guide,sub(a,mul(e,34)),add(b,mul(e,34)));
+    const side=marks.querySelector(`[data-side-mark="${i}"]`),par=marks.querySelector(`[data-parallel-mark="${i}"]`),corner=marks.querySelector(`[data-corner="${i}"]`);
+    const pm=parallelMode(i%2);
+    const tick=pm!=='hidden'&&state.jigs.equal?mul(sub(b,a),.19):{x:0,y:0};
+    side.setAttribute('d',markPath(sub(a,tick),sub(b,tick),1));styleMark(side,tri?triangleMark('Sides',i):state.jigs.equal?'imposed':'hidden');
+    par.setAttribute('d',parallelPath(i<2?a:b,i<2?b:a,i%2===0?1:2));styleMark(par,pm);styleMark(guide,pm);
+    corner.setAttribute('d',tri?anglePath(prev,a,b):cornerPath(prev,a,b));styleMark(corner,tri?triangleMark('Angles',i):state.jigs.right?'imposed':'hidden');
     const j=joints.querySelector(`[data-joint="${i}"]`);j.setAttribute('transform',`translate(${a.x} ${a.y})`);j.setAttribute('aria-label',`Corner ${i+1} at ${Math.round(a.x)}, ${Math.round(a.y)}. Use arrow keys to move.`);
   }
-  markMode('equal',state.jigs.equal?'imposed':'hidden');markMode('right',state.jigs.right?'imposed':'hidden');markMode('parallel',!par?'hidden':state.jigs.parallel?'imposed':'automatic');
-  Object.entries(jigButtons).forEach(([key,btn])=>{btn.classList.toggle('latched',state.jigs[key]);btn.setAttribute('aria-pressed',String(state.jigs[key]))});
+  Object.entries(jigButtons).forEach(([key,btn])=>{
+    const on=Boolean(state.jigs[key]);
+    btn.hidden=!Object.hasOwn(state.jigs,key);btn.classList.toggle('latched',on);btn.setAttribute('aria-pressed',String(on));
+  });
+  $('quadMode').setAttribute('aria-pressed',String(!tri));$('triMode').setAttribute('aria-pressed',String(tri));
+  board.setAttribute('aria-label',`${tri?'Three hinged beams forming a triangle':'Four hinged beams forming a quadrilateral'}. Drag the round joints.`);
+  bench.setAttribute('aria-label',`Articulated ${tri?'triangle':'quadrilateral'} work surface`);
   namesLayer.textContent=f;namesLayer.hidden=!state.names;document.querySelector('header').classList.toggle('names-on',state.names);$('namesToggle').setAttribute('aria-pressed',String(state.names));
 }
-function announce(prefix=''){const imposed=Object.keys(state.jigs).filter(key=>state.jigs[key]).map(key=>({parallel:'opposite sides parallel',equal:'all four sides equal',right:'all four corners right angles'})[key]);const automatic=!state.jigs.parallel&&(state.jigs.equal||state.jigs.right)?' Opposite sides parallel follows automatically.':'';status.textContent=`${prefix}${imposed.length?`Imposed: ${imposed.join('; ')}.`:'No constraints imposed.'}${automatic}`}
-function setConstraint(key,value){if(!Object.hasOwn(state.jigs,key))throw new Error(`Unknown constraint: ${key}`);value=Boolean(value);if(state.jigs[key]===value)return;state.jigs[key]=value;if(value)projectTo(family());render();announce();if(value&&navigator.vibrate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate(20)}
+function announce(prefix=''){
+  const imposed=Object.keys(state.jigs).filter(key=>state.jigs[key]).map(key=>labels[key]);
+  let automatic='';
+  if(state.shape==='tri'&&triangleLock()){
+    const l=triangleLock(),size=l===3?'Three':'Two';
+    if(!state.jigs[l===3?'threeSides':'twoSides'])automatic+=` ${size} equal sides follow automatically.`;
+    if(!state.jigs[l===3?'threeAngles':'twoAngles'])automatic+=` ${size} equal angles follow automatically.`;
+  }else if(derivedParallel()&&!state.jigs.parallel)automatic=state.jigs.oneParallel?' The other pair is also parallel automatically.':' Both pairs of opposite sides are parallel automatically.';
+  status.textContent=`${prefix}${imposed.length?`Imposed: ${imposed.join('; ')}.`:'No constraints imposed.'}${automatic}`;
+}
+function setConstraint(key,value){
+  if(!Object.hasOwn(state.jigs,key))throw new Error(`Unknown constraint: ${key}`);
+  value=Boolean(value);if(state.jigs[key]===value)return;
+  const before=family();state.jigs[key]=value;const after=family();
+  if(value&&before!==after){
+    if(!validConvex(state.points))state.points=newShape(state.shape).points;
+    projectTo(after);
+    if(!validConvex(state.points)){state.points=newShape(state.shape).points;projectTo(after)}
+  }
+  render();announce();
+  if(value&&navigator.vibrate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate(20);
+}
 function toggleConstraint(key){setConstraint(key,!state.jigs[key])}
-function reset(){state.jigs={parallel:false,equal:false,right:false};state.points=initial.map(p=>({...p}));render();announce('All constraints removed. ')}
+function setShape(shape){
+  if(!Object.hasOwn(saved,shape)||state.shape===shape||state.dragging!==-1)return;
+  saved[state.shape]={points:state.points,jigs:state.jigs};
+  Object.assign(state,saved[shape],{shape});makeShape();render();announce(shape==='tri'?'Triangle. ':'Quadrilateral. ');
+}
+function reset(){Object.assign(state,newShape(state.shape));render();announce('All constraints removed. ')}
 function pointerToSvg(e){const matrix=board.getScreenCTM();if(!matrix)return{x:e.clientX,y:e.clientY};const pt=board.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(matrix.inverse())}
 function beginGhost(){ghostPath.setAttribute('d',`M${state.points.map(p=>`${p.x},${p.y}`).join(' L')} Z`);bench.classList.remove('ghost-released');bench.classList.add('dragging')}
 function endGhost(){bench.classList.remove('dragging','ghost-released');void bench.offsetWidth;bench.classList.add('ghost-released')}
 function setupJoint(j,i){j.addEventListener('pointerdown',e=>{state.dragging=i;beginGhost();j.setPointerCapture(e.pointerId);j.classList.add('keyboard');const move=ev=>movePoint(i,pointerToSvg(ev));const up=ev=>{j.removeEventListener('pointermove',move);j.removeEventListener('pointerup',up);j.removeEventListener('pointercancel',up);j.classList.remove('keyboard');state.dragging=-1;endGhost();try{j.releasePointerCapture(ev.pointerId)}catch(_){}};j.addEventListener('pointermove',move);j.addEventListener('pointerup',up);j.addEventListener('pointercancel',up);e.preventDefault()});j.addEventListener('keydown',e=>{const amount=e.shiftKey?2:STEP,delta={ArrowLeft:{x:-amount,y:0},ArrowRight:{x:amount,y:0},ArrowUp:{x:0,y:-amount},ArrowDown:{x:0,y:amount}}[e.key];if(delta){movePoint(i,add(state.points[i],delta));e.preventDefault()}})}
-makeGrid();makeShape();joints.querySelectorAll('.joint').forEach((j,i)=>setupJoint(j,i));
+makeGrid();makeShape();
+$('quadMode').addEventListener('click',()=>setShape('quad'));
+$('triMode').addEventListener('click',()=>setShape('tri'));
 Object.entries(jigButtons).forEach(([key,btn])=>btn.addEventListener('click',()=>toggleConstraint(key)));
 $('resetJigs').addEventListener('click',reset);
 $('namesToggle').addEventListener('click',()=>{state.names=!state.names;render();status.textContent=state.names?`Names layer on. ${family()}.`:'Names layer off.'});
-document.addEventListener('keydown',e=>{if(e.target.closest('.joint')||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='1')toggleConstraint('parallel');if(e.key==='2')toggleConstraint('equal');if(e.key==='3')toggleConstraint('right');if(e.key.toLowerCase()==='r')reset();if(e.key.toLowerCase()==='n')$('namesToggle').click()});
-window.__quadrilateralJig={state,setConstraint,toggleConstraint,reset,movePoint,getSnapshot:()=>({points:state.points.map(p=>({...p})),imposed:{...state.jigs},automatic:{parallel:!state.jigs.parallel&&(state.jigs.equal||state.jigs.right),equal:false,right:false},effective:{parallel:derivedParallel(),equal:state.jigs.equal,right:state.jigs.right},mode:family(),names:state.names})};
+document.addEventListener('keydown',e=>{if(e.target.closest('.joint')||e.altKey||e.ctrlKey||e.metaKey)return;const key=(state.shape==='quad'?['parallel','equal','right','oneParallel']:locks.tri)[Number(e.key)-1];if(key)toggleConstraint(key);if(e.key.toLowerCase()==='r')reset();if(e.key.toLowerCase()==='n')$('namesToggle').click()});
+window.__quadrilateralJig={state,setConstraint,toggleConstraint,setShape,reset,movePoint,getSnapshot:()=>({points:state.points.map(p=>({...p})),imposed:{...state.jigs},automatic:{parallel:!state.jigs.parallel&&(state.jigs.equal||state.jigs.right),equal:false,right:false},effective:{parallel:derivedParallel(),equal:state.jigs.equal,right:state.jigs.right},mode:family(),shape:state.shape,names:state.names})};
 render();
 })();
 </script>
