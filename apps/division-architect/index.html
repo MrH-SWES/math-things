@@ -66,6 +66,17 @@
     }
     .page-title { font-weight: 300; font-size: 15px; color: var(--text-gray); letter-spacing: 0.5px; }
 
+    /* Back to the whole view: only shows while zoomed in */
+    .fit-btn {
+      justify-self: end; width: 38px; height: 32px; border: none; border-radius: 9px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; padding: 0;
+      background: #E5E5EA; color: var(--text-main);
+      opacity: 0; pointer-events: none; transform: scale(.9);
+      transition: opacity .2s ease, transform .25s cubic-bezier(.34,1.56,.64,1);
+    }
+    .fit-btn.on { opacity: 1; pointer-events: auto; transform: scale(1); }
+    .fit-btn:focus-visible { outline: 2px solid #007AFF; outline-offset: 2px; }
+
     footer {
       position: fixed; left: 0; right: 0; bottom: 0;
       z-index: 40;
@@ -224,7 +235,11 @@
   <header>
     <div class="logo">Math Things<span class="logo-bead"></span></div>
     <div class="page-title">Division Architect</div>
-    <div></div>
+    <button class="fit-btn" id="fitBtn" aria-label="Show everything" title="Show everything" tabindex="-1">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
+        <path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
   </header>
 
   <main class="table-scene">
@@ -483,8 +498,107 @@
         // both scale and framing still while the shape changes within 16 x 16.
         var cx = contentW / 2 + (padR - padL) / 2;
         var cy = contentH / 2 + (padB - padT) / 2;
-        animateView({ x: cx - w / 2, y: cy - h / 2, w: w, h: h });
+        baseView = { x: cx - w / 2, y: cy - h / 2, w: w, h: h };
+        animateView(zoomedView());
       }
+
+      // ── ZOOM ── wheel, trackpad pinch or two-finger pinch, toward the pointer.
+      // The fitted view is the farthest out it goes; zoomed in, the view stays inside it.
+      var MAX_ZOOM = 4;
+      var baseView = null;
+      var zoom = { k: 1, cx: 0, cy: 0 };
+      var fitBtn = document.getElementById('fitBtn');
+
+      function zoomedView() {
+        var b = baseView;
+        if (zoom.k <= 1.0001) return { x: b.x, y: b.y, w: b.w, h: b.h };
+        var w = b.w / zoom.k, h = b.h / zoom.k;
+        return {
+          x: clamp(zoom.cx - w / 2, b.x, b.x + b.w - w),
+          y: clamp(zoom.cy - h / 2, b.y, b.y + b.h - h),
+          w: w, h: h
+        };
+      }
+
+      function setView(v) {
+        if (viewAnimation) { cancelAnimationFrame(viewAnimation); viewAnimation = 0; }
+        currentView = v;
+        svg.setAttribute('viewBox', v.x + ' ' + v.y + ' ' + v.w + ' ' + v.h);
+      }
+
+      // Zoom by `factor`, keeping the point under (clientX, clientY) where it is
+      function zoomAt(factor, clientX, clientY) {
+        if (!baseView || !currentView) return;
+        var rect = svg.getBoundingClientRect();
+        var fx = clamp((clientX - rect.left) / rect.width, 0, 1);
+        var fy = clamp((clientY - rect.top) / rect.height, 0, 1);
+        var wx = currentView.x + fx * currentView.w;
+        var wy = currentView.y + fy * currentView.h;
+        var k = clamp(zoom.k * factor, 1, MAX_ZOOM);
+        var w = baseView.w / k, h = baseView.h / k;
+        zoom.k = k;
+        zoom.cx = wx - fx * w + w / 2;
+        zoom.cy = wy - fy * h + h / 2;
+        var v = zoomedView();
+        zoom.cx = v.x + v.w / 2;            // remember the clamped centre, so zooming out unwinds cleanly
+        zoom.cy = v.y + v.h / 2;
+        setView(v);
+        fitBtn.classList.toggle('on', zoom.k > 1.0001);
+      }
+
+      function resetZoom() {
+        zoom.k = 1;
+        fitBtn.classList.remove('on');
+        if (baseView) animateView(zoomedView());
+      }
+      fitBtn.addEventListener('click', resetZoom);
+
+      svg.addEventListener('wheel', function (e) {
+        e.preventDefault();                   // also stops the browser's own page zoom on ctrl + wheel
+        var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+        // Trackpad pinches arrive as ctrl + wheel with small deltas: make them as quick as a mouse wheel
+        var speed = e.ctrlKey ? 0.01 : 0.0016;
+        zoomAt(Math.exp(-dy * speed), e.clientX, e.clientY);
+      }, { passive: false });
+
+      // Two fingers on the workspace pinch; one finger is left to the row handle
+      var touches = new Map();
+      var pinch = null;
+      function pinchInfo() {
+        var pts = Array.from(touches.values());
+        return {
+          d: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+          x: (pts[0].x + pts[1].x) / 2,
+          y: (pts[0].y + pts[1].y) / 2
+        };
+      }
+      svg.addEventListener('pointerdown', function (e) {
+        if (e.pointerType !== 'touch') return;
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2 && !state.dragging) pinch = pinchInfo();
+      });
+      svg.addEventListener('pointermove', function (e) {
+        if (!touches.has(e.pointerId)) return;
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (!pinch || touches.size !== 2) return;
+        var now = pinchInfo();
+        if (pinch.d > 0 && now.d > 0) zoomAt(now.d / pinch.d, now.x, now.y);
+        pinch = now;
+      });
+      function endTouch(e) {
+        touches.delete(e.pointerId);
+        if (touches.size < 2) pinch = null;
+      }
+      svg.addEventListener('pointerup', endTouch);
+      svg.addEventListener('pointercancel', endTouch);
+
+      document.addEventListener('keydown', function (e) {
+        if (e.target === quantityInput) return;
+        var r = svg.getBoundingClientRect();
+        if (e.key === '+' || e.key === '=') { zoomAt(1.25, r.left + r.width / 2, r.top + r.height / 2); e.preventDefault(); }
+        if (e.key === '-' || e.key === '_') { zoomAt(1 / 1.25, r.left + r.width / 2, r.top + r.height / 2); e.preventDefault(); }
+        if (e.key === '0') { resetZoom(); e.preventDefault(); }
+      });
 
       function animateView(target) {
         if (viewAnimation) cancelAnimationFrame(viewAnimation);
@@ -587,6 +701,8 @@
 
         state.n = value;
         state.rows = 1;
+        zoom.k = 1;
+        fitBtn.classList.remove('on');
         syncBeads(value, true);
         layoutBeads({ camera: true, cascade: true });
       }
