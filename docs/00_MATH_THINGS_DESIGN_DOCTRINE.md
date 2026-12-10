@@ -134,6 +134,10 @@ When Place Value is on, complete groups of ten fuse into the next place-value ob
 
 Fusion never erases ancestry: ten-sticks still show unit divisions, hundred-flats still show row/column seams, solids still show layer structure where useful.
 
+### Place Value Scaffold
+
+Collection-wide, separate from the Dimensional Builder toggle above: one shared teacher toggle inks whole-number and decimal numerals in place-value colours and lets students tap a numeral to explode it into expanded form. See `06_PLACE_VALUE_SCAFFOLD.md` and `math-things-place-value.js`.
+
 ### Alternating Tens Structure
 
 The Number Line / Line mode should preserve the alternating ten-zone structure inspired by physical classroom number lines. It should support a continuous/global count above the track, a repeating local 1–10 count below each ten-zone, and alternating ten-zone surfaces so 10, 20, 30, and beyond are visually chunked.

@@ -49,6 +49,7 @@ math-things/
 | File | Purpose |
 |------|---------|
 | `docs/00_MATH_THINGS_DESIGN_DOCTRINE.md` | Full design doctrine — read before any app work |
+| `docs/06_PLACE_VALUE_SCAFFOLD.md` | Shared place value scaffold: coloured numerals and expanded form (`math-things-place-value.js`) |
 | `docs/12_DO_NOT_VIOLATE.md` | Short list of hard rules for agents |
 | `docs/05_APP_CATALOG.md` | Catalog of all current apps and their audit status |
 | `harness/AGENT_PROMPT_TEMPLATE.md` | Template for writing new agent task prompts |

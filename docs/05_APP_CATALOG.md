@@ -59,6 +59,8 @@ Use `harness/APP_AUDIT_TEMPLATE.md` to conduct each audit.
 | Division Machine | `apps/division-machine/` | Needs audit | TBD | TBD | TBD |
 | Long Division Buddy | `apps/long-division-buddy/` | Needs audit | TBD | TBD | TBD |
 | Multiplication Machine | `apps/multiplication-machine/` | Needs audit | TBD | TBD | TBD |
+| Fair Share | `apps/fair-share/` | New build (live touch QA pending) | Base-ten bank (hundred flats, ten rods, unit cubes) and 2–9 glazed plates | Tap a place to deal one block to every plate (it resists if there aren't enough to go around); trade one block for ten of the next place | Long division as fair sharing (4.NBT.B.6). Place lock on by default: biggest place first, trade only what can't be shared. Standard written record builds from the dealing ("bring down" is the trade). Dividends 10–999, 2–9 people; undo; record toggle; place value scaffold. Partner to Partial Quotients |
+| Partial Quotients | `apps/partial-quotients/` | New build (live touch QA pending) | Dividend as an enamel bar in a machined track; chunks of the divisor | Tap or type chunks of groups to take from the bar until less than one group is left; a chunk that's too big overhangs and resists | Division as grouping (4.NBT.B.6, 5.NBT.B.6). Chunks coloured by the place value of their group count; teacher toggles for 1-/2-digit divisor, choose/type, number-line marks, tens-first place lock (quotient forms above the bracket), written record, place value scaffold. Para-ready Lesson 1 lives outside the app |
 
 ## Exploration
 

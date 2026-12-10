@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
+<title>Math Things. | Fair Share</title>
+<meta name="claude:search" content="A wordless digital math manipulative for the standard long division algorithm as fair sharing. Students deal base-ten blocks from a bank onto 2 to 9 plates, one round at a time, and trade one block for ten of the next place when there are not enough to go around. A place lock enforces biggest place first, and the standard written record builds itself from the dealing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<style>
+/* Math Things doctrine: one object (a bank of base-ten blocks dealt onto plates), wordless controls,
+   enamel blocks in place-value colours, records follow the object and are teacher-toggleable.
+   Dealing only happens when everybody can get one; otherwise the blocks resist. Trading breaks one block into ten of the next place.
+   Place lock (default on) enforces the standard algorithm: biggest place first, trade only what can't be shared. Light-only, like the collection. */
+:root{color-scheme:light;--bg:#EEF1F5;--surface:#FBFCFE;--ink:#1D1D1F;--gray:#86868B;--light:#AEAEB2;--border:rgba(0,0,0,.055);
+--H:#FFD700;--T:#4169E1;--O:#DC143C;--spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.22,1,.36,1);--u:8px;--pu:6px}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+body{font-family:Lexend,system-ui,sans-serif;color:var(--ink);background:radial-gradient(circle at 18% 10%,rgba(255,255,255,.74),transparent 36%),radial-gradient(rgba(42,48,56,.052) 1.1px,transparent 1.1px) 0 0/30px 30px,var(--bg);-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column;overflow-x:clip}
+header{height:58px;display:flex;align-items:center;justify-content:space-between;padding-left:max(18px,3.5vw,env(safe-area-inset-left,0px));padding-right:max(18px,3.5vw,env(safe-area-inset-right,0px));background:rgba(238,241,245,.84);border-bottom:1px solid var(--border);backdrop-filter:blur(34px)}
+.logo{display:inline-flex;align-items:baseline;font-size:1.16rem;font-weight:900;letter-spacing:-.055em;user-select:none}
+.bead{display:inline-block;border-radius:999px;background:radial-gradient(circle at 33% 28%,rgba(255,255,255,.96) 0%,rgba(255,255,255,.34) 40%,transparent 65%),radial-gradient(circle at 67% 72%,rgba(0,0,0,.15) 0%,transparent 55%),linear-gradient(135deg,#efefef 0%,#d0d0d0 25%,#a8a8a8 50%,#c0c0c0 75%,#e0e0e0 100%);box-shadow:inset 1px 1px 2px rgba(255,255,255,.85),inset -1px -1px 2px rgba(0,0,0,.22),0 2px 6px rgba(0,0,0,.22)}
+.logo .bead{width:.22em;height:.22em;margin-left:.04em}
+.glyph{color:var(--light);font-size:1.3rem;font-weight:600}
+main{flex:1;padding-block:clamp(14px,2.3vw,28px);padding-left:max(16px,2.3vw,env(safe-area-inset-left,0px));padding-right:max(16px,2.3vw,env(safe-area-inset-right,0px))}
+.stage{max-width:1240px;margin:0 auto;border-radius:34px;border:1px solid var(--border);background:radial-gradient(circle at 54% 18%,rgba(255,255,255,.5),transparent 36%),linear-gradient(180deg,rgba(245,247,251,.98),rgba(234,239,246,.96));box-shadow:0 14px 44px rgba(0,0,0,.07),0 2px 8px rgba(0,0,0,.035);padding:clamp(16px,2.6vw,32px);display:grid;gap:clamp(18px,2.6vw,30px)}
+.dock{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.card{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:6px;box-shadow:0 2px 20px rgba(0,0,0,.04),0 1px 4px rgba(0,0,0,.03)}
+.num{font:700 26px Lexend,sans-serif;color:var(--ink);background:#fff;border:1.5px solid rgba(0,0,0,.08);border-radius:14px;height:48px;text-align:center;font-variant-numeric:tabular-nums}
+#dividend{width:3.6ch}
+#divisor{width:2.2ch}
+.num:focus{outline:none;border-color:var(--T)}
+.num.bad{border-color:var(--O);animation:shake .35s}
+.op{font-size:24px;color:var(--gray);font-weight:600;padding:0 2px}
+.ic{width:48px;height:48px;border:0;border-radius:14px;background:transparent;color:var(--gray);display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s,transform .3s var(--spring)}
+.ic:hover{background:rgba(0,0,0,.04);color:var(--ink)}
+.ic:active{transform:scale(.92)}
+.ic[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12),inset 0 0 0 1px rgba(0,0,0,.05)}
+.ic.go{background:var(--ink);color:#fff}
+.ic:disabled{opacity:.3;cursor:default}
+.ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.spacer{flex:1}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:clamp(16px,2.4vw,28px);align-items:start}
+.top.norec{grid-template-columns:minmax(0,1fr)}
+.bank{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px;border-radius:28px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,transparent 1px 3px),linear-gradient(180deg,#e9ebef,#c9cdd4 55%,#b9bec6);box-shadow:inset 0 2px 3px rgba(255,255,255,.9),inset 0 -3px 6px rgba(0,0,0,.14),0 10px 24px rgba(0,0,0,.10)}
+.col{display:flex;flex-direction:column;gap:10px;min-height:clamp(150px,18vw,230px)}
+.well{flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;padding:12px;border:0;border-radius:20px;font:inherit;cursor:pointer;background:linear-gradient(180deg,#a9aeb6,#c4c8cf 30%,#d6d9de);box-shadow:inset 0 3px 8px rgba(0,0,0,.28),inset 0 -1px 0 rgba(255,255,255,.6);transition:opacity .35s var(--ease),box-shadow .3s;text-align:left}
+.well.open{box-shadow:inset 0 3px 8px rgba(0,0,0,.28),0 0 0 3px var(--c)}
+.well.locked{opacity:.35}
+.well.shake,.trade.shake{animation:shake .38s}
+@keyframes shake{20%{transform:translateX(-8px)}45%{transform:translateX(7px)}70%{transform:translateX(-4px)}}
+.trade{align-self:center;display:flex;align-items:center;gap:6px;height:48px;padding:0 14px;border:0;border-radius:16px;background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.08),inset 0 0 0 1px rgba(0,0,0,.05);cursor:pointer;transition:transform .3s var(--spring),opacity .3s}
+.trade:active{transform:scale(.94)}
+.trade.dim{opacity:.4}
+.trade svg{width:18px;height:18px;stroke:var(--gray);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.trade i{display:block}
+.blk{flex:0 0 auto;border-radius:2px;background-color:var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 2px rgba(0,0,0,.18),0 2px 3px rgba(0,0,0,.22)}
+.flat{--c:var(--H);width:calc(var(--z)*10);height:calc(var(--z)*10);border-radius:3px;background-image:linear-gradient(90deg,rgba(120,90,0,.28) 1px,transparent 1px),linear-gradient(rgba(120,90,0,.28) 1px,transparent 1px),linear-gradient(160deg,rgba(255,255,255,.45),transparent 45%,rgba(0,0,0,.12));background-size:10% 100%,100% 10%,100% 100%}
+.rod{--c:var(--T);width:var(--z);height:calc(var(--z)*10);background-image:linear-gradient(rgba(0,0,30,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.45),transparent 60%);background-size:100% 10%,100% 100%}
+.unit{--c:var(--O);width:var(--z);height:var(--z);border-radius:1.5px}
+.grp{display:flex;flex-wrap:wrap;gap:2px;align-content:flex-start}
+.rods{flex-wrap:nowrap}
+.units{display:grid;grid-template-columns:repeat(5,var(--z));gap:2px}
+.well .blk,.well .grp{--z:var(--u)}
+.new{animation:thud .42s var(--ease) both}
+@keyframes thud{0%{transform:translateY(-14px) scale(1.06);opacity:0}65%{transform:translateY(2px) scaleY(.96);opacity:1}100%{transform:none}}
+.breaking{animation:crack .26s ease-in forwards}
+@keyframes crack{50%{transform:scale(1.08) rotate(-3deg)}100%{transform:scale(.4);opacity:0}}
+.incoming{opacity:0}
+.plates{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(10px,1.6vw,18px)}
+.plate{position:relative;min-width:calc(var(--pu)*16);min-height:calc(var(--pu)*16);padding:calc(var(--pu)*2.6) calc(var(--pu)*2) calc(var(--pu)*2);border-radius:28px;background:radial-gradient(ellipse at 50% 30%,#ffffff,#f1f3f7 60%,#e2e6ec);box-shadow:inset 0 0 0 6px rgba(255,255,255,.9),inset 0 0 0 7px rgba(0,0,0,.06),0 10px 20px rgba(0,0,0,.10),0 2px 4px rgba(0,0,0,.08);display:flex;align-items:flex-end;justify-content:center;gap:calc(var(--pu)*1.4)}
+.plate>.bead{position:absolute;top:-11px;left:50%;width:22px;height:22px;transform:translateX(-50%)}
+.pz{display:flex;flex-wrap:wrap;gap:3px;align-items:flex-end;--z:var(--pu)}
+.pz.h{max-width:calc(var(--pu)*10*3 + 6px)}
+.pz:empty{display:none}
+.record{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:18px 20px;box-shadow:0 2px 20px rgba(0,0,0,.04);font-size:clamp(22px,2.3vw,30px);font-weight:600;font-variant-numeric:tabular-nums;overflow-x:auto;min-width:220px}
+.lad{display:grid;justify-content:center}
+.lad span{padding:3px 6px;text-align:center;min-width:1.3ch;white-space:nowrap;line-height:1.25}
+.lad .dv{color:var(--gray);text-align:right;padding-right:8px}
+.lad .br{border-top:2.5px solid var(--ink)}
+.lad .brl{border-left:2.5px solid var(--ink);border-top-left-radius:10px}
+.lad .sub{color:var(--gray)}
+.lad .ul{border-bottom:2px solid var(--light)}
+.lad .qd{font-weight:900}
+.lad .rem{color:var(--gray);text-align:left;padding-left:10px}
+footer{text-align:center;color:var(--light);font-size:12px;font-weight:600;letter-spacing:.04em;padding:6px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}.spacer{display:none}:root{--u:6px}}
+@media(max-width:520px){:root{--u:4.5px}.bank{gap:6px;padding:8px}.well{padding:8px;gap:5px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-label="Math Things">Math Things<span class="bead"></span></div>
+  <span class="glyph" aria-hidden="true">÷</span>
+</header>
+
+<main>
+  <section class="stage" aria-label="Fair share">
+    <div class="dock">
+      <form class="card" id="pform" autocomplete="off">
+        <input class="num" id="dividend" inputmode="numeric" maxlength="3" value="457" aria-label="Amount to share, 10 to 999">
+        <span class="op" aria-hidden="true">÷</span>
+        <input class="num" id="divisor" inputmode="numeric" maxlength="1" value="3" aria-label="Number of people, 2 to 9">
+        <button class="ic go" type="submit" aria-label="Load problem" title="Load problem"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div class="card">
+        <button class="ic" id="pv" aria-pressed="false" aria-label="Place value colours and expanded form" title="Place value"></button>
+        <button class="ic" id="lock" aria-pressed="true" aria-label="Place lock: biggest place first" title="Place lock"><svg viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/></svg></button>
+        <button class="ic" id="eye" aria-pressed="true" aria-label="Show written record" title="Show written record"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      </div>
+      <span class="spacer"></span>
+      <div class="card">
+        <button class="ic" id="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
+        <button class="ic" id="reset" aria-label="Start this problem over" title="Start over"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+      </div>
+    </div>
+
+    <div class="top" id="top">
+      <div class="bank" id="bank"></div>
+      <div class="record" id="record"></div>
+    </div>
+
+    <div class="plates" id="plates"></div>
+  </section>
+  <p class="sr" id="live" aria-live="polite"></p>
+</main>
+<footer>Math Things. | Math, in your hands.</footer>
+
+<script type="module">
+import {bindScaffoldToggle,pvAttrs,placeInk,explodeAttrs,digitsHTML} from '../../math-things-place-value.js';
+{
+const $=id=>document.getElementById(id);
+const COL=['var(--O)','var(--T)','var(--H)'];
+const KIND=['unit','rod','flat'];
+const NAME=[['one','ones'],['ten','tens'],['hundred','hundreds']];
+const S={a:457,d:3,lock:true,rec:true,bank:[7,5,4],plates:[],hist:[],fresh:null,incoming:-1};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+const say=t=>{$('live').textContent=t};
+const jolt=el=>{if(!el)return;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');buzz([8,40,8])};
+const digits=n=>[n%10,Math.floor(n/10)%10,Math.floor(n/100)];
+const top=()=>String(S.a).length-1;
+const active=()=>{for(let p=2;p>=0;p--)if(S.bank[p]>0)return p;return -1};
+const done=()=>S.bank[2]===0&&S.bank[1]===0&&S.bank[0]<S.d;
+const canDeal=p=>S.bank[p]>=S.d&&(!S.lock||p===active());
+const canTrade=p=>p>0&&S.bank[p]>0&&(!S.lock||(p===active()&&S.bank[p]<S.d));
+
+function alg(){
+  const D=digits(S.a),T=top(),N=[],q=[],r=[];let carry=0;
+  for(let p=T;p>=0;p--){N[p]=carry*10+D[p];q[p]=Math.floor(N[p]/S.d);r[p]=N[p]-q[p]*S.d;carry=r[p]}
+  return {N,q,r,T};
+}
+
+function start(a,d){
+  S.a=a;S.d=d;S.bank=digits(a);S.plates=Array.from({length:d},()=>[0,0,0]);S.hist=[];S.fresh=null;S.incoming=-1;
+  $('dividend').value=a;$('divisor').value=d;
+  document.documentElement.style.setProperty('--pu',d<=3?'7px':d<=5?'5.5px':'4.5px');
+  render();
+}
+const snap=()=>S.hist.push(JSON.stringify({b:S.bank,p:S.plates}));
+
+function blocksHTML(p,n,freshFrom,freshCount){
+  const k=KIND[p];
+  if(p===2)return Array.from({length:n},(_,i)=>`<i class="blk flat${i>=freshFrom&&i<freshFrom+freshCount?' new':''}" style="animation-delay:${(i-freshFrom)*40}ms"></i>`).join('');
+  const full=Math.floor(n/10),part=n%10;let h='',idx=0;
+  const g=c=>{let s=`<span class="grp ${p===1?'rods':'units'}">`;for(let j=0;j<c;j++,idx++){const f=idx>=freshFrom&&idx<freshFrom+freshCount;s+=`<i class="blk ${k}${f?' new':''}" style="animation-delay:${f?(idx-freshFrom)*35:0}ms"></i>`}return s+'</span>'};
+  for(let i=0;i<full;i++)h+=g(10);
+  if(part)h+=g(part);
+  return h;
+}
+
+function drawBank(){
+  const P=active(),bank=$('bank');
+  let h='';
+  for(let p=2;p>=0;p--){
+    const st=!S.lock?'':done()?' locked':p===P?' open':' locked';
+    const n=S.bank[p],fr=S.fresh&&S.fresh.p===p&&p<2;
+    const inner=fr?reorderFresh(p,n):blocksHTML(p,n,-1,0);
+    h+=`<div class="col"><button class="well${st}" data-p="${p}" style="--c:${COL[p]}" aria-label="Give each person one ${NAME[p][0]}. ${n} ${NAME[p][1]} here.">${inner}</button>${p>0?`<button class="trade${canTrade(p)?'':' dim'}" data-t="${p}" aria-label="Trade one ${NAME[p][0]} for ten ${NAME[p-1][1]}" title="Trade"><i class="blk ${KIND[p]}" style="--z:${p===2?'2.6px':'3px'}"></i><svg viewBox="0 0 24 24"><path d="M4 12h15M14 7l5 5-5 5"/></svg><span class="grp ${p===2?'rods':'units'}" style="--z:${p===2?'2.6px':'3px'}">${`<i class="blk ${KIND[p-1]}"></i>`.repeat(p===2?10:10)}</span></button>`:''}</div>`;
+  }
+  bank.innerHTML=h;S.fresh=null;
+  bank.querySelectorAll('.well').forEach(w=>w.onclick=()=>deal(+w.dataset.p,w));
+  bank.querySelectorAll('.trade').forEach(b=>b.onclick=()=>trade(+b.dataset.t,b));
+}
+function reorderFresh(p,n){
+  // traded ten shows as its own full group just before any loose pieces
+  const full=Math.floor(n/10),part=n%10;let h='';
+  const g=(c,fresh)=>`<span class="grp ${p===1?'rods':'units'}">`+Array.from({length:c},(_,j)=>`<i class="blk ${KIND[p]}${fresh?' new':''}" style="animation-delay:${fresh?j*35:0}ms"></i>`).join('')+'</span>';
+  for(let i=0;i<full;i++)h+=g(10,i===full-1);
+  return part?h+g(part,false):h;
+}
+
+function drawPlates(){
+  $('plates').innerHTML=S.plates.map((pl,i)=>`<div class="plate" aria-label="Person ${i+1}: ${pl[2]} hundreds, ${pl[1]} tens, ${pl[0]} ones"><span class="bead"></span>${[2,1,0].map(p=>{
+    const n=pl[p];if(!n)return `<span class="pz${p===2?' h':''}" data-p="${p}"></span>`;
+    let s='';for(let j=0;j<n;j++)s+=`<i class="blk ${KIND[p]}${p===S.incoming&&j===n-1?' incoming':''}"></i>`;
+    return `<span class="pz${p===2?' h':''}" data-p="${p}">${s}</span>`}).join('')}</div>`).join('');
+}
+
+function drawRecord(){
+  const r=$('record');$('top').classList.toggle('norec',!S.rec);r.hidden=!S.rec;if(!S.rec)return;
+  const {N,q,r:R,T}=alg(),P=active(),fin=done(),cols=T+1;
+  const started=p=>{for(let k=T;k>=p;k--)if(q[k]>0)return true;return false};
+  const placeDone=p=>fin||p>P;
+  const dealDone=p=>placeDone(p)||(p===P&&S.bank[p]<S.d);
+  const cell=(c,v,cls='',st='',at='')=>`<span class="${cls}" ${at} style="grid-column:${c};${st}">${v}</span>`;
+  const pl=c=>T-(c-2),pa=c=>`data-pv-place="${pl(c)}"`,ps=c=>`--pv-ink:${placeInk(pl(c))};`;
+  const qv=S.plates[0][2]*100+S.plates[0][1]*10+S.plates[0][0],qEx=fin&&S.plates[0].every(v=>v<10)&&qv>0?explodeAttrs(qv,'quo'):'';
+  const numRow=(num,p,cls)=>{const s=String(num);let h='';for(let i=0;i<s.length;i++){const c=2+(T-p)-(s.length-1-i);h+=cell(c,s[i],cls,ps(c),pa(c))}return h};
+  let rows=[];
+  // quotient above the bracket
+  let qrow='';
+  for(let p=T;p>=0;p--){
+    let v='';
+    if(S.lock){if(started(p)){if(placeDone(p))v=q[p];else if(p===P&&(S.plates[0][p]>0||S.bank[p]<S.d))v=S.plates[0][p]}}
+    else{const any=S.plates[0].some((x,k)=>k>p&&x>0);v=S.plates[0][p]>0||(any&&fin)?S.plates[0][p]:''}
+    if(v!=='')qrow+=cell(2+T-p,v,'qd',`color:${['#C8102E','#3557C9','#A88600'][p]};--pv-ink:${placeInk(p)};`,`data-pv-place="${p}" ${qEx}`);
+  }
+  if(fin)qrow+=cell(cols+2,'R '+S.bank[0],'rem');
+  rows.push(qrow||cell(2,'&nbsp;'));
+  rows.push(cell(1,S.d,'dv')+String(S.a).split('').map((ch,i)=>cell(2+i,ch,'br'+(i===0?' brl':''),ps(2+i),pa(2+i)+' '+explodeAttrs(S.a,'dividend'))).join(''));
+  if(S.lock){
+    for(let p=T;p>=0;p--){
+      if(!started(p))continue;
+      if(!dealDone(p))break;
+      rows.push(cell(1,'−','sub')+numRow(S.d*q[p],p,'sub ul'));
+      rows.push(placeDone(p)&&p>0?numRow(N[p-1],p-1,''):numRow(R[p],p,''));
+      if(!placeDone(p))break;
+    }
+  }
+  r.innerHTML=`<div class="lad" style="grid-template-columns:auto repeat(${cols},auto) auto" aria-label="Written record">${rows.map((h,i)=>h.replace(/grid-column:/g,`grid-row:${i+1};grid-column:`)).join('')}</div>`;
+}
+
+function render(){drawBank();drawPlates();drawRecord();$('undo').disabled=!S.hist.length;$('reset').disabled=!S.hist.length;
+  if(done())say(`Everybody got ${S.plates[0][2]} hundreds, ${S.plates[0][1]} tens and ${S.plates[0][0]} ones. ${S.bank[0]} left over.`)}
+
+function deal(p,well){
+  if(!canDeal(p)){jolt(well);return}
+  const srcRect=(well.querySelectorAll('.blk').length?[...well.querySelectorAll('.blk')].pop():well).getBoundingClientRect();
+  snap();S.bank[p]-=S.d;S.plates.forEach(pl=>pl[p]++);S.incoming=p;render();S.incoming=-1;
+  buzz(14);say(`Each person gets one ${NAME[p][0]}.`);
+  const targets=[...document.querySelectorAll(`.pz[data-p="${p}"] .incoming`)];
+  if(reduce){targets.forEach(t=>t.classList.remove('incoming'));return}
+  targets.forEach((t,i)=>{
+    const tr=t.getBoundingClientRect(),c=t.cloneNode();c.classList.remove('incoming');
+    Object.assign(c.style,{position:'fixed',left:tr.left+'px',top:tr.top+'px',width:tr.width+'px',height:tr.height+'px',margin:0,zIndex:50,transformOrigin:'0 0',pointerEvents:'none'});
+    document.body.appendChild(c);
+    const sc=srcRect.width/tr.width;
+    const an=c.animate([{transform:`translate(${srcRect.left-tr.left}px,${srcRect.top-tr.top}px) scale(${sc})`},{transform:'none'}],{duration:480,delay:i*70,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
+    an.onfinish=()=>{c.remove();t.classList.remove('incoming');t.classList.add('new')};
+  });
+}
+
+function trade(p,btn){
+  if(!canTrade(p)){jolt(btn);if(S.lock&&p===active()&&S.bank[p]>=S.d)jolt(document.querySelector(`.well[data-p="${p}"]`));return}
+  const well=document.querySelector(`.well[data-p="${p}"]`),last=[...well.querySelectorAll('.blk')].pop();
+  snap();if(last&&!reduce)last.classList.add('breaking');buzz([10,30,10,30,10]);
+  setTimeout(()=>{S.bank[p]--;S.bank[p-1]+=10;S.fresh={p:p-1,n:10};render();say(`One ${NAME[p][0]} became ten ${NAME[p-1][1]}. ${S.bank[p-1]} ${NAME[p-1][1]} now.`)},reduce?0:240);
+}
+
+$('undo').onclick=()=>{const h=S.hist.pop();if(!h)return;const o=JSON.parse(h);S.bank=o.b;S.plates=o.p;render()};
+$('reset').onclick=()=>start(S.a,S.d);
+$('lock').onclick=()=>{S.lock=!S.lock;$('lock').setAttribute('aria-pressed',S.lock);render()};
+$('eye').onclick=()=>{S.rec=!S.rec;$('eye').setAttribute('aria-pressed',S.rec);drawRecord()};
+$('pform').onsubmit=e=>{
+  e.preventDefault();
+  const A=$('dividend'),D=$('divisor'),a=parseInt(A.value,10),d=parseInt(D.value,10);
+  const bad=el=>{el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad');buzz([8,40,8])};
+  [A,D].forEach(el=>el.classList.remove('bad'));
+  if(!(a>=10&&a<=999))return bad(A);
+  if(!(d>=2&&d<=9))return bad(D);
+  if(a<d)return bad(A);
+  start(a,d);
+};
+['dividend','divisor'].forEach(id=>$(id).oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'');e.target.classList.remove('bad')});
+
+bindScaffoldToggle($('pv'));
+start(457,3);
+}
+</script>
+</body>
+</html>
