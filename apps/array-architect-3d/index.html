@@ -8,8 +8,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;800;900&display=swap" rel="stylesheet">
     <style>
-        /* Built from Volume Space: same showroom, same 3D cubes, beads and header language.
-           The 2D times table survives as a floating glass panel behind the array. */
+        /* Built from Volume Space: same showroom, enamel cubes and header language.
+           Laid out like the 2D Array Architect: the times table on floating glass is the main
+           surface, the dial and the array of cubes stand beside it. The view never tilts or pans. */
         :root {
             --glass: rgba(247,246,243,0.82);
             --text-main: #1D1D1F;
@@ -190,7 +191,7 @@
     </script>
 </head>
 <body>
-    <div id="stage" aria-label="Three-dimensional array of unit cubes with a floating times table" role="application"></div>
+    <div id="stage" aria-label="Times table on floating glass, with an array of unit cubes beside it" role="application"></div>
 
     <header>
         <div class="logo">Math Things<span class="logo-bead"></span></div>
@@ -243,31 +244,28 @@
         import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
         import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-        // Z is up, like Volume Space. Must be set before any camera or light exists.
-        THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
-
         const V3 = THREE.Vector3;
         const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-        // ── CONSTANTS ──
-        // World units: 1 unit = 1 cube. Columns (the top factor) run along +X; rows (the side
-        // factor) come toward the viewer along −Y, so the array reads like the table behind it:
-        // column k of the array sits exactly in front of column k of the panel.
+        // ── LAYOUT ── (screen-aligned: X right, Y up, Z toward the viewer; 1 unit = 1 table cell)
+        // Laid out like the 2D Array Architect: the times table is the main surface on the left,
+        // with the enamel sliders on rails along its top and left; the dial and the array of
+        // cubes stand side by side to its right, where the bead tray used to be.
         const COLS = 12;
         const GAP = 0.05;
-        const LANE = 0.24;          // bead rails ride just outside the array's top edges
-        const RAIL_Z = 1.0;
-        const BEAD_R = 0.2;
         const FONT = 'Lexend, system-ui, sans-serif';
         const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const AXIS_DIR = { x: new V3(1, 0, 0), y: new V3(0, -1, 0) };
-        // Panel: the 0–12 times table on floating glass, standing behind the array
-        const PANEL_Y = 2.8, PANEL_TOP = 14.9, PANEL_TILT = -0.12;
-        const P = { x0: -2.0, x1: 12.35, z0: -13.35, z1: 1.1 };   // glass extent, panel-local
-        const PXP = 88;                                          // texture pixels per unit
-        const DIAL = { x: 14.55, z: -4.6, r: 1.5 };              // panel-local; the dial floats beside the glass
+        // Table cells: column c spans x ∈ [c−1, c]; row r spans y ∈ [−r−1, −r]
+        const P = { x0: -2.0, x1: 12.35, y0: -13.35, y1: 1.1 };   // glass extent
+        const PXP = 96;                                          // texture pixels per unit
+        const RAIL_X_Y = 1.95;                                   // the top rail's height
+        const RAIL_Y_X = -2.85;                                  // the left rail's position
+        const RAIL_Z = 0.35;
+        const ARR = { x: 14.4, y: -5.6, z: 0.7, s: 0.56 };       // the array: top-left corner and cube size
+        const DIAL = { x: 17.76, y: -2.3, z: 0.25, r: 1.75 };
         const DIAL_STEP = 22;                                    // degrees per product step
-        const HOME_DIR = new V3(-0.14, -0.92, 0.34).normalize();
+        const VIEW_DIR = new V3(0, 0.1, 1).normalize();          // fixed, nearly head-on: a hint of the tops
+        const CONTENT = new THREE.Box3(new V3(-3.5, -13.45, -0.2), new V3(ARR.x + COLS * ARR.s + 0.2, 2.65, 1.2));
 
         // ── STATE ── (the same model as the 2D Array Architect)
         let currentX = 5, currentY = 5;
@@ -307,7 +305,7 @@
             return pairs.reduce((best, p) => ((p.x - xT) ** 2 + (p.y - yT) ** 2 < (best.x - xT) ** 2 + (best.y - yT) ** 2) ? p : best, pairs[0]);
         }
 
-        // ── RENDERER ──
+        // ── RENDERER ── (Volume Space's)
         const stage = document.getElementById('stage');
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
         renderer.setClearColor(0x000000, 0);
@@ -325,61 +323,59 @@
         const pmrem = new THREE.PMREMGenerator(renderer);
         scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
         scene.environmentIntensity = 0.36;
-        scene.environmentRotation.set(Math.PI / 2, 0, 0);
 
-        const hemi = new THREE.HemisphereLight(0xffffff, 0xd6cfc4, 0.38);
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xd6cfc4, 0.5);
         scene.add(hemi);
-        const sun = new THREE.DirectionalLight(0xfff8ee, 0.9);
-        const SUN_DIR = new V3(-0.55, -0.42, 1.25).normalize();
+        const sun = new THREE.DirectionalLight(0xfff8ee, 0.95);
+        sun.position.set(-5, 9, 30);                 // mostly from the front, a little upper left: shadows fall just behind
+        sun.target.position.set(9, -6, 0);
         sun.castShadow = true;
         sun.shadow.mapSize.set(2048, 2048);
         sun.shadow.bias = -0.0004;
+        sun.shadow.normalBias = 0.02;
+        {
+            const sc = sun.shadow.camera;
+            sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 80;
+        }
         scene.add(sun, sun.target);
 
-        // Everything floats: the only floor is a soft shadow well below the array
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.11 }));
-        ground.scale.set(4000, 4000, 1);
-        ground.position.z = -3.2;
-        ground.receiveShadow = true;
-        scene.add(ground);
+        // Everything floats in front of the showroom wall; the wall only catches soft shadows
+        const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.1 }));
+        backdrop.position.z = -1.6;
+        backdrop.receiveShadow = true;
+        scene.add(backdrop);
 
-        // ── CAMERA ──
-        const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.05, 3000);
-        camera.position.set(2, -40, 20);
+        // ── CAMERA: fixed view; students can zoom, but not tilt or pan ──
+        const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 500);
 
-        // Our pointer handler goes first so a bead, dial or panel grab claims the gesture before an orbit starts
         canvas.addEventListener('pointerdown', onPointerDown);
         canvas.addEventListener('pointermove', onPointerMove);
         canvas.addEventListener('pointerup', onPointerUp);
         canvas.addEventListener('pointercancel', onPointerUp);
         canvas.addEventListener('lostpointercapture', onPointerUp);
-        canvas.addEventListener('pointerleave', () => { if (!drag) clearHover(); });
+        canvas.addEventListener('pointerleave', () => { if (!drag) canvas.style.cursor = ''; });
 
         const controls = new OrbitControls(camera, canvas);
+        controls.enableRotate = false;
+        controls.enablePan = false;
         controls.enableDamping = true;
-        controls.dampingFactor = 0.12;
-        controls.zoomToCursor = true;
-        controls.screenSpacePanning = true;
-        controls.rotateSpeed = 0.75;
-        controls.minDistance = 4;
-        controls.maxDistance = 220;
-        controls.maxPolarAngle = Math.PI / 2 + 0.25;
-        controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
-        controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+        controls.dampingFactor = 0.14;
+        controls.zoomToCursor = true;                // zooming in goes toward what you point at
+        controls.zoomSpeed = 1.0;
+        controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };   // rotate/pan are off: one finger does nothing, two fingers pinch
         controls.addEventListener('start', () => { camTween = null; });
 
-        // ── MATERIALS (Volume Space's) ──
-        function enamelMaterial(color) {
-            return new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12 });
-        }
-        const cubeMat = enamelMaterial(0xDC143C);
+        // ── MATERIALS ──
+        // Enameled cast iron (Volume Space). The cubes and the sliders share it.
+        const enamel = new THREE.MeshPhysicalMaterial({ color: 0xDC143C, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12 });
+        const enamelLocked = enamel.clone();
+        enamelLocked.emissive = new THREE.Color(0xDC143C);
+        enamelLocked.emissiveIntensity = 0.28;
         const metalMat = new THREE.MeshPhysicalMaterial({ color: 0xC4C6CB, metalness: 1, roughness: 0.3, anisotropy: 0.6 });
         const beadMat = new THREE.MeshPhysicalMaterial({ color: 0xD8D9DD, metalness: 1, roughness: 0.24, anisotropy: 0.8, clearcoat: 0.4, clearcoatRoughness: 0.2 });
-        const lockedBeadMat = new THREE.MeshPhysicalMaterial({ color: 0xDC143C, metalness: 0.55, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.15 });
-        const gripMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3f, metalness: 0.6, roughness: 0.5 });
         const faceMat = new THREE.MeshPhysicalMaterial({ color: 0xF7F7F8, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 });
 
-        // ── TEXT TEXTURES ──
+        // ── TEXT ──
         const texCache = new Map();
         function makeTex(key, w, h, draw) {
             let t = texCache.get(key);
@@ -404,35 +400,30 @@
             g.fillText(text, cx, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
         }
 
-        // ── THE GLASS PANEL (the times table, as is, on floating glass) ──
-        const panel = new THREE.Group();
-        panel.position.set(0, PANEL_Y, PANEL_TOP);
-        panel.rotation.x = PANEL_TILT;              // leans back a little, like a drafting surface
-        scene.add(panel);
-
-        const PW = P.x1 - P.x0, PH = P.z1 - P.z0;
+        // ── THE GLASS TABLE (the times table, as is, on a floating pane of glass) ──
+        const PW = P.x1 - P.x0, PH = P.y1 - P.y0;
+        const PC = new V3((P.x0 + P.x1) / 2, (P.y0 + P.y1) / 2, 0);
         {
             const slab = new THREE.Mesh(
-                new RoundedBoxGeometry(PW, 0.14, PH, 3, 0.07),
+                new RoundedBoxGeometry(PW, PH, 0.14, 3, 0.07),
                 new THREE.MeshPhysicalMaterial({
                     color: 0xDCEFFC, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05,
-                    transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide,
+                    transparent: true, opacity: 0.34, depthWrite: false,
                 })
             );
-            slab.position.set((P.x0 + P.x1) / 2, 0.07, (P.z0 + P.z1) / 2);
+            slab.position.set(PC.x, PC.y, -0.07);
             slab.renderOrder = 1;
-            panel.add(slab);
-            // Lit edges: the panel reads as a sheet of light, not a sheet of plastic
+            scene.add(slab);
             const edges = new THREE.LineSegments(
-                new THREE.EdgesGeometry(new THREE.BoxGeometry(PW, 0.14, PH)),
-                new THREE.LineBasicMaterial({ color: 0x5AA9E6, transparent: true, opacity: 0.75, toneMapped: false })
+                new THREE.EdgesGeometry(new THREE.BoxGeometry(PW, PH, 0.14)),
+                new THREE.LineBasicMaterial({ color: 0x5AA9E6, transparent: true, opacity: 0.8, toneMapped: false })
             );
             edges.position.copy(slab.position);
             edges.renderOrder = 2;
-            panel.add(edges);
+            scene.add(edges);
         }
 
-        // Crosshair strips (sky blue, as in 2D), sliding with the beads
+        // Crosshair strips (sky blue, as in 2D), sliding with the sliders
         const stripMat = new THREE.MeshBasicMaterial({ color: 0x87CEEB, transparent: true, opacity: 0.38, depthWrite: false, toneMapped: false });
         const stripEdgeMat = new THREE.MeshBasicMaterial({ color: 0x4196E1, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
         function makeStrip(vertical) {
@@ -447,16 +438,14 @@
                 e.renderOrder = 4;
                 g.add(e);
             }
-            g.rotation.x = Math.PI / 2;          // plane faces −Y (toward the viewer), texture up = +Z
-            g.position.y = -0.006;
-            panel.add(g);
+            g.position.z = 0.006;
+            scene.add(g);
             return g;
         }
         const stripCol = makeStrip(true), stripRow = makeStrip(false);
-        stripCol.position.z = -6.5;
+        stripCol.position.y = -6.5;
         stripRow.position.x = 5.5;
 
-        // Printed table: one canvas, redrawn when the array changes
         const tableCanvas = document.createElement('canvas');
         tableCanvas.width = Math.round(PW * PXP);
         tableCanvas.height = Math.round(PH * PXP);
@@ -467,69 +456,154 @@
             new THREE.PlaneGeometry(PW, PH),
             new THREE.MeshBasicMaterial({ map: tableTex, transparent: true, depthWrite: false, toneMapped: false })
         );
-        tablePlane.rotation.x = Math.PI / 2;
-        tablePlane.position.set((P.x0 + P.x1) / 2, -0.012, (P.z0 + P.z1) / 2);
+        tablePlane.position.set(PC.x, PC.y, 0.012);
         tablePlane.renderOrder = 5;
-        panel.add(tablePlane);
+        scene.add(tablePlane);
 
         const px = (lx) => (lx - P.x0) * PXP;
-        const pz = (lz) => (P.z1 - lz) * PXP;
+        const py = (ly) => (P.y1 - ly) * PXP;
 
         function drawTable() {
             const g = tableCanvas.getContext('2d');
             const W = tableCanvas.width, H = tableCanvas.height;
             g.clearRect(0, 0, W, H);
-            // A faint inner light, brightest at the centre of the glass
             const glow = g.createRadialGradient(W * 0.45, H * 0.4, 0, W * 0.45, H * 0.4, W * 0.75);
-            glow.addColorStop(0, 'rgba(255,255,255,0.34)');
-            glow.addColorStop(1, 'rgba(255,255,255,0.04)');
+            glow.addColorStop(0, 'rgba(255,255,255,0.4)');
+            glow.addColorStop(1, 'rgba(255,255,255,0.08)');
             g.fillStyle = glow;
             g.fillRect(0, 0, W, H);
 
             const C = PXP;
             for (let r = 0; r <= COLS; r++) {
                 for (let c = 0; c <= COLS; c++) {
-                    const x = px(c - 1), y = pz(-r);
+                    const x = px(c - 1), y = py(-r);
                     const zero = r === 0 || c === 0;
                     const ink = c <= currentX && r <= currentY;
-                    if (zero) { g.fillStyle = 'rgba(17,17,19,0.86)'; g.fillRect(x, y, C, C); }
+                    if (zero) { g.fillStyle = 'rgba(17,17,19,0.88)'; g.fillRect(x, y, C, C); }
                     else if (r === c) { g.fillStyle = 'rgba(30,70,110,0.06)'; g.fillRect(x, y, C, C); }
                     g.fillStyle = zero ? 'rgba(255,255,255,0.08)' : 'rgba(30,70,110,0.12)';
                     g.fillRect(x + C - 1.5, y, 1.5, C);
                     g.fillRect(x, y + C - 1.5, C, 1.5);
-                    const color = zero ? (ink ? '#FFFFFF' : 'rgba(255,255,255,0.42)') : (ink ? '#1D1D1F' : 'rgba(29,29,31,0.24)');
-                    drawNumber(g, String(r * c), x + C / 2, y + C / 2, ink ? 800 : 400, 0.36 * C, color, 0.86 * C);
+                    const color = zero ? (ink ? '#FFFFFF' : 'rgba(255,255,255,0.42)') : (ink ? '#1D1D1F' : 'rgba(29,29,31,0.26)');
+                    drawNumber(g, String(r * c), x + C / 2, y + C / 2, ink ? 800 : 400, 0.38 * C, color, 0.86 * C);
                 }
             }
             // Etched rulers: the factors, outside the table
             for (let i = 0; i <= COLS; i++) {
                 const onX = i === currentX, onY = i === currentY;
-                drawNumber(g, String(i), px(i - 0.5), pz(0.5), onX ? 800 : 600, 0.36 * C, onX ? '#DC143C' : 'rgba(0,0,0,0.32)', 0.9 * C);
-                drawNumber(g, String(i), px(-1.5), pz(-i - 0.5), onY ? 800 : 600, 0.36 * C, onY ? '#DC143C' : 'rgba(0,0,0,0.32)', 0.9 * C);
+                drawNumber(g, String(i), px(i - 0.5), py(0.5), onX ? 800 : 600, 0.38 * C, onX ? '#DC143C' : 'rgba(0,0,0,0.32)', 0.9 * C);
+                drawNumber(g, String(i), px(-1.5), py(-i - 0.5), onY ? 800 : 600, 0.38 * C, onY ? '#DC143C' : 'rgba(0,0,0,0.32)', 0.9 * C);
             }
             tableTex.needsUpdate = true;
         }
 
-        // ── THE ARRAY (Volume Space's enamel unit cubes) ──
-        // Turning the array flips it over its diagonal: the pivot group sits on that axis.
+        // The product bead on the glass, carrying the product as in 2D
+        const marble = new THREE.Group();
+        {
+            const s = new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 32), beadMat);
+            s.scale.z = 0.55;                         // a flattened bead keeps its number centred from any zoom
+            s.renderOrder = 7;
+            marble.add(s);
+            const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false }));
+            label.scale.set(0.82, 0.82, 1);
+            label.position.z = 0.25;
+            label.renderOrder = 8;
+            marble.add(label);
+            marble.userData.label = label;
+            scene.add(marble);
+        }
+        function marbleTex(n) {
+            return makeTex(`m:${n}`, 128, 128, (g) => {
+                g.lineJoin = 'round';
+                g.font = `800 ${n >= 100 ? 48 : 58}px ${FONT}`;
+                g.textAlign = 'center';
+                g.textBaseline = 'middle';
+                g.lineWidth = 8;
+                g.strokeStyle = 'rgba(255,255,255,0.85)';
+                g.strokeText(String(n), 64, 67);
+                g.fillStyle = 'rgba(0,0,0,0.75)';
+                g.fillText(String(n), 64, 67);
+            });
+        }
+
+        // ── RAILS AND ENAMEL SLIDERS (the 2D margin stops, cast in the cubes' enamel) ──
+        function rail(axis) {
+            const len = COLS + 1.6;
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 16), metalMat);   // no shadow: thin lines behind the glass read as marks on the table
+            if (axis === 'x') { m.rotation.z = Math.PI / 2; m.position.set(-1 + len / 2 - 0.3, RAIL_X_Y, RAIL_Z); }
+            else m.position.set(RAIL_Y_X, -len / 2 + 0.3, RAIL_Z);
+            for (const end of [-1, 1]) {
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), metalMat);
+                cap.position.set(0, end * len / 2, 0);
+                m.add(cap);
+            }
+            scene.add(m);
+        }
+        rail('x'); rail('y');
+
+        function makeSlider(axis) {
+            const g = new THREE.Group();
+            // The body rides the rail; the point reaches toward the ruler
+            const along = 0.62, across = 1.25, depth = 0.42;
+            const body = new THREE.Mesh(new RoundedBoxGeometry(axis === 'x' ? along : across, axis === 'x' ? across : along, depth, 4, 0.1), enamel);
+            g.add(body);
+            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.32, 4), enamel);
+            tip.rotation.y = Math.PI / 4;
+            if (axis === 'x') { tip.rotation.z = Math.PI; tip.position.y = -across / 2 - 0.12; }
+            else { tip.rotation.z = -Math.PI / 2; tip.position.x = across / 2 + 0.12; }
+            g.add(tip);
+            scene.add(g);
+            return { axis, group: g, parts: [body, tip], pos: axis === 'x' ? currentX : currentY, vel: 0, scale: 1, scaleVel: 0, hover: false, dragging: false };
+        }
+        const sliders = { x: makeSlider('x'), y: makeSlider('y') };
+        function sliderWorld(axis, pos, out) {
+            return axis === 'x' ? out.set(pos - 0.5, RAIL_X_Y, RAIL_Z) : out.set(RAIL_Y_X, -pos - 0.5, RAIL_Z);
+        }
+
+        // ── THE PRODUCT DIAL ──
+        const dial = new THREE.Group();
+        dial.position.set(DIAL.x, DIAL.y, DIAL.z);
+        dial.rotation.x = Math.PI / 2;            // cylinders stand along Y; turn them to face the viewer
+        scene.add(dial);
+        const knob = new THREE.Group();
+        dial.add(knob);
+        {
+            const ring = new THREE.Mesh(new THREE.CylinderGeometry(DIAL.r, DIAL.r, 0.36, 72), metalMat);
+            const face = new THREE.Mesh(new THREE.CylinderGeometry(DIAL.r * 0.84, DIAL.r * 0.84, 0.4, 72), faceMat);
+            const well = new THREE.Mesh(new THREE.CylinderGeometry(DIAL.r * 0.55, DIAL.r * 0.55, 0.44, 64),
+                new THREE.MeshPhysicalMaterial({ color: 0xEDEDEF, roughness: 0.5, clearcoat: 0.6 }));
+            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), new THREE.MeshStandardMaterial({ color: 0x8a8a90, roughness: 0.6 }));
+            dot.position.set(0, 0.22, -DIAL.r * 0.7);   // local −Z is screen-up
+            [ring, face, well].forEach(m => { m.castShadow = true; knob.add(m); });
+            knob.add(dot);
+        }
+        let dialShown = 0, dialVel = 0;
+        const dialTarget = () => THREE.MathUtils.degToRad(DIAL_STEP * Math.max(0, VALID_PRODUCTS.indexOf(currentX * currentY)));
+
+        // ── THE ARRAY (Volume Space's enamel unit cubes, in place of the bead tray) ──
+        // The pivot flips the array over its diagonal, so the pivot group sits on that axis.
+        const arrayRoot = new THREE.Group();
+        arrayRoot.position.set(ARR.x, ARR.y, ARR.z);
+        arrayRoot.scale.setScalar(ARR.s);
+        scene.add(arrayRoot);
         const pivotGroup = new THREE.Group();
         pivotGroup.position.set(0, 0, 0.5);
-        scene.add(pivotGroup);
+        arrayRoot.add(pivotGroup);
         const cubeRoot = new THREE.Group();
         cubeRoot.position.set(0, 0, -0.5);
         pivotGroup.add(cubeRoot);
         const PIVOT_AXIS = new V3(1, -1, 0).normalize();
 
         const cubeGeo = new RoundedBoxGeometry(1 - 2 * GAP, 1 - 2 * GAP, 1 - 2 * GAP, 3, 0.1).translate(0.5, 0.5, 0.5);
-        const cubes = new THREE.InstancedMesh(cubeGeo, cubeMat, COLS * COLS * 2);
+        const cubes = new THREE.InstancedMesh(cubeGeo, enamel, COLS * COLS * 2);
         cubes.castShadow = cubes.receiveShadow = true;
         cubes.frustumCulled = false;
         cubes.count = 0;
         cubeRoot.add(cubes);
 
-        // Each cell: column i (x ∈ [i, i+1]) and row j (y ∈ [−j−1, −j])
-        const born = new Map();       // key → time it appeared
-        const dying = [];             // { i, j, t0 }
+        // Cell (i, j): column i (x ∈ [i, i+1]) and row j (y ∈ [−j−1, −j]), as on the table
+        const born = new Map();
+        const dying = [];
         let shown = { x: 0, y: 0 };
         const cellKey = (i, j) => i * 16 + j;
 
@@ -557,8 +631,6 @@
             mtx.makeScale(s, s, s).setPosition(i + o, -j - 1 + o, o);
             cubes.setMatrixAt(k, mtx);
         }
-
-        // Returns true while anything is still animating
         function writeCubes(now) {
             let k = 0, moving = false;
             for (let j = 0; j < currentY; j++) {
@@ -580,129 +652,10 @@
             return moving;
         }
 
-        // ── RAILS, BEADS, NUMBER TAGS ──
-        function rail(axis) {
-            const len = COLS + LANE + 0.15;
-            const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 12), metalMat);   // no shadow: thin lines on the floor read as stray marks
-            if (axis === 'x') { m.rotation.z = -Math.PI / 2; m.position.set(-LANE + len / 2, LANE, RAIL_Z); }
-            else m.position.set(-LANE, LANE - len / 2, RAIL_Z);
-            scene.add(m);
-        }
-        rail('x'); rail('y');
-        {
-            const node = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 16), metalMat);
-            node.position.set(-LANE, LANE, RAIL_Z);
-            scene.add(node);
-        }
-
-        const beadGeo = new THREE.SphereGeometry(BEAD_R, 48, 32);
-        function makeBead(axis) {
-            const g = new THREE.Group();
-            const sphere = new THREE.Mesh(beadGeo, beadMat);
-            sphere.castShadow = true;
-            g.add(sphere);
-            for (const off of [-0.075, 0, 0.075]) {
-                const r = Math.sqrt(BEAD_R * BEAD_R - off * off) + 0.001;
-                const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.009, 8, 48), gripMat);
-                if (axis === 'x') { ring.rotation.y = Math.PI / 2; ring.position.x = off; }
-                else { ring.rotation.x = Math.PI / 2; ring.position.y = off; }
-                g.add(ring);
-            }
-            scene.add(g);
-            return { axis, group: g, sphere, pos: axis === 'x' ? currentX : currentY, vel: 0, scale: 1, scaleVel: 0, hover: false, dragging: false };
-        }
-        const beads = { x: makeBead('x'), y: makeBead('y') };
-        function beadWorld(axis, pos, out) {
-            return axis === 'x' ? out.set(pos, LANE, RAIL_Z) : out.set(-LANE, -pos, RAIL_Z);
-        }
-
-        // The product bead on the glass, carrying the product as in 2D
-        const marble = new THREE.Group();
-        {
-            const s = new THREE.Mesh(new THREE.SphereGeometry(0.4, 48, 32), beadMat);
-            s.castShadow = false;
-            marble.add(s);
-            marble.userData.sphere = s;
-            const label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false }));
-            label.scale.set(0.95, 0.95, 1);
-            label.position.y = -0.45;
-            label.renderOrder = 8;
-            marble.add(label);
-            marble.userData.label = label;
-            s.renderOrder = 7;
-            panel.add(marble);
-        }
-        function marbleTex(n) {
-            return makeTex(`m:${n}`, 128, 128, (g) => {
-                g.lineJoin = 'round';
-                g.font = `800 ${n >= 100 ? 54 : 66}px ${FONT}`;
-                g.textAlign = 'center';
-                g.textBaseline = 'middle';
-                g.lineWidth = 9;
-                g.strokeStyle = 'rgba(255,255,255,0.9)';
-                g.strokeText(String(n), 64, 67);
-                g.fillStyle = 'rgba(0,0,0,0.78)';
-                g.fillText(String(n), 64, 67);
-            });
-        }
-
-        // Factor tags along each rail; the current factor lights up red, as on the 2D ruler
-        const tagMats = new Map();
-        function tagMaterial(n, on) {
-            const key = n + ':' + on;
-            let m = tagMats.get(key);
-            if (m) return m;
-            const tex = makeTex(`tag:${key}`, 128, 128, (g) => {
-                drawNumber(g, String(n), 64, 64, on ? 800 : 600, on ? 66 : 56, on ? '#DC143C' : 'rgba(0,0,0,0.34)', 118);
-            });
-            m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
-            tagMats.set(key, m);
-            return m;
-        }
-        const tags = { x: [], y: [] };
-        for (let k = 1; k <= COLS; k++) {
-            const tx = new THREE.Sprite(tagMaterial(k, false));
-            tx.scale.set(0.72, 0.72, 1);
-            tx.position.set(k - 0.5, LANE + 0.55, RAIL_Z + 0.08);
-            scene.add(tx); tags.x.push(tx);
-            const ty = new THREE.Sprite(tagMaterial(k, false));
-            ty.scale.set(0.72, 0.72, 1);
-            ty.position.set(-LANE - 0.6, -(k - 0.5), RAIL_Z + 0.08);
-            scene.add(ty); tags.y.push(ty);
-        }
-        function updateTags() {
-            tags.x.forEach((t, i) => { t.material = tagMaterial(i + 1, i + 1 === currentX); });
-            tags.y.forEach((t, i) => { t.material = tagMaterial(i + 1, i + 1 === currentY); });
-        }
-
-        // ── THE PRODUCT DIAL (floating beside the glass) ──
-        const dial = new THREE.Group();
-        dial.position.set(DIAL.x, -0.25, DIAL.z);
-        panel.add(dial);
-        const knob = new THREE.Group();
-        dial.add(knob);
-        {
-            // Cylinders stand along local Y, which is the panel's facing direction
-            const ring = new THREE.Mesh(new THREE.CylinderGeometry(DIAL.r, DIAL.r, 0.36, 72), metalMat);
-            const face = new THREE.Mesh(new THREE.CylinderGeometry(DIAL.r * 0.84, DIAL.r * 0.84, 0.4, 72), faceMat);
-            const well = new THREE.Mesh(new THREE.CylinderGeometry(DIAL.r * 0.55, DIAL.r * 0.55, 0.44, 64),
-                new THREE.MeshPhysicalMaterial({ color: 0xEDEDEF, roughness: 0.5, clearcoat: 0.6 }));
-            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 14), new THREE.MeshStandardMaterial({ color: 0x8a8a90, roughness: 0.6 }));
-            dot.position.set(0, -0.22, DIAL.r * 0.7);
-            [ring, face, well].forEach(m => knob.add(m));   // no shadow: a lone blob on the floor reads as a stray object
-            knob.add(dot);
-        }
-        let dialShown = 0, dialVel = 0;
-        const dialTarget = () => {
-            const idx = VALID_PRODUCTS.indexOf(currentX * currentY);
-            return THREE.MathUtils.degToRad(DIAL_STEP * Math.max(0, idx));
-        };
-
         // ── PICKING ──
         const raycaster = new THREE.Raycaster();
         const ndc = new THREE.Vector2();
-        const tmpV = new V3(), tmpV2 = new V3();
-
+        const tmpV2 = new V3();
         function rayAt(cx, cy) {
             const r = canvas.getBoundingClientRect();
             ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
@@ -718,57 +671,42 @@
             const h = canvas.getBoundingClientRect().height;
             return (h / 2) / (camera.position.distanceTo(p) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
         }
-        const arrayBox = new THREE.Box3();
-        function arrayHit(ray) {
-            arrayBox.min.set(0, -currentY, 0);
-            arrayBox.max.set(currentX, 0, 1);
-            const p = ray.intersectBox(arrayBox, new V3());
-            return p ? { point: p, dist: p.distanceTo(ray.origin) } : null;
+        // Where the pointer meets a plane facing the viewer at depth z
+        const plane = new THREE.Plane(new V3(0, 0, 1), 0);
+        function pointAtDepth(ray, z) {
+            plane.constant = -z;
+            return ray.intersectPlane(plane, new V3());
         }
-        function faceAxisAt(hit) {
-            if (!hit) return null;
-            const p = hit.point, eps = 1e-3;
-            if (Math.abs(p.x - currentX) < eps) return 'x';
-            if (Math.abs(p.y + currentY) < eps) return 'y';
-            return null;
-        }
-        // Beads are picked by screen distance, generous for fingers
-        function pickBead(cx, cy, ray) {
-            const hit = arrayHit(ray);
+        // Sliders and the product bead are picked by screen distance, generous for fingers
+        function pickHandle(cx, cy) {
             let best = null, bestD = Infinity;
             const cands = [
-                { kind: 'x', p: beads.x.group.position, r: BEAD_R },
-                { kind: 'y', p: beads.y.group.position, r: BEAD_R },
-                { kind: 'cell', p: marble.getWorldPosition(new V3()), r: 0.4 },
+                { kind: 'x', p: sliders.x.group.position, r: 0.7 },
+                { kind: 'y', p: sliders.y.group.position, r: 0.7 },
+                { kind: 'cell', p: marble.position, r: 0.45 },
             ];
             for (const c of cands) {
                 const s = toScreen(c.p);
-                if (s.behind) continue;
-                const dist = camera.position.distanceTo(c.p);
-                if (c.kind !== 'cell' && hit && hit.dist < dist - BEAD_R * 1.5) continue;
                 const d = Math.hypot(s.x - cx, s.y - cy);
-                if (d < Math.max(26, c.r * pxPerUnitAt(c.p) * 1.5) && d < bestD) { best = c.kind; bestD = d; }
+                if (d < Math.max(26, c.r * pxPerUnitAt(c.p) * 1.3) && d < bestD) { best = c.kind; bestD = d; }
             }
             return best;
         }
-        function panelCellAt(ray) {
-            raycaster.ray.copy(ray);
-            const hit = raycaster.intersectObject(tablePlane, false)[0];
-            if (!hit) return null;
-            const l = panel.worldToLocal(hit.point.clone());
-            if (l.x < -1 || l.x > COLS || l.z < -(COLS + 1) || l.z > 0) return null;   // outside the table itself
-            return { c: clamp(Math.floor(l.x) + 1, 1, COLS), r: clamp(Math.floor(-l.z), 1, COLS) };
+        function cellAt(ray) {
+            const p = pointAtDepth(ray, 0);
+            if (!p || p.x < -1 || p.x > COLS || p.y < -(COLS + 1) || p.y > 0) return null;   // only the table itself
+            return { c: clamp(Math.floor(p.x) + 1, 1, COLS), r: clamp(Math.floor(-p.y), 1, COLS) };
+        }
+        function onRail(ray, axis) {
+            const p = pointAtDepth(ray, RAIL_Z);
+            if (!p) return false;
+            return axis === 'x'
+                ? Math.abs(p.y - RAIL_X_Y) < 0.75 && p.x > -1.3 && p.x < COLS + 0.3
+                : Math.abs(p.x - RAIL_Y_X) < 0.75 && p.y < 0.3 && p.y > -COLS - 1.3;
         }
         function dialHit(ray) {
             raycaster.ray.copy(ray);
             return raycaster.intersectObject(knob, true).length > 0;
-        }
-        function rayAxisParam(ray, origin, dir) {
-            const w0 = tmpV.copy(origin).sub(ray.origin);
-            const b = dir.dot(ray.direction), d = dir.dot(w0), e = ray.direction.dot(w0);
-            const denom = 1 - b * b;
-            if (denom < 0.02) return null;
-            return (b * e - d) / denom;
         }
 
         // ── CHANGING THE ARRAY (lock rules from the 2D app) ──
@@ -789,7 +727,6 @@
             vibrate(10);
             return true;
         }
-
         function setProduct(total) {
             total = nearestValidProduct(total, compatibleProducts());
             const before = currentX * currentY;
@@ -798,7 +735,6 @@
             else { const p = widestPair(total); currentX = p.x; currentY = p.y; }
             changed(true, before);
         }
-
         // A typed product locks the total and builds its median factor pair
         function enterProduct(total) {
             const pair = medianPair(total);
@@ -810,27 +746,22 @@
             vibrate(10);
             return true;
         }
-
         function setLock(name) {
             activeLock = activeLock === name ? null : name;
             vibrate(10);
             updateLockUI();
             requestRender();
         }
-
         function changed(animate, beforeProduct) {
             syncCubes(animate);
             drawTable();
-            updateTags();
             updateRecord(beforeProduct !== undefined && beforeProduct !== currentX * currentY);
             updateLockUI();
             if (document.activeElement !== dialNum) dialNum.value = currentX * currentY;
             pivotBtn.disabled = currentX === currentY;
             announce();
-            fitShadows();
             requestRender();
         }
-
         function vibrate(p) {
             if (!('vibrate' in navigator) || REDUCED) return;
             try { navigator.vibrate(p); } catch (_) { /* ignore */ }
@@ -842,11 +773,10 @@
             if (isPivoting || currentX === currentY || drag) return;
             isPivoting = true;
             vibrate(15);
-            const before = currentX * currentY;
             [currentX, currentY] = [currentY, currentX];
-            // Beads, strips and table follow the swap now; the cubes flip, then are rebuilt in place
-            drawTable(); updateTags(); updateRecord(false); updateLockUI(); announce();
-            pivotAnim = { t0: performance.now(), ms: REDUCED ? 1 : 600, before };
+            // Sliders, strips and table follow the swap now; the cubes flip, then are rebuilt in place
+            drawTable(); updateRecord(false); updateLockUI(); announce();
+            pivotAnim = { t0: performance.now(), ms: REDUCED ? 1 : 600 };
             requestRender();
         }
         function stepPivot(now) {
@@ -855,7 +785,6 @@
             pivotGroup.quaternion.setFromAxisAngle(PIVOT_AXIS, Math.PI * easeInOut(t));
             if (t >= 1) {
                 pivotGroup.quaternion.identity();
-                // The flipped array is exactly the transposed one: swap without animation
                 born.clear();
                 for (let j = 0; j < currentY; j++) for (let i = 0; i < currentX; i++) born.set(cellKey(i, j), -1e9);
                 shown = { x: currentX, y: currentY };
@@ -867,59 +796,42 @@
             return true;
         }
 
-        // ── DRAGGING ──
+        // ── DRAGGING ── (pressing on empty space does nothing: the view never tilts or pans)
         let drag = null;
-        let lastGrab = 0;
-
         function onPointerDown(e) {
             if (!e.isPrimary || e.button !== 0 || isPivoting) return;
             const ray = rayAt(e.clientX, e.clientY);
-            let kind = pickBead(e.clientX, e.clientY, ray);
-            let origin = null;
-            if (kind === 'x' || kind === 'y') origin = beads[kind].group.position.clone();
-            if (!kind && dialHit(ray)) kind = 'dial';
-            if (!kind && panelCellAt(ray)) kind = 'cell';
-            if (!kind) {
-                const hit = arrayHit(ray);
-                const ax = faceAxisAt(hit);
-                if (ax) { kind = ax; origin = hit.point; }
-            }
-            if (!kind) return;                              // empty space: orbit
-            let t0 = null;
-            if (kind === 'x' || kind === 'y') {
-                t0 = rayAxisParam(ray, origin, AXIS_DIR[kind]);
-                if (t0 === null) return;
-            }
-            if (kind === 'dial' && activeLock === 'total') return;
+            let kind = pickHandle(e.clientX, e.clientY);
+            if (!kind && onRail(ray, 'x')) kind = 'x';
+            if (!kind && onRail(ray, 'y')) kind = 'y';
+            if (!kind && dialHit(ray)) kind = activeLock === 'total' ? null : 'dial';
+            if (!kind && cellAt(ray)) kind = 'cell';
+            if (!kind) return;
             e.preventDefault();
-            e.stopImmediatePropagation();                   // OrbitControls never sees this gesture
-            controls.enabled = false;
-            camTween = null;
+            e.stopImmediatePropagation();
             canvas.setPointerCapture(e.pointerId);
-            drag = { kind, origin, t0, start: kind === 'x' ? currentX : currentY, pointerId: e.pointerId, x: e.clientX, y: e.clientY, angle: null, rem: 0 };
-            if (kind === 'x' || kind === 'y') beads[kind].dragging = true;
+            drag = { kind, pointerId: e.pointerId, x: e.clientX, y: e.clientY, angle: null, rem: 0 };
+            if (kind === 'x' || kind === 'y') sliders[kind].dragging = true;
             if (kind === 'dial') drag.angle = dialAngleAt(e.clientX, e.clientY);
-            lastGrab = performance.now();
             canvas.style.cursor = 'grabbing';
-            if (kind === 'cell') updateDrag();               // a tap on the table moves the crosshair there
+            updateDrag();                                    // a tap on a rail or the table jumps there
             requestRender();
         }
-
         function dialAngleAt(cx, cy) {
-            const c = toScreen(dial.getWorldPosition(new V3()));
+            const c = toScreen(dial.position);
             return Math.atan2(cy - c.y, cx - c.x);
         }
-
         function updateDrag() {
             if (!drag) return;
             const ray = rayAt(drag.x, drag.y);
             if (drag.kind === 'x' || drag.kind === 'y') {
-                const t = rayAxisParam(ray, drag.origin, AXIS_DIR[drag.kind]);
-                if (t === null) return;
-                const v = drag.start + (t - drag.t0);
-                if (drag.kind === 'x') moveTo(v, currentY); else moveTo(currentX, v);
+                const p = pointAtDepth(ray, RAIL_Z);
+                if (!p) return;
+                // Same snapping as 2D: the slider sits on the column (or row) the pointer is over
+                if (drag.kind === 'x') moveTo(Math.floor(p.x) + 1, currentY);
+                else moveTo(currentX, Math.floor(-p.y));
             } else if (drag.kind === 'cell') {
-                const cell = panelCellAt(ray);
+                const cell = cellAt(ray);
                 if (cell) moveTo(cell.c, cell.r);
             } else if (drag.kind === 'dial') {
                 const a = dialAngleAt(drag.x, drag.y);
@@ -934,14 +846,12 @@
                     const list = compatibleProducts(), cur = currentX * currentY;
                     let idx = list.indexOf(cur);
                     if (idx < 0) idx = list.indexOf(nearestValidProduct(cur, list));
-                    idx = clamp(idx + steps, 0, list.length - 1);
-                    setProduct(list[idx]);
+                    setProduct(list[clamp(idx + steps, 0, list.length - 1)]);
                     vibrate(6);
                 }
             }
             requestRender();
         }
-
         function onPointerMove(e) {
             if (drag) {
                 if (e.pointerId !== drag.pointerId) return;
@@ -951,32 +861,24 @@
             }
             if (e.pointerType === 'mouse' && !e.buttons) updateHover(e.clientX, e.clientY);
         }
-
         function onPointerUp(e) {
             if (!drag || (e && e.pointerId !== drag.pointerId)) return;
-            if (drag.kind === 'x' || drag.kind === 'y') beads[drag.kind].dragging = false;
+            if (drag.kind === 'x' || drag.kind === 'y') sliders[drag.kind].dragging = false;
             drag = null;
-            controls.enabled = true;
             try { canvas.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
             canvas.style.cursor = '';
             if (e && e.pointerType === 'mouse') updateHover(e.clientX, e.clientY);
             requestRender();
         }
-
         function updateHover(cx, cy) {
             const ray = rayAt(cx, cy);
-            const kind = pickBead(cx, cy, ray);
-            let hov = !!kind || (!!panelCellAt(ray)) || (activeLock !== 'total' && dialHit(ray)) || !!faceAxisAt(arrayHit(ray));
+            const kind = pickHandle(cx, cy);
+            const hov = !!kind || onRail(ray, 'x') || onRail(ray, 'y') || !!cellAt(ray) || (activeLock !== 'total' && dialHit(ray));
             for (const ax of ['x', 'y']) {
                 const h = kind === ax;
-                if (beads[ax].hover !== h) { beads[ax].hover = h; requestRender(); }
+                if (sliders[ax].hover !== h) { sliders[ax].hover = h; requestRender(); }
             }
             canvas.style.cursor = hov ? 'grab' : '';
-        }
-        function clearHover() {
-            beads.x.hover = beads.y.hover = false;
-            canvas.style.cursor = '';
-            requestRender();
         }
 
         // ── LOCKS, NOTATION, RECORD ──
@@ -994,8 +896,8 @@
                 el.classList.toggle('active', activeLock === name);
                 el.setAttribute('aria-pressed', activeLock === name);
             }
-            beads.x.sphere.material = activeLock === 'x' ? lockedBeadMat : beadMat;
-            beads.y.sphere.material = activeLock === 'y' ? lockedBeadMat : beadMat;
+            // A locked slider glows, as the locked margin stop does in 2D
+            for (const ax of ['x', 'y']) sliders[ax].parts.forEach(m => { m.material = activeLock === ax ? enamelLocked : enamel; });
         }
         lockX.addEventListener('click', () => setLock('x'));
         lockY.addEventListener('click', () => setLock('y'));
@@ -1019,14 +921,13 @@
                 el.setAttribute('aria-pressed', m === mode);
             });
             updateRecord(false);
-            // The record takes room at the top: reframe so it never sits over the table
-            frameAll(camera.position.clone().sub(controls.target).normalize());
+            frameAll();                              // the record takes room at the top: keep it off the table
         }
         document.getElementById('modeOff').addEventListener('click', () => setNotation('off'));
         document.getElementById('modeMul').addEventListener('click', () => setNotation('mul'));
         document.getElementById('modeDiv').addEventListener('click', () => setNotation('div'));
         pivotBtn.addEventListener('click', triggerPivot);
-        document.getElementById('fitBtn').addEventListener('click', () => frameAll(HOME_DIR));
+        document.getElementById('fitBtn').addEventListener('click', () => frameAll());
 
         let liveTimer = null;
         function announce() {
@@ -1082,23 +983,18 @@
                 case 'ArrowLeft': moveTo(currentX - 1, currentY); break;
                 case 'ArrowDown': moveTo(currentX, currentY + 1); break;
                 case 'ArrowUp': moveTo(currentX, currentY - 1); break;
-                case 'f': case 'F': case 'Home': frameAll(HOME_DIR); break;
+                case 'f': case 'F': case 'Home': frameAll(); break;
                 default: handled = false;
             }
             if (handled) e.preventDefault();
         });
 
-        canvas.addEventListener('dblclick', () => {
-            if (performance.now() - lastGrab < 600) return;
-            frameAll(camera.position.clone().sub(controls.target).normalize());
-        });
-
-        // ── OVERLAYS pinned to the 3D scene ──
+        // ── OVERLAYS pinned to the 3D scene (as in 2D: locks at the rail ends and beside the dial) ──
         const pins = [
-            { el: lockX, at: () => new V3(COLS + 0.75, LANE, RAIL_Z) },
-            { el: lockY, at: () => new V3(-LANE, -COLS - 0.75, RAIL_Z) },
-            { el: lockTotal, at: () => panel.localToWorld(new V3(DIAL.x + DIAL.r * 0.95, -0.45, DIAL.z - DIAL.r * 0.95)) },
-            { el: dialNum, at: () => panel.localToWorld(new V3(DIAL.x, -0.47, DIAL.z)), size: DIAL.r * 0.55 },
+            { el: lockX, at: () => new V3(COLS + 1.15, RAIL_X_Y, RAIL_Z) },
+            { el: lockY, at: () => new V3(RAIL_Y_X, -COLS - 1.6, RAIL_Z) },
+            { el: lockTotal, at: () => new V3(DIAL.x + DIAL.r * 0.92, DIAL.y - DIAL.r * 0.92, DIAL.z + 0.3) },
+            { el: dialNum, at: () => new V3(DIAL.x, DIAL.y, DIAL.z + 0.24), size: DIAL.r * 0.55 },
         ];
         function placePins() {
             for (const p of pins) {
@@ -1115,28 +1011,23 @@
             }
         }
 
-        // ── CAMERA FRAMING ──
-        let camTween = null;
-        function contentBox() {
-            const box = new THREE.Box3(new V3(-LANE - 1, -COLS - 1.1, -0.2), new V3(COLS + 1, LANE + 1, 1.2));
-            box.expandByObject(panel);
-            return box;
-        }
-        function computeFit(box, dir) {
+        // ── FRAMING: the whole table, rails, dial and array fill the open screen ──
+        let camTween = null, fitDist = 40;
+        function computeFit() {
             const W = canvas.clientWidth, H = canvas.clientHeight;
             const topPx = notationMode !== 'off' ? recordEl.getBoundingClientRect().bottom : document.querySelector('header').getBoundingClientRect().bottom;
-            const topN = 1 - 2 * ((topPx + 14) / H), botN = -1 + 2 * (30 / H);
-            const leftN = -1 + 2 * (24 / W), rightN = 1 - 2 * (24 / W);
+            const topN = 1 - 2 * ((topPx + 12) / H), botN = -1 + 2 * (Math.max(24, footerH()) / H);
+            const leftN = -1 + 2 * (20 / W), rightN = 1 - 2 * (20 / W);
             const cam = camera.clone();
             cam.aspect = W / H;
             cam.updateProjectionMatrix();
-            const target = box.getCenter(new V3());
+            const box = CONTENT, target = box.getCenter(new V3());
             let dist = box.getBoundingSphere(new THREE.Sphere()).radius / Math.sin(THREE.MathUtils.degToRad(cam.fov) / 2);
             const corners = [];
             for (let i = 0; i < 8; i++) corners.push(new V3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
             const right = new V3(), up = new V3(), p = new V3();
-            for (let it = 0; it < 8; it++) {
-                cam.position.copy(target).addScaledVector(dir, dist);
+            for (let it = 0; it < 10; it++) {
+                cam.position.copy(target).addScaledVector(VIEW_DIR, dist);
                 cam.lookAt(target);
                 cam.updateMatrixWorld();
                 let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -1151,14 +1042,28 @@
                 target.addScaledVector(right, ((minX + maxX) / 2 - (leftN + rightN) / 2) * halfW);
                 target.addScaledVector(up, ((minY + maxY) / 2 - (topN + botN) / 2) * halfH);
                 dist *= Math.max((maxX - minX) / (rightN - leftN), (maxY - minY) / (topN - botN));
-                dist = clamp(dist, controls.minDistance, controls.maxDistance);
             }
-            return { position: target.clone().addScaledVector(dir, dist), target };
+            return { position: target.clone().addScaledVector(VIEW_DIR, dist), target, dist };
         }
-        function frameAll(dir) {
-            const f = computeFit(contentBox(), dir || HOME_DIR);
-            if (REDUCED) { camera.position.copy(f.position); controls.target.copy(f.target); controls.update(); requestRender(); return; }
-            camTween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: f.position, t1: f.target, start: performance.now(), ms: 800 };
+        function footerH() {
+            const f = document.querySelector('footer');
+            return f && getComputedStyle(f).display !== 'none' ? f.getBoundingClientRect().height + 6 : 0;
+        }
+        function applyLimits(dist) {
+            fitDist = dist;
+            controls.minDistance = dist * 0.3;       // zoom in to about three times as large
+            controls.maxDistance = dist * 1.02;      // never smaller than the fitted view
+        }
+        function frameAll(instant) {
+            const f = computeFit();
+            applyLimits(f.dist);
+            if (instant || REDUCED) {
+                camTween = null;
+                camera.position.copy(f.position); controls.target.copy(f.target); camera.lookAt(f.target); controls.update();
+                requestRender();
+                return;
+            }
+            camTween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: f.position, t1: f.target, start: performance.now(), ms: 600 };
             requestRender();
         }
         function stepTween(now) {
@@ -1170,47 +1075,31 @@
             if (t >= 1) { camTween = null; controls.update(); }
         }
 
-        function fitShadows() {
-            const box = contentBox();
-            const sphere = box.getBoundingSphere(new THREE.Sphere());
-            const r = sphere.radius + 1;
-            sun.target.position.copy(sphere.center);
-            sun.position.copy(sphere.center).addScaledVector(SUN_DIR, r * 2);
-            const sc = sun.shadow.camera;
-            sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r;
-            sc.near = 0.1; sc.far = r * 4;
-            sc.updateProjectionMatrix();
-            sun.shadow.normalBias = 0.03;
-            sun.target.updateMatrixWorld();
-        }
-
-        // ── ANIMATION: springs for beads, strips, the product bead and the dial ──
-        function stepBeads(dt) {
+        // ── ANIMATION: springs for the sliders, strips, product bead and dial ──
+        function stepSprings(dt) {
             let moving = false;
             for (const ax of ['x', 'y']) {
-                const B = beads[ax];
-                const st = B.hover || B.dragging ? 1.22 : 1;
+                const S = sliders[ax];
+                const st = S.hover || S.dragging ? 1.1 : 1;
                 const ka = 380, ca = 2 * Math.sqrt(ka) * 0.6;
-                B.scaleVel += (ka * (st - B.scale) - ca * B.scaleVel) * dt;
-                B.scale += B.scaleVel * dt;
-                if (Math.abs(st - B.scale) < 0.001 && Math.abs(B.scaleVel) < 0.01) { B.scale = st; B.scaleVel = 0; } else moving = true;
-                const target = ax === 'x' ? currentX : currentY, k = 420, c = 2 * Math.sqrt(k) * 0.62;
-                B.vel += (k * (target - B.pos) - c * B.vel) * dt;
-                B.pos += B.vel * dt;
-                if (Math.abs(target - B.pos) < 0.0005 && Math.abs(B.vel) < 0.005) { B.pos = target; B.vel = 0; } else moving = true;
-                B.group.scale.setScalar(B.scale);
-                beadWorld(ax, B.pos, B.group.position);
+                S.scaleVel += (ka * (st - S.scale) - ca * S.scaleVel) * dt;
+                S.scale += S.scaleVel * dt;
+                if (Math.abs(st - S.scale) < 0.001 && Math.abs(S.scaleVel) < 0.01) { S.scale = st; S.scaleVel = 0; } else moving = true;
+                const target = ax === 'x' ? currentX : currentY, k = 420, c = 2 * Math.sqrt(k) * 0.7;
+                S.vel += (k * (target - S.pos) - c * S.vel) * dt;
+                S.pos += S.vel * dt;
+                if (Math.abs(target - S.pos) < 0.0005 && Math.abs(S.vel) < 0.005) { S.pos = target; S.vel = 0; } else moving = true;
+                S.group.scale.setScalar(S.scale);
+                sliderWorld(ax, S.pos, S.group.position);
             }
-            // The glass follows the same springs: crosshair strips and the product bead
-            stripCol.position.x = beads.x.pos - 0.5;
-            stripRow.position.z = -(beads.y.pos + 0.5);
-            marble.position.set(beads.x.pos - 0.5, -0.42, -(beads.y.pos + 0.5));
-            // Dial turns to the product's place in the list
+            stripCol.position.x = sliders.x.pos - 0.5;
+            stripRow.position.y = -(sliders.y.pos + 0.5);
+            marble.position.set(sliders.x.pos - 0.5, -(sliders.y.pos + 0.5), 0.3);
             const dt2 = dialTarget(), kd = 260, cd = 2 * Math.sqrt(kd) * 0.7;
             dialVel += (kd * (dt2 - dialShown) - cd * dialVel) * dt;
             dialShown += dialVel * dt;
             if (Math.abs(dt2 - dialShown) < 0.0005 && Math.abs(dialVel) < 0.005) { dialShown = dt2; dialVel = 0; } else moving = true;
-            knob.rotation.y = dialShown;
+            knob.rotation.y = -dialShown;           // clockwise, as seen from the front
             return moving;
         }
 
@@ -1229,6 +1118,7 @@
         controls.addEventListener('change', requestRender);
 
         let lastT = performance.now();
+        let cubesAnimating = false;
         function frame(now) {
             requestAnimationFrame(frame);
             const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
@@ -1237,27 +1127,24 @@
             needsRender = false;
             if (camTween) { stepTween(now); dirty = true; }
             else if (controls.update()) dirty = true;
-            if (stepBeads(dt)) dirty = true;
+            if (stepSprings(dt)) dirty = true;
             if (stepPivot(now)) dirty = true;
-            if (!pivotAnim && writeCubesIfAnimating(now)) dirty = true;
+            if (!pivotAnim && (cubesAnimating || dying.length || [...born.values()].some(t => now - t < 260))) {
+                cubesAnimating = writeCubes(now);
+                dirty = true;
+            }
             if (dirty) {
                 updateMarbleLabel();
                 renderer.render(scene, camera);
                 placePins();
             }
         }
-        let cubesAnimating = false;
-        function writeCubesIfAnimating(now) {
-            if (!cubesAnimating && !dying.length && ![...born.values()].some(t => now - t < 260)) return false;
-            cubesAnimating = writeCubes(now);
-            return true;
-        }
 
         window.addEventListener('resize', () => {
             renderer.setSize(window.innerWidth, window.innerHeight);
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
-            requestRender();
+            frameAll(true);
         });
 
         // ── BOOT ──
@@ -1267,18 +1154,13 @@
         }
         syncCubes(false);
         changed(false);
-        {
-            const f = computeFit(contentBox(), HOME_DIR);
-            camera.position.copy(f.position);
-            controls.target.copy(f.target);
-            controls.update();
-        }
+        frameAll(true);
         requestAnimationFrame(frame);
 
         // Inspection hook for testing in the console; nothing in the app reads it
         window.__aa = {
             get x() { return currentX; }, get y() { return currentY; }, get lock() { return activeLock; },
-            moveTo, setProduct, enterProduct, setLock, triggerPivot, camera, controls, panel, dial, beads, marble, toScreen, frameAll,
+            moveTo, setProduct, enterProduct, setLock, triggerPivot, camera, controls, sliders, marble, dial, toScreen, frameAll,
         };
     </script>
     <script src="../../math-things-home.js"></script>
