@@ -1,283 +1,877 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
-<title>Math Things. | Fair Share</title>
-<meta name="claude:search" content="A wordless digital math manipulative for the standard long division algorithm as fair sharing. Students deal base-ten blocks from a bank onto 2 to 9 plates, one round at a time, and trade one block for ten of the next place when there are not enough to go around. A place lock enforces biggest place first, and the standard written record builds itself from the dealing.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-<style>
-/* Math Things doctrine: one object (a bank of base-ten blocks dealt onto plates), wordless controls,
-   enamel blocks in place-value colours, records follow the object and are teacher-toggleable.
-   Dealing only happens when everybody can get one; otherwise the blocks resist. Trading breaks one block into ten of the next place.
-   Place lock (default on) enforces the standard algorithm: biggest place first, trade only what can't be shared. Light-only, like the collection. */
-:root{color-scheme:light;--bg:#EEF1F5;--surface:#FBFCFE;--ink:#1D1D1F;--gray:#86868B;--light:#AEAEB2;--border:rgba(0,0,0,.055);
---H:#FFD700;--T:#4169E1;--O:#DC143C;--spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.22,1,.36,1);--u:8px;--pu:6px}
-*{box-sizing:border-box;min-width:0;margin:0;padding:0}
-body{font-family:Lexend,system-ui,sans-serif;color:var(--ink);background:radial-gradient(circle at 18% 10%,rgba(255,255,255,.74),transparent 36%),radial-gradient(rgba(42,48,56,.052) 1.1px,transparent 1.1px) 0 0/30px 30px,var(--bg);-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column;overflow-x:clip}
-header{height:58px;display:flex;align-items:center;justify-content:space-between;padding-left:max(18px,3.5vw,env(safe-area-inset-left,0px));padding-right:max(18px,3.5vw,env(safe-area-inset-right,0px));background:rgba(238,241,245,.84);border-bottom:1px solid var(--border);backdrop-filter:blur(34px)}
-.logo{display:inline-flex;align-items:baseline;font-size:1.16rem;font-weight:900;letter-spacing:-.055em;user-select:none}
-.bead{display:inline-block;border-radius:999px;background:radial-gradient(circle at 33% 28%,rgba(255,255,255,.96) 0%,rgba(255,255,255,.34) 40%,transparent 65%),radial-gradient(circle at 67% 72%,rgba(0,0,0,.15) 0%,transparent 55%),linear-gradient(135deg,#efefef 0%,#d0d0d0 25%,#a8a8a8 50%,#c0c0c0 75%,#e0e0e0 100%);box-shadow:inset 1px 1px 2px rgba(255,255,255,.85),inset -1px -1px 2px rgba(0,0,0,.22),0 2px 6px rgba(0,0,0,.22)}
-.logo .bead{width:.22em;height:.22em;margin-left:.04em}
-.glyph{color:var(--light);font-size:1.3rem;font-weight:600}
-main{flex:1;padding-block:clamp(14px,2.3vw,28px);padding-left:max(16px,2.3vw,env(safe-area-inset-left,0px));padding-right:max(16px,2.3vw,env(safe-area-inset-right,0px))}
-.stage{max-width:1240px;margin:0 auto;border-radius:34px;border:1px solid var(--border);background:radial-gradient(circle at 54% 18%,rgba(255,255,255,.5),transparent 36%),linear-gradient(180deg,rgba(245,247,251,.98),rgba(234,239,246,.96));box-shadow:0 14px 44px rgba(0,0,0,.07),0 2px 8px rgba(0,0,0,.035);padding:clamp(16px,2.6vw,32px);display:grid;gap:clamp(18px,2.6vw,30px)}
-.dock{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.card{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:6px;box-shadow:0 2px 20px rgba(0,0,0,.04),0 1px 4px rgba(0,0,0,.03)}
-.num{font:700 26px Lexend,sans-serif;color:var(--ink);background:#fff;border:1.5px solid rgba(0,0,0,.08);border-radius:14px;height:48px;text-align:center;font-variant-numeric:tabular-nums}
-#dividend{width:3.6ch}
-#divisor{width:2.2ch}
-.num:focus{outline:none;border-color:var(--T)}
-.num.bad{border-color:var(--O);animation:shake .35s}
-.op{font-size:24px;color:var(--gray);font-weight:600;padding:0 2px}
-.ic{width:48px;height:48px;border:0;border-radius:14px;background:transparent;color:var(--gray);display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s,transform .3s var(--spring)}
-.ic:hover{background:rgba(0,0,0,.04);color:var(--ink)}
-.ic:active{transform:scale(.92)}
-.ic[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12),inset 0 0 0 1px rgba(0,0,0,.05)}
-.ic.go{background:var(--ink);color:#fff}
-.ic:disabled{opacity:.3;cursor:default}
-.ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.spacer{flex:1}
-.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:clamp(16px,2.4vw,28px);align-items:start}
-.top.norec{grid-template-columns:minmax(0,1fr)}
-.bank{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px;border-radius:28px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,transparent 1px 3px),linear-gradient(180deg,#e9ebef,#c9cdd4 55%,#b9bec6);box-shadow:inset 0 2px 3px rgba(255,255,255,.9),inset 0 -3px 6px rgba(0,0,0,.14),0 10px 24px rgba(0,0,0,.10)}
-.col{display:flex;flex-direction:column;gap:10px;min-height:clamp(150px,18vw,230px)}
-.well{flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;padding:12px;border:0;border-radius:20px;font:inherit;cursor:pointer;background:linear-gradient(180deg,#a9aeb6,#c4c8cf 30%,#d6d9de);box-shadow:inset 0 3px 8px rgba(0,0,0,.28),inset 0 -1px 0 rgba(255,255,255,.6);transition:opacity .35s var(--ease),box-shadow .3s;text-align:left}
-.well.open{box-shadow:inset 0 3px 8px rgba(0,0,0,.28),0 0 0 3px var(--c)}
-.well.locked{opacity:.35}
-.well.shake,.trade.shake{animation:shake .38s}
-@keyframes shake{20%{transform:translateX(-8px)}45%{transform:translateX(7px)}70%{transform:translateX(-4px)}}
-.trade{align-self:center;display:flex;align-items:center;gap:6px;height:48px;padding:0 14px;border:0;border-radius:16px;background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.08),inset 0 0 0 1px rgba(0,0,0,.05);cursor:pointer;transition:transform .3s var(--spring),opacity .3s}
-.trade:active{transform:scale(.94)}
-.trade.dim{opacity:.4}
-.trade svg{width:18px;height:18px;stroke:var(--gray);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.trade i{display:block}
-.blk{flex:0 0 auto;border-radius:2px;background-color:var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 2px rgba(0,0,0,.18),0 2px 3px rgba(0,0,0,.22)}
-.flat{--c:var(--H);width:calc(var(--z)*10);height:calc(var(--z)*10);border-radius:3px;background-image:linear-gradient(90deg,rgba(120,90,0,.28) 1px,transparent 1px),linear-gradient(rgba(120,90,0,.28) 1px,transparent 1px),linear-gradient(160deg,rgba(255,255,255,.45),transparent 45%,rgba(0,0,0,.12));background-size:10% 100%,100% 10%,100% 100%}
-.rod{--c:var(--T);width:var(--z);height:calc(var(--z)*10);background-image:linear-gradient(rgba(0,0,30,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.45),transparent 60%);background-size:100% 10%,100% 100%}
-.unit{--c:var(--O);width:var(--z);height:var(--z);border-radius:1.5px}
-.grp{display:flex;flex-wrap:wrap;gap:2px;align-content:flex-start}
-.rods{flex-wrap:nowrap}
-.units{display:grid;grid-template-columns:repeat(5,var(--z));gap:2px}
-.well .blk,.well .grp{--z:var(--u)}
-.new{animation:thud .42s var(--ease) both}
-@keyframes thud{0%{transform:translateY(-14px) scale(1.06);opacity:0}65%{transform:translateY(2px) scaleY(.96);opacity:1}100%{transform:none}}
-.breaking{animation:crack .26s ease-in forwards}
-@keyframes crack{50%{transform:scale(1.08) rotate(-3deg)}100%{transform:scale(.4);opacity:0}}
-.incoming{opacity:0}
-.plates{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(10px,1.6vw,18px)}
-.plate{position:relative;min-width:calc(var(--pu)*16);min-height:calc(var(--pu)*16);padding:calc(var(--pu)*2.6) calc(var(--pu)*2) calc(var(--pu)*2);border-radius:28px;background:radial-gradient(ellipse at 50% 30%,#ffffff,#f1f3f7 60%,#e2e6ec);box-shadow:inset 0 0 0 6px rgba(255,255,255,.9),inset 0 0 0 7px rgba(0,0,0,.06),0 10px 20px rgba(0,0,0,.10),0 2px 4px rgba(0,0,0,.08);display:flex;align-items:flex-end;justify-content:center;gap:calc(var(--pu)*1.4)}
-.plate>.bead{position:absolute;top:-11px;left:50%;width:22px;height:22px;transform:translateX(-50%)}
-.pz{display:flex;flex-wrap:wrap;gap:3px;align-items:flex-end;--z:var(--pu)}
-.pz.h{max-width:calc(var(--pu)*10*3 + 6px)}
-.pz:empty{display:none}
-.record{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:18px 20px;box-shadow:0 2px 20px rgba(0,0,0,.04);font-size:clamp(22px,2.3vw,30px);font-weight:600;font-variant-numeric:tabular-nums;overflow-x:auto;min-width:220px}
-.lad{display:grid;justify-content:center}
-.lad span{padding:3px 6px;text-align:center;min-width:1.3ch;white-space:nowrap;line-height:1.25}
-.lad .dv{color:var(--gray);text-align:right;padding-right:8px}
-.lad .br{border-top:2.5px solid var(--ink)}
-.lad .brl{border-left:2.5px solid var(--ink);border-top-left-radius:10px}
-.lad .sub{color:var(--gray)}
-.lad .ul{border-bottom:2px solid var(--light)}
-.lad .qd{font-weight:900}
-.lad .rem{color:var(--gray);text-align:left;padding-left:10px}
-footer{text-align:center;color:var(--light);font-size:12px;font-weight:600;letter-spacing:.04em;padding:6px 16px calc(14px + env(safe-area-inset-bottom,0px))}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}.spacer{display:none}:root{--u:6px}}
-@media(max-width:520px){:root{--u:4.5px}.bank{gap:6px;padding:8px}.well{padding:8px;gap:5px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+    <title>Fair Share | Math Things.</title>
+    <meta name="claude:search" content="A wordless digital math manipulative for the standard long division algorithm as fair sharing, built in Volume Space. Students deal enamel base-ten pieces (gold hundred flats, blue ten rods, red unit cubes) from three glass bins onto 2 to 9 ceramic plates, one round at a time, and break a piece into ten of the next place when there are not enough to go around. A place lock enforces biggest place first, and the standard written record builds itself from the dealing. Tap the dividend to expand it in place.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        /* Built from Volume Space (showroom, enamel pieces, header language), same conventions as
+           Division Architect 3D: fixed view, zoom only. The 2D Fair Share's bank, plates, trades,
+           place lock and written record, now standing on the same plane as every Math Thing. */
+        :root {
+            --glass: rgba(247,246,243,0.82);
+            --text-main: #1D1D1F;
+            --text-gray: #86868B;
+            --text-light: #AEAEB2;
+            --accent: #007AFF;
+            --border: rgba(0,0,0,0.06);
+            --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; }
+        body {
+            font-family: 'Lexend', system-ui, sans-serif;
+            color: var(--text-main);
+            background: radial-gradient(130% 95% at 50% 40%, #FBFAF8 0%, #F3F1ED 55%, #E7E3DC 100%);
+            overflow: hidden;
+            user-select: none; -webkit-user-select: none;
+            -webkit-font-smoothing: antialiased;
+            touch-action: none;
+        }
+        #stage { position: fixed; inset: 0; }
+        #stage canvas { display: block; outline: none; }
+
+        header {
+            position: fixed; top: 0; left: 0; right: 0; height: 64px; z-index: 20;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 0 20px;
+            background: var(--glass);
+            backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+            border-bottom: 1px solid var(--border);
+        }
+        .logo { display: inline-flex; align-items: baseline; font-weight: 900; font-size: 1.4rem; letter-spacing: -0.05em; color: var(--text-main); flex-shrink: 0; }
+        .logo-bead {
+            width: 0.22em; height: 0.22em; margin-left: 0.04em; margin-bottom: 0.08em;
+            flex-shrink: 0; border-radius: 50%; display: inline-block;
+            background: radial-gradient(circle at 33% 28%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.3) 40%, transparent 65%),
+                        radial-gradient(circle at 67% 72%, rgba(0,0,0,0.15) 0%, transparent 55%),
+                        linear-gradient(135deg, #efefef 0%, #d0d0d0 25%, #a8a8a8 50%, #c0c0c0 75%, #e0e0e0 100%);
+            box-shadow: inset 1px 1px 2px rgba(255,255,255,0.8), inset -1px -1px 2px rgba(0,0,0,0.2), 0 2px 5px rgba(0,0,0,0.22);
+            transition: transform 0.35s var(--spring);
+        }
+        .logo:hover .logo-bead { transform: scale(1.4) translateY(-0.04em); }
+        .header-controls { display: flex; align-items: center; gap: 12px; }
+        .tools { display: flex; background: #E5E5EA; border-radius: 9px; padding: 2px; gap: 2px; flex-shrink: 0; }
+        .tool {
+            width: 38px; height: 32px; border: none; background: transparent; border-radius: 7px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; color: var(--text-gray); padding: 0;
+            transition: background 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, opacity 0.2s ease;
+        }
+        .tool svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        .tool[aria-pressed="true"] { background: white; color: var(--text-main); box-shadow: 0 1px 3px rgba(0,0,0,0.14); }
+        .tool:disabled { opacity: 0.35; cursor: default; }
+        .tool:focus-visible, .num-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+        /* The problem: typed, like Division Architect's quantity */
+        .problem {
+            position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 15;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .num-input {
+            width: 92px; height: 46px; border: 0; outline: 0; border-radius: 10px;
+            font: 800 24px 'Lexend', system-ui, sans-serif; text-align: center; color: var(--text-main);
+            background: rgba(240,240,242,0.92);
+            box-shadow: inset 3px 3px 6px rgba(0,0,0,.10), inset -2px -2px 4px rgba(255,255,255,.95), 0 1px 0 #fff, 0 6px 18px rgba(0,0,0,0.06);
+            appearance: none; -webkit-appearance: none;
+            user-select: text; -webkit-user-select: text;
+            touch-action: manipulation;
+        }
+        #divisor { width: 60px; }
+        .num-input.bad { box-shadow: inset 0 0 0 2px #DC143C, 0 6px 18px rgba(0,0,0,0.06); animation: shake .35s; }
+        .op { font: 600 26px 'Lexend', system-ui, sans-serif; color: var(--text-gray); }
+        @keyframes shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
+
+        /* The written record: a glass card standing beside the plane */
+        .record {
+            position: fixed; top: 80px; right: 20px; z-index: 15;
+            background: var(--glass);
+            backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+            border: 1px solid var(--border); border-radius: 22px;
+            box-shadow: 0 14px 40px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04);
+            padding: 16px 18px;
+            font: 600 clamp(22px, 2.2vw, 30px)/1.25 'Lexend', system-ui, sans-serif;
+            font-variant-numeric: tabular-nums;
+            max-width: min(46vw, 520px); overflow-x: auto;
+        }
+        .record[hidden] { display: none; }
+        .lad { display: grid; justify-content: center; }
+        .lad span { padding: 3px 6px; text-align: center; min-width: 1.3ch; white-space: nowrap; }
+        .lad[data-pv-open] span { text-align: left; }
+        .lad .dv { color: var(--text-gray); text-align: right; padding-right: 8px; }
+        .lad .br { border-top: 2.5px solid var(--text-main); }
+        .lad .brl { border-left: 2.5px solid var(--text-main); border-top-left-radius: 10px; }
+        .lad .sub { color: var(--text-gray); }
+        .lad .ul { border-bottom: 2px solid var(--text-light); }
+        .lad .qd { font-weight: 900; }
+        .lad .rem { color: var(--text-gray); text-align: left; padding-left: 10px; }
+
+        footer {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; text-align: center;
+            padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom));
+            font-size: 0.65rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+            color: var(--text-light); pointer-events: none;
+        }
+        .footer-bead {
+            display: inline-block; width: 0.22em; height: 0.22em; border-radius: 50%; margin-bottom: 0.08em;
+            background: linear-gradient(135deg, #d8d8d8, #a0a0a0, #d0d0d0); box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            vertical-align: baseline;
+        }
+        .sr-only {
+            position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+        }
+        @media (max-width: 860px) {
+            .record { top: auto; bottom: 14px; right: 50%; transform: translateX(50%); max-width: calc(100vw - 24px); padding: 10px 14px; font-size: 20px; }
+            footer { display: none; }
+        }
+        @media (max-width: 720px) {
+            header { padding: 0 10px; }
+            .logo { font-size: 1.1rem; }
+            .tool { width: 32px; height: 30px; }
+            .header-controls { gap: 6px; }
+            .num-input { width: 78px; height: 40px; font-size: 21px; }
+            #divisor { width: 52px; }
+        }
+        @media (max-height: 500px) {
+            header { height: 48px; }
+            .problem, .record { top: 54px; }
+            footer { display: none; }
+        }
+    </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+    }
+    </script>
 </head>
 <body>
-<header>
-  <div class="logo" aria-label="Math Things">Math Things<span class="bead"></span></div>
-  <span class="glyph" aria-hidden="true">÷</span>
-</header>
+    <div id="stage" aria-label="Base-ten pieces in three glass bins, shared onto plates" role="application"></div>
 
-<main>
-  <section class="stage" aria-label="Fair share">
-    <div class="dock">
-      <form class="card" id="pform" autocomplete="off">
-        <input class="num" id="dividend" inputmode="numeric" maxlength="3" value="457" aria-label="Amount to share, 10 to 999">
+    <header>
+        <div class="logo">Math Things<span class="logo-bead"></span></div>
+        <div class="header-controls">
+            <div class="tools" role="group" aria-label="Supports">
+                <button class="tool" id="lock" aria-pressed="true" aria-label="Place lock: biggest place first" title="Place lock"><svg viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/></svg></button>
+                <button class="tool" id="eye" aria-pressed="true" aria-label="Show the written record" title="Written record"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <button class="tool" id="pv" aria-pressed="false" aria-label="Place value colours" title="Place value colours"></button>
+            </div>
+            <div class="tools" role="group" aria-label="Steps">
+                <button class="tool" id="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
+                <button class="tool" id="reset" aria-label="Start this problem over" title="Start over"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+            </div>
+            <div class="tools" role="group" aria-label="View">
+                <button class="tool" id="fitBtn" aria-label="Show everything" title="Show everything">
+                    <svg viewBox="0 0 20 20" style="stroke-width:1.8"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/><path d="M10 6.2l3.4 1.8v4L10 13.8 6.6 12V8z" style="stroke-width:1.3"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <form class="problem" id="pform" autocomplete="off">
+        <input id="dividend" class="num-input" type="text" inputmode="numeric" pattern="[0-9]*" value="457" maxlength="3" spellcheck="false" aria-label="Amount to share, 10 through 999">
         <span class="op" aria-hidden="true">÷</span>
-        <input class="num" id="divisor" inputmode="numeric" maxlength="1" value="3" aria-label="Number of people, 2 to 9">
-        <button class="ic go" type="submit" aria-label="Load problem" title="Load problem"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
-      </form>
-      <div class="card">
-        <button class="ic" id="pv" aria-pressed="false" aria-label="Place value colours and expanded form" title="Place value"></button>
-        <button class="ic" id="lock" aria-pressed="true" aria-label="Place lock: biggest place first" title="Place lock"><svg viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/></svg></button>
-        <button class="ic" id="eye" aria-pressed="true" aria-label="Show written record" title="Show written record"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      </div>
-      <span class="spacer"></span>
-      <div class="card">
-        <button class="ic" id="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
-        <button class="ic" id="reset" aria-label="Start this problem over" title="Start over"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
-      </div>
-    </div>
+        <input id="divisor" class="num-input" type="text" inputmode="numeric" pattern="[0-9]*" value="3" maxlength="1" spellcheck="false" aria-label="Number of plates, 2 through 9">
+        <button type="submit" hidden></button>
+    </form>
 
-    <div class="top" id="top">
-      <div class="bank" id="bank"></div>
-      <div class="record" id="record"></div>
-    </div>
+    <div class="record" id="record"></div>
 
-    <div class="plates" id="plates"></div>
-  </section>
-  <p class="sr" id="live" aria-live="polite"></p>
-</main>
-<footer>Math Things. | Math, in your hands.</footer>
+    <div class="sr-only" id="live" aria-live="polite"></div>
 
-<script type="module">
-import {bindScaffoldToggle,pvAttrs,placeInk,explodeAttrs,digitsHTML} from '../../math-things-place-value.js';
-{
-const $=id=>document.getElementById(id);
-const COL=['var(--O)','var(--T)','var(--H)'];
-const KIND=['unit','rod','flat'];
-const NAME=[['one','ones'],['ten','tens'],['hundred','hundreds']];
-const S={a:457,d:3,lock:true,rec:true,bank:[7,5,4],plates:[],hist:[],fresh:null,incoming:-1};
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
-const say=t=>{$('live').textContent=t};
-const jolt=el=>{if(!el)return;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');buzz([8,40,8])};
-const digits=n=>[n%10,Math.floor(n/10)%10,Math.floor(n/100)];
-const top=()=>String(S.a).length-1;
-const active=()=>{for(let p=2;p>=0;p--)if(S.bank[p]>0)return p;return -1};
-const done=()=>S.bank[2]===0&&S.bank[1]===0&&S.bank[0]<S.d;
-const canDeal=p=>S.bank[p]>=S.d&&(!S.lock||p===active());
-const canTrade=p=>p>0&&S.bank[p]>0&&(!S.lock||(p===active()&&S.bank[p]<S.d));
+    <footer>
+        Math Things<span class="footer-bead"></span> &nbsp;|&nbsp; Math, in your hands<span class="footer-bead"></span>
+    </footer>
 
-function alg(){
-  const D=digits(S.a),T=top(),N=[],q=[],r=[];let carry=0;
-  for(let p=T;p>=0;p--){N[p]=carry*10+D[p];q[p]=Math.floor(N[p]/S.d);r[p]=N[p]-q[p]*S.d;carry=r[p]}
-  return {N,q,r,T};
-}
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+        import { bindColorToggle, placeInk, explodeAttrs } from '../../math-things-place-value.js';
 
-function start(a,d){
-  S.a=a;S.d=d;S.bank=digits(a);S.plates=Array.from({length:d},()=>[0,0,0]);S.hist=[];S.fresh=null;S.incoming=-1;
-  $('dividend').value=a;$('divisor').value=d;
-  document.documentElement.style.setProperty('--pu',d<=3?'7px':d<=5?'5.5px':'4.5px');
-  render();
-}
-const snap=()=>S.hist.push(JSON.stringify({b:S.bank,p:S.plates}));
+        const V3 = THREE.Vector3;
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const $ = id => document.getElementById(id);
 
-function blocksHTML(p,n,freshFrom,freshCount){
-  const k=KIND[p];
-  if(p===2)return Array.from({length:n},(_,i)=>`<i class="blk flat${i>=freshFrom&&i<freshFrom+freshCount?' new':''}" style="animation-delay:${(i-freshFrom)*40}ms"></i>`).join('');
-  const full=Math.floor(n/10),part=n%10;let h='',idx=0;
-  const g=c=>{let s=`<span class="grp ${p===1?'rods':'units'}">`;for(let j=0;j<c;j++,idx++){const f=idx>=freshFrom&&idx<freshFrom+freshCount;s+=`<i class="blk ${k}${f?' new':''}" style="animation-delay:${f?(idx-freshFrom)*35:0}ms"></i>`}return s+'</span>'};
-  for(let i=0;i<full;i++)h+=g(10);
-  if(part)h+=g(part);
-  return h;
-}
+        // ── LAYOUT ── (screen-aligned: X right, Y up, Z toward the viewer; 1 unit = 1 unit cube's cell)
+        // Three glass bins across the top (hundreds, tens, ones, in place order), plates below.
+        // Ten rods side by side make a flat's footprint; ten units stacked make a rod's: ancestry shows.
+        const CUBE = 0.8, G = (1 - CUBE) / 2;
+        const PAD = 1, BIN_GAP = 3.2, PLATE_PAD = 1.2, PLATE_GAP = 2.2;
+        const FONT = 'Lexend, system-ui, sans-serif';
+        const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const VIEW_DIR = new V3(0, 0.1, 1).normalize();
+        const NAME = [['one', 'ones'], ['ten', 'tens'], ['hundred', 'hundreds']];
 
-function drawBank(){
-  const P=active(),bank=$('bank');
-  let h='';
-  for(let p=2;p>=0;p--){
-    const st=!S.lock?'':done()?' locked':p===P?' open':' locked';
-    const n=S.bank[p],fr=S.fresh&&S.fresh.p===p&&p<2;
-    const inner=fr?reorderFresh(p,n):blocksHTML(p,n,-1,0);
-    h+=`<div class="col"><button class="well${st}" data-p="${p}" style="--c:${COL[p]}" aria-label="Give each person one ${NAME[p][0]}. ${n} ${NAME[p][1]} here.">${inner}</button>${p>0?`<button class="trade${canTrade(p)?'':' dim'}" data-t="${p}" aria-label="Trade one ${NAME[p][0]} for ten ${NAME[p-1][1]}" title="Trade"><i class="blk ${KIND[p]}" style="--z:${p===2?'2.6px':'3px'}"></i><svg viewBox="0 0 24 24"><path d="M4 12h15M14 7l5 5-5 5"/></svg><span class="grp ${p===2?'rods':'units'}" style="--z:${p===2?'2.6px':'3px'}">${`<i class="blk ${KIND[p-1]}"></i>`.repeat(p===2?10:10)}</span></button>`:''}</div>`;
-  }
-  bank.innerHTML=h;S.fresh=null;
-  bank.querySelectorAll('.well').forEach(w=>w.onclick=()=>deal(+w.dataset.p,w));
-  bank.querySelectorAll('.trade').forEach(b=>b.onclick=()=>trade(+b.dataset.t,b));
-}
-function reorderFresh(p,n){
-  // traded ten shows as its own full group just before any loose pieces
-  const full=Math.floor(n/10),part=n%10;let h='';
-  const g=(c,fresh)=>`<span class="grp ${p===1?'rods':'units'}">`+Array.from({length:c},(_,j)=>`<i class="blk ${KIND[p]}${fresh?' new':''}" style="animation-delay:${fresh?j*35:0}ms"></i>`).join('')+'</span>';
-  for(let i=0;i<full;i++)h+=g(10,i===full-1);
-  return part?h+g(part,false):h;
-}
+        const S = { a: 457, d: 3, lock: true, rec: true, bank: [[], [], []], plates: [], hist: [] };
+        const bankN = p => S.bank[p].length;
+        const plateN = (i, p) => S.plates[i][p].length;
+        const digits = n => [n % 10, Math.floor(n / 10) % 10, Math.floor(n / 100)];
+        const topPlace = () => String(S.a).length - 1;
+        const active = () => { for (let p = 2; p >= 0; p--) if (bankN(p) > 0) return p; return -1; };
+        const done = () => bankN(2) === 0 && bankN(1) === 0 && bankN(0) < S.d;
+        const canDeal = p => bankN(p) >= S.d && (!S.lock || p === active());
+        const canTrade = p => p > 0 && bankN(p) > 0 && (!S.lock || (p === active() && bankN(p) < S.d));
 
-function drawPlates(){
-  $('plates').innerHTML=S.plates.map((pl,i)=>`<div class="plate" aria-label="Person ${i+1}: ${pl[2]} hundreds, ${pl[1]} tens, ${pl[0]} ones"><span class="bead"></span>${[2,1,0].map(p=>{
-    const n=pl[p];if(!n)return `<span class="pz${p===2?' h':''}" data-p="${p}"></span>`;
-    let s='';for(let j=0;j<n;j++)s+=`<i class="blk ${KIND[p]}${p===S.incoming&&j===n-1?' incoming':''}"></i>`;
-    return `<span class="pz${p===2?' h':''}" data-p="${p}">${s}</span>`}).join('')}</div>`).join('');
-}
+        // ── RENDERER ── (Volume Space's)
+        const stage = $('stage');
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setClearColor(0x000000, 0);
+        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.NeutralToneMapping;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        stage.appendChild(renderer.domElement);
+        const canvas = renderer.domElement;
+        const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
 
-function drawRecord(){
-  const r=$('record');$('top').classList.toggle('norec',!S.rec);r.hidden=!S.rec;if(!S.rec)return;
-  const {N,q,r:R,T}=alg(),P=active(),fin=done(),cols=T+1;
-  const started=p=>{for(let k=T;k>=p;k--)if(q[k]>0)return true;return false};
-  const placeDone=p=>fin||p>P;
-  const dealDone=p=>placeDone(p)||(p===P&&S.bank[p]<S.d);
-  const cell=(c,v,cls='',st='',at='')=>`<span class="${cls}" ${at} style="grid-column:${c};${st}">${v}</span>`;
-  const pl=c=>T-(c-2),pa=c=>`data-pv-place="${pl(c)}"`,ps=c=>`--pv-ink:${placeInk(pl(c))};`;
-  const qv=S.plates[0][2]*100+S.plates[0][1]*10+S.plates[0][0],qEx=fin&&S.plates[0].every(v=>v<10)&&qv>0?explodeAttrs(qv,'quo'):'';
-  const numRow=(num,p,cls)=>{const s=String(num);let h='';for(let i=0;i<s.length;i++){const c=2+(T-p)-(s.length-1-i);h+=cell(c,s[i],cls,ps(c),pa(c))}return h};
-  let rows=[];
-  // quotient above the bracket
-  let qrow='';
-  for(let p=T;p>=0;p--){
-    let v='';
-    if(S.lock){if(started(p)){if(placeDone(p))v=q[p];else if(p===P&&(S.plates[0][p]>0||S.bank[p]<S.d))v=S.plates[0][p]}}
-    else{const any=S.plates[0].some((x,k)=>k>p&&x>0);v=S.plates[0][p]>0||(any&&fin)?S.plates[0][p]:''}
-    if(v!=='')qrow+=cell(2+T-p,v,'qd',`color:${['#C8102E','#3557C9','#A88600'][p]};--pv-ink:${placeInk(p)};`,`data-pv-place="${p}" ${qEx}`);
-  }
-  if(fin)qrow+=cell(cols+2,'R '+S.bank[0],'rem');
-  rows.push(qrow||cell(2,'&nbsp;'));
-  rows.push(cell(1,S.d,'dv')+String(S.a).split('').map((ch,i)=>cell(2+i,ch,'br'+(i===0?' brl':''),ps(2+i),pa(2+i)+' '+explodeAttrs(S.a,'dividend'))).join(''));
-  if(S.lock){
-    for(let p=T;p>=0;p--){
-      if(!started(p))continue;
-      if(!dealDone(p))break;
-      rows.push(cell(1,'−','sub')+numRow(S.d*q[p],p,'sub ul'));
-      rows.push(placeDone(p)&&p>0?numRow(N[p-1],p-1,''):numRow(R[p],p,''));
-      if(!placeDone(p))break;
-    }
-  }
-  r.innerHTML=`<div class="lad" style="grid-template-columns:auto repeat(${cols},auto) auto" aria-label="Written record">${rows.map((h,i)=>h.replace(/grid-column:/g,`grid-row:${i+1};grid-column:`)).join('')}</div>`;
-}
+        const scene = new THREE.Scene();
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environmentIntensity = 0.36;
+        scene.add(new THREE.HemisphereLight(0xffffff, 0xd6cfc4, 0.5));
+        const sun = new THREE.DirectionalLight(0xfff8ee, 0.95);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.bias = -0.0004;
+        sun.shadow.normalBias = 0.02;
+        scene.add(sun, sun.target);
 
-function render(){drawBank();drawPlates();drawRecord();$('undo').disabled=!S.hist.length;$('reset').disabled=!S.hist.length;
-  if(done())say(`Everybody got ${S.plates[0][2]} hundreds, ${S.plates[0][1]} tens and ${S.plates[0][0]} ones. ${S.bank[0]} left over.`)}
+        // Everything floats; the showroom wall only catches soft shadows
+        const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.1 }));
+        backdrop.position.z = -1.6;
+        backdrop.receiveShadow = true;
+        scene.add(backdrop);
 
-function deal(p,well){
-  if(!canDeal(p)){jolt(well);return}
-  const srcRect=(well.querySelectorAll('.blk').length?[...well.querySelectorAll('.blk')].pop():well).getBoundingClientRect();
-  snap();S.bank[p]-=S.d;S.plates.forEach(pl=>pl[p]++);S.incoming=p;render();S.incoming=-1;
-  buzz(14);say(`Each person gets one ${NAME[p][0]}.`);
-  const targets=[...document.querySelectorAll(`.pz[data-p="${p}"] .incoming`)];
-  if(reduce){targets.forEach(t=>t.classList.remove('incoming'));return}
-  targets.forEach((t,i)=>{
-    const tr=t.getBoundingClientRect(),c=t.cloneNode();c.classList.remove('incoming');
-    Object.assign(c.style,{position:'fixed',left:tr.left+'px',top:tr.top+'px',width:tr.width+'px',height:tr.height+'px',margin:0,zIndex:50,transformOrigin:'0 0',pointerEvents:'none'});
-    document.body.appendChild(c);
-    const sc=srcRect.width/tr.width;
-    const an=c.animate([{transform:`translate(${srcRect.left-tr.left}px,${srcRect.top-tr.top}px) scale(${sc})`},{transform:'none'}],{duration:480,delay:i*70,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
-    an.onfinish=()=>{c.remove();t.classList.remove('incoming');t.classList.add('new')};
-  });
-}
+        // ── CAMERA: fixed view; zoom only, never tilt or pan ──
+        const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 4000);
+        canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointermove', onPointerMove);
+        canvas.addEventListener('pointerleave', () => { canvas.style.cursor = ''; });
+        const controls = new OrbitControls(camera, canvas);
+        controls.enableRotate = false;
+        controls.enablePan = false;
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.14;
+        controls.zoomToCursor = true;
+        controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+        controls.addEventListener('start', () => { camTween = null; });
 
-function trade(p,btn){
-  if(!canTrade(p)){jolt(btn);if(S.lock&&p===active()&&S.bank[p]>=S.d)jolt(document.querySelector(`.well[data-p="${p}"]`));return}
-  const well=document.querySelector(`.well[data-p="${p}"]`),last=[...well.querySelectorAll('.blk')].pop();
-  snap();if(last&&!reduce)last.classList.add('breaking');buzz([10,30,10,30,10]);
-  setTimeout(()=>{S.bank[p]--;S.bank[p-1]+=10;S.fresh={p:p-1,n:10};render();say(`One ${NAME[p][0]} became ten ${NAME[p-1][1]}. ${S.bank[p-1]} ${NAME[p-1][1]} now.`)},reduce?0:240);
-}
+        // ── MATERIALS ── Place-value palette (Volume Space): ones red, tens blue, hundreds gold.
+        // Pieces keep their unit seams: fusion never erases ancestry.
+        const PLACE = [0xDC143C, 0x4169E1, 0xFFD700];
+        function enamelMaterial(color) {
+            const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12 });
+            m.onBeforeCompile = (sh) => {
+                sh.vertexShader = sh.vertexShader
+                    .replace('#include <common>', '#include <common>\nvarying vec3 vSeamP;\nvarying vec3 vSeamN;')
+                    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeamP = position;\nvSeamN = normal;');
+                sh.fragmentShader = sh.fragmentShader
+                    .replace('#include <common>', '#include <common>\nvarying vec3 vSeamP;\nvarying vec3 vSeamN;')
+                    .replace('#include <color_fragment>', `#include <color_fragment>
+                    {
+                        vec3 dist = abs(fract(vSeamP + 0.5) - 0.5);
+                        vec3 aa = fwidth(vSeamP) * 1.25;
+                        vec3 groove = 1.0 - smoothstep(vec3(0.02) - aa, vec3(0.02) + aa, dist);
+                        vec3 along = 1.0 - step(vec3(0.55), abs(vSeamN));
+                        float seam = max(max(groove.x * along.x, groove.y * along.y), groove.z * along.z);
+                        diffuseColor.rgb *= 1.0 - 0.42 * seam;
+                    }`);
+            };
+            return m;
+        }
+        const MAT = PLACE.map(enamelMaterial);
+        const metalMat = new THREE.MeshPhysicalMaterial({ color: 0xC4C6CB, metalness: 1, roughness: 0.3, anisotropy: 0.6 });
+        const ceramicMat = new THREE.MeshPhysicalMaterial({ color: 0xFBFAF7, roughness: 0.28, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1 });
 
-$('undo').onclick=()=>{const h=S.hist.pop();if(!h)return;const o=JSON.parse(h);S.bank=o.b;S.plates=o.p;render()};
-$('reset').onclick=()=>start(S.a,S.d);
-$('lock').onclick=()=>{S.lock=!S.lock;$('lock').setAttribute('aria-pressed',S.lock);render()};
-$('eye').onclick=()=>{S.rec=!S.rec;$('eye').setAttribute('aria-pressed',S.rec);drawRecord()};
-$('pform').onsubmit=e=>{
-  e.preventDefault();
-  const A=$('dividend'),D=$('divisor'),a=parseInt(A.value,10),d=parseInt(D.value,10);
-  const bad=el=>{el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad');buzz([8,40,8])};
-  [A,D].forEach(el=>el.classList.remove('bad'));
-  if(!(a>=10&&a<=999))return bad(A);
-  if(!(d>=2&&d<=9))return bad(D);
-  if(a<d)return bad(A);
-  start(a,d);
-};
-['dividend','divisor'].forEach(id=>$(id).oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'');e.target.classList.remove('bad')});
+        // Local origin at a piece's top-left cell corner, so seams fall on whole units
+        function pieceGeo(w, h) {
+            return new RoundedBoxGeometry(w - 2 * G, h - 2 * G, CUBE, 3, 0.09).translate(w / 2, -h / 2, CUBE / 2);
+        }
+        const GEO = [pieceGeo(1, 1), pieceGeo(1, 10), pieceGeo(10, 10)];
+        const SIZE = [[1, 1], [1, 10], [10, 10]];
 
-bindScaffoldToggle($('pv'));
-start(457,3);
-}
-</script>
+        // ── TEXT ──
+        const texCache = new Map();
+        function makeTex(key, w, h, draw) {
+            let t = texCache.get(key);
+            if (t) return t;
+            const cv = document.createElement('canvas');
+            cv.width = w; cv.height = h;
+            draw(cv.getContext('2d'), w, h);
+            t = new THREE.CanvasTexture(cv);
+            t.colorSpace = THREE.SRGBColorSpace;
+            t.anisotropy = MAX_ANISO;
+            texCache.set(key, t);
+            return t;
+        }
+
+        // ── THE BINS (glass panes, like Division Architect's field) ──
+        const glassMat = () => new THREE.MeshPhysicalMaterial({ color: 0xDCEFFC, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.26, depthWrite: false });
+        const bins = [0, 1, 2].map(p => {
+            const g = new THREE.Group();
+            const slab = new THREE.Mesh(new RoundedBoxGeometry(1, 1, 0.12, 2, 0.04), glassMat());
+            slab.renderOrder = 1;
+            slab.userData = { act: 'deal', p };
+            const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 0.12)),
+                new THREE.LineBasicMaterial({ color: 0x5AA9E6, transparent: true, opacity: 0.55, toneMapped: false }));
+            edges.renderOrder = 2;
+            // A frosted veil in front of a bin the lock has closed
+            const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xF6F4F0, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+            veil.position.z = 1.3;
+            veil.renderOrder = 6;
+            g.add(slab, edges, veil);
+            scene.add(g);
+            return { g, slab, edges, veil, w: 10, h: 10, x: 0, cur: new V3(), to: new V3(), sc: new V3(1, 1, 1), scTo: new V3(1, 1, 1), veilTo: 0, shake: -1e9 };
+        });
+
+        // ── THE TRADE TOKENS (a metal puck under the hundreds and tens bins: one piece becomes ten) ──
+        function tradeIcon(p) {
+            return makeTex('trade:' + p, 256, 256, (g) => {
+                g.clearRect(0, 0, 256, 256);
+                const big = p === 2 ? '#FFD700' : '#4169E1', small = p === 2 ? '#4169E1' : '#DC143C';
+                const r = (x, y, w, h, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, 4); g.fill(); };
+                if (p === 2) r(34, 80, 70, 70, big); else r(60, 62, 16, 106, big);
+                g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round';
+                g.beginPath(); g.moveTo(112, 115); g.lineTo(142, 115); g.moveTo(132, 101); g.lineTo(146, 115); g.lineTo(132, 129); g.stroke();
+                for (let i = 0; i < 10; i++) {
+                    if (p === 2) r(158 + i * 7.2, 80, 5.6, 70, small);
+                    else r(176 + (i % 2) * 18, 62 + Math.floor(i / 2) * 22, 15, 17, small);
+                }
+            });
+        }
+        const tokens = [null, 1, 2].map(p => {
+            if (p === null) return null;
+            const g = new THREE.Group();
+            const puck = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.5, 48), metalMat);
+            puck.rotation.x = Math.PI / 2;
+            puck.castShadow = true;
+            puck.userData = { act: 'trade', p };
+            const face = new THREE.Mesh(new THREE.CircleGeometry(1.5, 48), new THREE.MeshBasicMaterial({ map: tradeIcon(p), transparent: true, toneMapped: false, depthWrite: false }));
+            face.position.z = 0.27;
+            face.renderOrder = 5;
+            g.add(puck, face);
+            scene.add(g);
+            return { g, puck, cur: new V3(), to: new V3(), s: 1, sVel: 0, hover: false, shake: -1e9, dim: 0, dimTo: 0 };
+        });
+
+        // ── THE PLATES (glazed ceramic, one per person, each with a metal bead on top) ──
+        const plateGeo = new RoundedBoxGeometry(1, 1, 0.35, 3, 0.16);
+        const beadGeo = new THREE.SphereGeometry(0.5, 32, 20);
+        const plates = [];   // { g, slab, bead, cur, to, sc, scTo }
+        function ensurePlates() {
+            while (plates.length < S.d) {
+                const g = new THREE.Group();
+                const slab = new THREE.Mesh(plateGeo, ceramicMat);
+                slab.castShadow = slab.receiveShadow = true;
+                slab.position.z = -0.4;
+                const bead = new THREE.Mesh(beadGeo, metalMat);
+                bead.castShadow = true;
+                g.add(slab, bead);
+                scene.add(g);
+                plates.push({ g, slab, bead, cur: new V3(), to: new V3(), sc: new V3(1, 1, 1), scTo: new V3(1, 1, 1), born: performance.now() });
+            }
+            while (plates.length > S.d) { const pl = plates.pop(); scene.remove(pl.g); }
+        }
+
+        // ── PIECES ── each remembers where it is and where it is going
+        const pieces = new Set();
+        const easeDeal = t => 1 - Math.pow(1 - t, 4);
+        const popCurve = t => t < 0.6 ? 0.25 + 0.89 * (1 - Math.pow(1 - t / 0.6, 3)) : 1.14 - 0.14 * ((t - 0.6) / 0.4);
+        function newPiece(p, pos, born) {
+            const mesh = new THREE.Mesh(GEO[p], MAT[p]);
+            mesh.castShadow = mesh.receiveShadow = true;
+            mesh.position.copy(pos);
+            scene.add(mesh);
+            const pc = { p, mesh, cur: pos.clone(), from: pos.clone(), to: pos.clone(), t0: 0, delay: 0, dur: 1, arc: 0, born: born ? performance.now() : -1e9, dying: -1, nextDelay: null, binShake: -1 };
+            pieces.add(pc);
+            return pc;
+        }
+        function killPiece(pc) { scene.remove(pc.mesh); pieces.delete(pc); }
+
+        // Slots inside a bin: (x, y) offsets of a piece's top-left corner from the bin's inner top-left
+        function binShape(p, n) {
+            if (p === 2) {
+                const c = n <= 4 ? 2 : 3, rows = Math.max(1, Math.ceil(n / c));
+                return { w: Math.max(10, Math.min(Math.max(n, 1), c) * 11 - 1), h: Math.max(10, rows * 11 - 1), slot: k => [(k % c) * 11, -Math.floor(k / c) * 11] };
+            }
+            if (p === 1) {
+                const groups = Math.max(1, Math.ceil(n / 10)), gpr = groups > 1 ? 2 : 1, rows = Math.ceil(groups / gpr);
+                return { w: Math.max(10, gpr * 11.5 - 1.5), h: Math.max(10, rows * 11 - 1), slot: k => [(Math.floor(k / 10) % gpr) * 11.5 + (k % 10), -Math.floor(Math.floor(k / 10) / gpr) * 11] };
+            }
+            const groups = Math.max(1, Math.ceil(n / 10));
+            return { w: Math.max(5, groups * 1.6 - 0.6), h: 10, slot: k => [Math.floor(k / 10) * 1.6, -(k % 10)] };
+        }
+        // A plate holds flats fanned left, then rods side by side, then units stacked in tens
+        function plateShape(nf, nr, nu) {
+            const parts = [];
+            if (nf) parts.push({ p: 2, w: 10 + 1.6 * (nf - 1) });
+            if (nr) parts.push({ p: 1, w: nr });
+            if (nu) parts.push({ p: 0, w: Math.ceil(nu / 10) * 1.6 - 0.6 });
+            let x = 0;
+            const off = {};
+            parts.forEach((pt, i) => { off[pt.p] = x; x += pt.w + (i < parts.length - 1 ? 1.4 : 0); });
+            return { w: x, off };
+        }
+        const plateSlot = (p, k) => p === 2 ? [1.6 * k, 0, 0.14 * k] : p === 1 ? [k, 0, 0] : [Math.floor(k / 10) * 1.6, -(k % 10), 0];
+
+        let bounds = new THREE.Box3();
+        function layout() {
+            const now = performance.now();
+            // Bins, left to right, tops level at y = 0
+            let x = 0, bankH = 0;
+            for (const p of [2, 1, 0]) {
+                const b = bins[p], sh = binShape(p, bankN(p));
+                b.w = sh.w; b.h = sh.h; b.x = x;
+                const W = sh.w + 2 * PAD, H = sh.h + 2 * PAD;
+                b.to.set(x - PAD + W / 2, PAD - H / 2, -0.4);
+                b.scTo.set(W, H, 1);
+                S.bank[p].forEach((pc, k) => { const [sx, sy] = sh.slot(k); retarget(pc, new V3(x + sx, sy, 0), now); });
+                if (tokens[p]) tokens[p].to.set(x - PAD + W / 2, -sh.h - PAD - 2.9, 0.1);
+                bankH = Math.max(bankH, sh.h + PAD);
+                x += sh.w + 2 * PAD + BIN_GAP;
+            }
+            const bankW = x - BIN_GAP - 2 * PAD;
+            // Plates: same width for all, sized to the fullest plate
+            let pw = 10;
+            const shapes = S.plates.map(pl => plateShape(pl[2].length, pl[1].length, pl[0].length));
+            shapes.forEach(s => { pw = Math.max(pw, s.w); });
+            const per = S.d <= 5 ? S.d : Math.ceil(S.d / 2);
+            const pitch = pw + 2 * PLATE_PAD + PLATE_GAP;
+            const top0 = -(bankH + 7.4);
+            const rowW = per * pitch - PLATE_GAP;
+            const x0 = bankW / 2 - rowW / 2;
+            for (let i = 0; i < S.d; i++) {
+                const col = i % per, row = Math.floor(i / per);
+                const left = x0 + col * pitch, top = top0 - row * (10 + 2 * PLATE_PAD + 4);
+                const pl = plates[i], W = pw + 2 * PLATE_PAD, H = 10 + 2 * PLATE_PAD;
+                pl.to.set(left + W / 2, top - H / 2 + PLATE_PAD, 0);
+                pl.scTo.set(W, H, 1);
+                const sh = shapes[i], inner = left + PLATE_PAD + (pw - sh.w) / 2;
+                for (const p of [2, 1, 0]) S.plates[i][p].forEach((pc, k) => {
+                    const [sx, sy, sz] = plateSlot(p, k);
+                    retarget(pc, new V3(inner + sh.off[p] + sx, top + sy, sz), now);
+                });
+            }
+            const rows = Math.ceil(S.d / per);
+            bounds = new THREE.Box3(
+                new V3(Math.min(-PAD, x0) - 0.5, top0 - rows * (10 + 2 * PLATE_PAD + 4) + 3, -0.5),
+                new V3(Math.max(bankW + PAD, x0 + rowW) + 0.5, PAD + 0.5, 1.2));
+            lockLook();
+            requestRender();
+        }
+        function retarget(pc, to, now) {
+            if (pc.to.distanceToSquared(to) < 1e-6 && pc.nextDelay === null) return;
+            const far = pc.cur.distanceTo(to);
+            pc.from.copy(pc.cur);
+            pc.to.copy(to);
+            pc.t0 = now;
+            pc.delay = pc.nextDelay ?? 0;
+            pc.nextDelay = null;
+            pc.dur = REDUCED ? 1 : clamp(260 + far * 16, 300, 720);
+            pc.arc = REDUCED ? 0 : Math.min(3.2, far * 0.12);
+            if (REDUCED) { pc.cur.copy(to); pc.from.copy(to); }
+        }
+        // The lock: the open bin's edge takes its place colour; closed bins frost over
+        function lockLook() {
+            const P = active(), fin = done();
+            for (const p of [0, 1, 2]) {
+                const b = bins[p], open = S.lock && !fin && p === P, closed = S.lock && (fin || p !== P);
+                b.edges.material.color.set(open ? PLACE[p] : 0x5AA9E6);
+                b.edges.material.opacity = open ? 1 : 0.55;
+                b.veilTo = closed ? 0.62 : 0;
+                if (tokens[p]) tokens[p].dimTo = canTrade(p) ? 0 : 1;
+            }
+            $('undo').disabled = !S.hist.length;
+            $('reset').disabled = !S.hist.length;
+        }
+
+        // ── ACTIONS ──
+        const live = $('live');
+        const say = t => { live.textContent = t; };
+        function vibrate(p) { if (!('vibrate' in navigator) || REDUCED) return; try { navigator.vibrate(p); } catch (_) { /* ignore */ } }
+        const snap = () => S.hist.push({ b: S.bank.map(l => l.length), pl: S.plates.map(pl => pl.map(l => l.length)) });
+
+        function deal(p) {
+            if (!canDeal(p)) { bins[p].shake = performance.now(); vibrate([8, 40, 8]); requestRender(); return; }
+            snap();
+            const take = S.bank[p].splice(-S.d, S.d);
+            take.forEach((pc, i) => { pc.nextDelay = i * 90; S.plates[i][p].push(pc); });
+            vibrate(14);
+            say(`Each plate gets one ${NAME[p][0]}.`);
+            after();
+        }
+        function trade(p) {
+            if (!canTrade(p)) {
+                if (tokens[p]) tokens[p].shake = performance.now();
+                if (S.lock && p === active() && bankN(p) >= S.d) bins[p].shake = performance.now();
+                vibrate([8, 40, 8]); requestRender(); return;
+            }
+            snap();
+            const old = S.bank[p].pop(), at = old.cur.clone();
+            old.dying = performance.now();
+            const fresh = [];
+            for (let i = 0; i < 10; i++) {
+                // The ten new pieces start exactly where the old one was: a flat is ten rods, a rod is ten units
+                const pos = at.clone().add(p === 2 ? new V3(i, 0, 0) : new V3(0, -i, 0));
+                const pc = newPiece(p - 1, pos, false);
+                pc.nextDelay = REDUCED ? 0 : 260 + i * 35;
+                fresh.push(pc);
+            }
+            const list = S.bank[p - 1];
+            list.splice(Math.floor(list.length / 10) * 10, 0, ...fresh);
+            vibrate([10, 30, 10, 30, 10]);
+            say(`One ${NAME[p][0]} became ten ${NAME[p - 1][1]}. ${bankN(p - 1)} ${NAME[p - 1][1]} now.`);
+            after();
+        }
+        function after() {
+            layout();
+            drawRecord();
+            reframeIfNeeded();
+            if (done()) {
+                const q = S.plates[0];
+                say(`Every plate got ${q[2].length} hundreds, ${q[1].length} tens and ${q[0].length} ones. ${bankN(0)} left over.`);
+            }
+        }
+
+        // Rebuild every piece from counts (start, undo)
+        function rebuild(b, pl) {
+            for (const pc of [...pieces]) killPiece(pc);
+            ensurePlates();
+            S.bank = [0, 1, 2].map(p => Array.from({ length: b[p] }, () => newPiece(p, new V3(), false)));
+            S.plates = Array.from({ length: S.d }, (_, i) => [0, 1, 2].map(p => Array.from({ length: pl ? pl[i][p] : 0 }, () => newPiece(p, new V3(), false))));
+            layout();
+            for (const pc of pieces) { pc.cur.copy(pc.to); pc.from.copy(pc.to); pc.mesh.position.copy(pc.to); }
+            for (const b2 of bins) { b2.cur.copy(b2.to); b2.sc.copy(b2.scTo); }
+            for (const t of tokens) if (t) t.cur.copy(t.to);
+            for (const p2 of plates) { p2.cur.copy(p2.to); p2.sc.copy(p2.scTo); }
+            drawRecord();
+            requestRender();
+        }
+        function start(a, d) {
+            S.a = a; S.d = d; S.hist = [];
+            $('dividend').value = a; $('divisor').value = d;
+            rebuild(digits(a), null);
+            frameAll(true);
+        }
+
+        // ── THE WRITTEN RECORD (as in 2D; the dividend expands in place when tapped) ──
+        function alg() {
+            const D = digits(S.a), T = topPlace(), N = [], q = [], r = [];
+            let carry = 0;
+            for (let p = T; p >= 0; p--) { N[p] = carry * 10 + D[p]; q[p] = Math.floor(N[p] / S.d); r[p] = N[p] - q[p] * S.d; carry = r[p]; }
+            return { N, q, r, T };
+        }
+        function drawRecord() {
+            const el = $('record');
+            el.hidden = !S.rec;
+            if (!S.rec) return;
+            const { N, q, r: R, T } = alg(), P = active(), fin = done(), cols = T + 1;
+            const started = p => { for (let k = T; k >= p; k--) if (q[k] > 0) return true; return false; };
+            const placeDone = p => fin || p > P;
+            const dealDone = p => placeDone(p) || (p === P && bankN(p) < S.d);
+            const pl = c => T - (c - 2);
+            const cell = (row, c, v, cls = '', st = '', at = '') => `<span class="${cls}" ${at} style="grid-row:${row};grid-column:${c};${st}">${v}</span>`;
+            const pv = c => `data-pv-place="${pl(c)}"`, ink = c => `--pv-ink:${placeInk(pl(c))};`;
+            const q0 = S.plates[0].map(l => l.length);
+            const qv = q0[2] * 100 + q0[1] * 10 + q0[0];
+            const qEx = fin && q0.every(v => v < 10) && qv > 0 ? explodeAttrs(qv, 'quo') : '';
+            let row = 1, h = '';
+            // Quotient above the bracket
+            let any = false;
+            for (let p = T; p >= 0; p--) {
+                let v = '';
+                if (S.lock) { if (started(p)) { if (placeDone(p)) v = q[p]; else if (p === P && (q0[p] > 0 || bankN(p) < S.d)) v = q0[p]; } }
+                else { const hi = q0.some((x, k) => k > p && x > 0); v = q0[p] > 0 || (hi && fin) ? q0[p] : ''; }
+                if (v !== '') { any = true; h += cell(row, 2 + T - p, v, 'qd', `color:${['#C8102E', '#3557C9', '#9E7C00'][p]};--pv-ink:${placeInk(p)};`, `data-pv-place="${p}" ${qEx}`); }
+            }
+            if (fin) h += cell(row, cols + 2, 'R ' + bankN(0), 'rem');
+            if (!any && !fin) h += cell(row, 2, '&nbsp;');
+            row++;
+            // divisor ) dividend: every digit cell carries the same group, so tapping any digit expands the whole number
+            h += cell(row, 1, S.d, 'dv') + String(S.a).split('').map((ch, i) => cell(row, 2 + i, ch, 'br' + (i === 0 ? ' brl' : ''), ink(2 + i), pv(2 + i) + ' ' + explodeAttrs(S.a, 'dividend'))).join('');
+            row++;
+            const numRow = (num, p, cls) => { const s = String(num); let o = ''; for (let i = 0; i < s.length; i++) { const c = 2 + (T - p) - (s.length - 1 - i); o += cell(row, c, s[i], cls, ink(c), pv(c)); } return o; };
+            if (S.lock) {
+                for (let p = T; p >= 0; p--) {
+                    if (!started(p)) continue;
+                    if (!dealDone(p)) break;
+                    h += cell(row, 1, '−', 'sub') + numRow(S.d * q[p], p, 'sub ul'); row++;
+                    h += placeDone(p) && p > 0 ? numRow(N[p - 1], p - 1, '') : numRow(R[p], p, ''); row++;
+                    if (!placeDone(p)) break;
+                }
+            }
+            el.innerHTML = `<div class="lad" style="grid-template-columns:auto repeat(${cols},auto) auto" aria-label="Written record">${h}</div>`;
+        }
+
+        // ── PICKING ──
+        const raycaster = new THREE.Raycaster();
+        const ndc = new THREE.Vector2();
+        const hitables = () => [...bins.map(b => b.slab), tokens[1].puck, tokens[2].puck];
+        function pick(cx, cy) {
+            const r = canvas.getBoundingClientRect();
+            ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+            raycaster.setFromCamera(ndc, camera);
+            const hit = raycaster.intersectObjects(hitables(), false)[0];
+            return hit ? hit.object.userData : null;
+        }
+        let downAt = null;
+        function onPointerDown(e) {
+            if (!e.isPrimary || e.button !== 0) return;
+            downAt = { x: e.clientX, y: e.clientY, t: performance.now(), hit: pick(e.clientX, e.clientY) };
+            canvas.addEventListener('pointerup', onPointerUp, { once: true });
+        }
+        function onPointerUp(e) {
+            const d0 = downAt; downAt = null;
+            if (!d0 || !d0.hit || Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 12) return;   // a pinch or drag is not a tap
+            const hit = pick(e.clientX, e.clientY);
+            if (!hit || hit.act !== d0.hit.act || hit.p !== d0.hit.p) return;
+            if (hit.act === 'deal') deal(hit.p); else trade(hit.p);
+        }
+        function onPointerMove(e) {
+            if (e.pointerType !== 'mouse' || e.buttons) return;
+            const hit = pick(e.clientX, e.clientY);
+            canvas.style.cursor = hit ? 'pointer' : '';
+            for (const p of [1, 2]) {
+                const h = !!(hit && hit.act === 'trade' && hit.p === p);
+                if (h !== tokens[p].hover) { tokens[p].hover = h; requestRender(); }
+            }
+        }
+
+        // ── KEYBOARD ── H, T, O deal a place; Shift+H, Shift+T break one piece into ten
+        document.addEventListener('keydown', (e) => {
+            if (e.target.closest && e.target.closest('input, [data-pv-explode]')) return;
+            const k = e.key.toLowerCase(), p = { h: 2, t: 1, o: 0 }[k];
+            let handled = true;
+            if (p !== undefined) { e.shiftKey ? trade(p) : deal(p); }
+            else if (k === 'z' && (e.metaKey || e.ctrlKey)) undo();
+            else if (k === '+' || k === '=') dolly(1 / 1.25);
+            else if (k === '-' || k === '_') dolly(1.25);
+            else if (k === '0' || k === 'f') frameAll();
+            else handled = false;
+            if (handled) e.preventDefault();
+        });
+
+        // ── CONTROLS ──
+        function undo() {
+            const h = S.hist.pop();
+            if (!h) return;
+            rebuild(h.b, h.pl);
+            reframeIfNeeded();
+        }
+        $('undo').addEventListener('click', undo);
+        $('reset').addEventListener('click', () => start(S.a, S.d));
+        $('lock').addEventListener('click', () => { S.lock = !S.lock; $('lock').setAttribute('aria-pressed', String(S.lock)); lockLook(); drawRecord(); requestRender(); });
+        $('eye').addEventListener('click', () => { S.rec = !S.rec; $('eye').setAttribute('aria-pressed', String(S.rec)); drawRecord(); frameAll(); });
+        bindColorToggle($('pv'));
+        $('pform').addEventListener('submit', (e) => { e.preventDefault(); applyProblem(); });
+        function applyProblem() {
+            const A = $('dividend'), D = $('divisor');
+            const a = parseInt(A.value, 10), d = parseInt(D.value, 10);
+            const bad = el => { el.classList.remove('bad'); void el.offsetWidth; el.classList.add('bad'); vibrate([8, 40, 8]); };
+            [A, D].forEach(el => el.classList.remove('bad'));
+            if (!(a >= 10 && a <= 999)) return bad(A);
+            if (!(d >= 2 && d <= 9)) return bad(D);
+            if (a < d) return bad(A);
+            if (a === S.a && d === S.d) return;
+            start(a, d);
+        }
+        for (const id of ['dividend', 'divisor']) {
+            const el = $(id);
+            el.addEventListener('focus', () => el.select());
+            el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, ''); el.classList.remove('bad'); });
+            el.addEventListener('blur', () => { if (el.value) applyProblem(); });
+            el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyProblem(); el.blur(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); } });
+        }
+
+        // ── FRAMING ── fit everything between the problem and the footer, beside the record
+        let camTween = null, framed = null;
+        function computeFit() {
+            const W = canvas.clientWidth, H = canvas.clientHeight;
+            const topPx = $('pform').getBoundingClientRect().bottom;
+            const rec = $('record'), recOn = !rec.hidden, side = window.innerWidth > 860;
+            const rr = recOn ? rec.getBoundingClientRect() : null;
+            const ft = document.querySelector('footer');
+            let botPx = ft && getComputedStyle(ft).display !== 'none' ? ft.getBoundingClientRect().height + 6 : 20;
+            if (rr && !side) botPx = Math.max(botPx, H - rr.top + 10);
+            const rightPx = rr && side ? W - rr.left + 16 : 20;
+            const topN = 1 - 2 * ((topPx + 14) / H), botN = -1 + 2 * (botPx / H);
+            const leftN = -1 + 2 * (20 / W), rightN = 1 - 2 * (rightPx / W);
+            const cam = camera.clone();
+            cam.aspect = W / H;
+            cam.updateProjectionMatrix();
+            const box = bounds.clone(), target = box.getCenter(new V3());
+            let dist = box.getBoundingSphere(new THREE.Sphere()).radius / Math.sin(THREE.MathUtils.degToRad(cam.fov) / 2);
+            const corners = [];
+            for (let i = 0; i < 8; i++) corners.push(new V3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+            const right = new V3(), up = new V3(), p = new V3();
+            for (let it = 0; it < 10; it++) {
+                cam.position.copy(target).addScaledVector(VIEW_DIR, dist);
+                cam.lookAt(target);
+                cam.updateMatrixWorld();
+                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                for (const c of corners) {
+                    p.copy(c).project(cam);
+                    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+                    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+                }
+                const halfH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * dist, halfW = halfH * cam.aspect;
+                right.setFromMatrixColumn(cam.matrixWorld, 0);
+                up.setFromMatrixColumn(cam.matrixWorld, 1);
+                target.addScaledVector(right, ((minX + maxX) / 2 - (leftN + rightN) / 2) * halfW);
+                target.addScaledVector(up, ((minY + maxY) / 2 - (topN + botN) / 2) * halfH);
+                dist *= Math.max((maxX - minX) / (rightN - leftN), (maxY - minY) / (topN - botN));
+            }
+            return { position: target.clone().addScaledVector(VIEW_DIR, dist), target, dist };
+        }
+        function frameAll(instant) {
+            fitShadows();
+            const fit = computeFit();
+            framed = bounds.clone();
+            controls.minDistance = fit.dist * 0.25;
+            controls.maxDistance = fit.dist * 1.02;
+            if (instant || REDUCED) {
+                camTween = null;
+                camera.position.copy(fit.position); controls.target.copy(fit.target); camera.lookAt(fit.target); controls.update();
+                requestRender();
+                return;
+            }
+            camTween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: fit.position, t1: fit.target, start: performance.now(), ms: 520 };
+            requestRender();
+        }
+        function reframeIfNeeded() {
+            if (!framed || !framed.min.equals(bounds.min) || !framed.max.equals(bounds.max)) frameAll();
+        }
+        function stepTween(now) {
+            const T = camTween;
+            const t = clamp((now - T.start) / T.ms, 0, 1), e = 1 - Math.pow(1 - t, 3);
+            camera.position.lerpVectors(T.p0, T.p1, e);
+            controls.target.lerpVectors(T.t0, T.t1, e);
+            camera.lookAt(controls.target);
+            if (t >= 1) { camTween = null; controls.update(); }
+        }
+        function dolly(k) {
+            const off = camera.position.clone().sub(controls.target);
+            off.setLength(clamp(off.length() * k, controls.minDistance, controls.maxDistance));
+            camera.position.copy(controls.target).add(off);
+            requestRender();
+        }
+        function fitShadows() {
+            const c = bounds.getCenter(new V3()), sz = bounds.getSize(new V3()), r = Math.hypot(sz.x, sz.y) / 2 + 6;
+            sun.target.position.copy(c);
+            sun.position.copy(c).add(new V3(-5, 9, 30).setLength(r * 2));
+            const sc = sun.shadow.camera;
+            sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 0.1; sc.far = r * 4;
+            sc.updateProjectionMatrix();
+            sun.target.updateMatrixWorld();
+        }
+        $('fitBtn').addEventListener('click', () => frameAll());
+        // The record grows (an expanded number, a longer layout): make room beside or below it
+        let recW = 0, recH = 0;
+        new ResizeObserver(() => {
+            const r = $('record').getBoundingClientRect();
+            if (Math.abs(r.width - recW) > 2 || Math.abs(r.height - recH) > 2) { recW = r.width; recH = r.height; if (framed) frameAll(); }
+        }).observe($('record'));
+
+        // ── RENDER LOOP ──
+        let needsRender = true;
+        function requestRender() { needsRender = true; }
+        controls.addEventListener('change', requestRender);
+        let lastT = performance.now();
+        const shakeX = (t0, now) => { const t = (now - t0) / 380; return t >= 0 && t < 1 && !REDUCED ? 0.45 * Math.sin(t * 34) * (1 - t) : 0; };
+
+        function stepWorld(now, dt) {
+            let moving = false;
+            const k = Math.min(1, dt * 10);
+            for (const p of [0, 1, 2]) {
+                const b = bins[p];
+                if (b.cur.distanceToSquared(b.to) > 1e-6 || b.sc.distanceToSquared(b.scTo) > 1e-6) { b.cur.lerp(b.to, k); b.sc.lerp(b.scTo, k); moving = true; }
+                const sx = shakeX(b.shake, now);
+                if (sx) moving = true;
+                b.g.position.set(b.cur.x + sx, b.cur.y, b.cur.z);
+                b.slab.scale.copy(b.sc); b.edges.scale.copy(b.sc); b.veil.scale.set(b.sc.x + 0.2, b.sc.y + 0.2, 1);
+                const vo = b.veil.material.opacity;
+                if (Math.abs(vo - b.veilTo) > 0.003) { b.veil.material.opacity = vo + (b.veilTo - vo) * Math.min(1, dt * 8); moving = true; } else b.veil.material.opacity = b.veilTo;
+                b.veil.visible = b.veil.material.opacity > 0.003;
+            }
+            for (const t of tokens) {
+                if (!t) continue;
+                if (t.cur.distanceToSquared(t.to) > 1e-6) { t.cur.lerp(t.to, k); moving = true; }
+                const st = t.hover ? 1.1 : 1, ka = 380, ca = 2 * Math.sqrt(ka) * 0.6;
+                t.sVel += (ka * (st - t.s) - ca * t.sVel) * dt; t.s += t.sVel * dt;
+                if (Math.abs(st - t.s) < 0.001 && Math.abs(t.sVel) < 0.01) { t.s = st; t.sVel = 0; } else moving = true;
+                const sx = shakeX(t.shake, now);
+                if (sx) moving = true;
+                t.g.position.set(t.cur.x + sx, t.cur.y, t.cur.z);
+                t.g.scale.setScalar(t.s);
+                if (Math.abs(t.dim - t.dimTo) > 0.003) { t.dim += (t.dimTo - t.dim) * Math.min(1, dt * 8); moving = true; } else t.dim = t.dimTo;
+                t.g.children[1].material.opacity = 1 - 0.6 * t.dim;
+            }
+            for (const pl of plates) {
+                if (pl.cur.distanceToSquared(pl.to) > 1e-6 || pl.sc.distanceToSquared(pl.scTo) > 1e-6) { pl.cur.lerp(pl.to, k); pl.sc.lerp(pl.scTo, k); moving = true; }
+                pl.g.position.copy(pl.cur);
+                pl.slab.scale.copy(pl.sc);
+                pl.bead.position.set(0, pl.sc.y / 2 + 0.15, 0);
+            }
+            // Which bin is each bank piece in (so a refusing bin shakes with its pieces)
+            const inBin = new Map();
+            for (const p of [0, 1, 2]) for (const pc of S.bank[p]) inBin.set(pc, p);
+            for (const pc of [...pieces]) {
+                if (pc.dying >= 0) {
+                    const t = (now - pc.dying) / 200;
+                    if (t >= 1 || REDUCED) { killPiece(pc); moving = true; continue; }
+                    pc.mesh.scale.setScalar(1 + 0.12 * Math.sin(t * Math.PI) - t * 0.9);
+                    moving = true;
+                    continue;
+                }
+                const t = (now - pc.t0 - pc.delay) / pc.dur;
+                if (t >= 1) pc.cur.copy(pc.to);
+                else if (t > 0) { const e = easeDeal(t); pc.cur.lerpVectors(pc.from, pc.to, e); pc.cur.z += Math.sin(Math.PI * e) * pc.arc; moving = true; }
+                else moving = true;
+                const b = inBin.get(pc), sx = b === undefined ? 0 : shakeX(bins[b].shake, now);
+                pc.mesh.position.set(pc.cur.x + sx, pc.cur.y, pc.cur.z);
+            }
+            return moving;
+        }
+
+        function frame(now) {
+            requestAnimationFrame(frame);
+            const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
+            lastT = now;
+            let dirty = needsRender;
+            needsRender = false;
+            if (camTween) { stepTween(now); dirty = true; }
+            else if (controls.update()) dirty = true;
+            if (stepWorld(now, dt)) dirty = true;
+            if (dirty) renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            frameAll(true);
+        });
+
+        // ── BOOT ──
+        if (document.fonts) {
+            const loads = ['600', '800', '900'].map(w => document.fonts.load(`${w} 64px Lexend`));
+            await Promise.race([Promise.all(loads), new Promise(r => setTimeout(r, 2500))]);
+        }
+        start(457, 3);
+        requestAnimationFrame(frame);
+
+        window.__fs = { S, deal, trade, undo, start, camera, frameAll, pieces };
+    </script>
+    <script src="../../math-things-home.js"></script>
 </body>
 </html>

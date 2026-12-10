@@ -92,6 +92,7 @@ main{flex:1;padding-block:clamp(14px,2.3vw,28px);padding-left:max(16px,2.3vw,env
 .record{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:18px 16px;box-shadow:0 2px 20px rgba(0,0,0,.04);font-size:clamp(20px,2.1vw,26px);font-weight:600;font-variant-numeric:tabular-nums;overflow-x:auto}
 .lad{display:grid;justify-content:center}
 .lad span{padding:3px 5px;text-align:center;min-width:1.3ch;white-space:nowrap;line-height:1.25}
+.lad[data-pv-open] span{text-align:left}
 .lad .dv{color:var(--gray);text-align:right;padding-right:8px}
 .lad .br{border-top:2.5px solid var(--ink)}
 .lad .brl{border-left:2.5px solid var(--ink);border-top-left-radius:10px}
@@ -133,7 +134,7 @@ footer{text-align:center;color:var(--light);font-size:12px;font-weight:600;lette
         <button class="ic" id="mType" aria-pressed="false" aria-label="Type chunks" title="Type chunks"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/></svg></button>
       </div>
       <div class="card">
-        <button class="ic" id="pv" aria-pressed="false" aria-label="Place value colours and expanded form" title="Place value"></button>
+        <button class="ic" id="pv" aria-pressed="false" aria-label="Place value colours" title="Place value colours"></button>
         <button class="ic" id="nl" aria-pressed="false" aria-label="Number line marks" title="Number line"><svg viewBox="0 0 24 24"><path d="M2 15h20M4 15V9M8 15v-3M12 15V9M16 15v-3M20 15V9"/></svg></button>
         <button class="ic" id="lock" aria-pressed="false" aria-label="Place lock: biggest place first" title="Place lock"><svg viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/></svg></button>
         <button class="ic" id="eye" aria-pressed="true" aria-label="Show written record" title="Show written record"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>

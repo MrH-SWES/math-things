@@ -136,7 +136,7 @@ Fusion never erases ancestry: ten-sticks still show unit divisions, hundred-flat
 
 ### Place Value Scaffold
 
-Collection-wide, separate from the Dimensional Builder toggle above: one shared teacher toggle inks whole-number and decimal numerals in place-value colours and lets students tap a numeral to explode it into expanded form. See `06_PLACE_VALUE_SCAFFOLD.md` and `math-things-place-value.js`.
+Collection-wide, separate from the Dimensional Builder toggle above: students can tap a marked whole-number or decimal numeral to expand it in place (457 → 400 + 50 + 7, its container widening to fit), and one shared teacher toggle inks those numerals in place-value colours. The two work independently. See `06_PLACE_VALUE_SCAFFOLD.md` and `math-things-place-value.js`.
 
 ### Alternating Tens Structure
 
