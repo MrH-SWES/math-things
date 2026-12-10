@@ -331,6 +331,23 @@
       box-shadow: inset 1px 1px 2px rgba(255,255,255,0.95), inset -2px -2px 5px rgba(0,0,0,0.12), 0 2px 5px rgba(0,0,0,0.08);
       user-select: none;
     }
+    /* The dial's center is typeable: enter a product and the array locks to it */
+    input.dial-center {
+      border: 0; outline: 0; padding: 0; margin: 0; text-align: center;
+      appearance: none; -webkit-appearance: none;
+      cursor: text; touch-action: manipulation;
+      user-select: text; -webkit-user-select: text;
+      transition: box-shadow 0.15s ease;
+    }
+    input.dial-center:focus {
+      box-shadow: inset 1px 1px 2px rgba(255,255,255,0.95), inset -2px -2px 5px rgba(0,0,0,0.12), 0 0 0 3px var(--sky-blue-edge);
+    }
+    input.dial-center.reject { animation: dialReject 0.32s ease; }
+    @keyframes dialReject {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
     .dial-dot { position: absolute; top: 14px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: rgba(0,0,0,0.22); }
     .dial-lock { position: absolute; right: -4px; bottom: 6px; }
 
@@ -637,7 +654,8 @@
           <div class="dial-wrap">
             <div class="product-dial" id="product-dial">
               <div class="dial-dot"></div>
-              <div class="dial-center" id="dial-num">25</div>
+              <input class="dial-center" id="dial-num" type="text" inputmode="numeric" pattern="[0-9]*" value="25"
+                     aria-label="Product" autocomplete="off" spellcheck="false" maxlength="3">
             </div>
             <button class="lock-btn dial-lock" id="lock-total" aria-label="lock array total"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 018 0v3"></path></svg></button>
           </div>
@@ -787,6 +805,63 @@
       }, pairs[0]);
     }
 
+    // Middle of the factor-pair list (ordered by the top factor): 12 → 3 × 4, 36 → 6 × 6.
+    function medianPair(total) {
+      const pairs = factorPairs(total).sort((a, b) => a.x - b.x);
+      if (!pairs.length) return null;
+      return pairs[Math.floor((pairs.length - 1) / 2)];
+    }
+
+    // A typed product locks the total and builds its median factor pair.
+    function enterProduct(total) {
+      const pair = medianPair(total);
+      if (!pair) return false;
+      currentX = pair.x;
+      currentY = pair.y;
+      activeLock = 'total';
+      navigator.vibrate?.(10);
+      updateVisuals(true);
+      return true;
+    }
+
+    function setupProductEntry() {
+      const restore = () => { dialNum.value = currentX * currentY; };
+      const reject = () => {
+        dialNum.classList.remove('reject');
+        void dialNum.offsetWidth;
+        dialNum.classList.add('reject');
+        restore();
+      };
+      // Every tap selects the whole number, so typing replaces it
+      dialNum.addEventListener('focus', () => dialNum.select());
+      dialNum.addEventListener('mouseup', (e) => { e.preventDefault(); dialNum.select(); });
+      let typed = false;
+      dialNum.addEventListener('input', () => {
+        const digits = dialNum.value.replace(/\D/g, '').slice(0, 3);
+        if (digits !== dialNum.value) dialNum.value = digits;
+        typed = true;
+      });
+      // Commit once typing is finished (Enter, keypad ✓, or tapping away), not on every digit.
+      // Retyping the same product still counts: it locks and squares up the array.
+      const commit = () => {
+        if (!typed) return;
+        typed = false;
+        const digits = dialNum.value.replace(/\D/g, '');
+        if (digits === '') { restore(); return; }
+        if (!enterProduct(Number(digits))) reject();
+      };
+      dialNum.addEventListener('change', commit);
+      dialNum.addEventListener('blur', () => { commit(); restore(); });
+      dialNum.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        commit();
+        dialNum.blur();
+        // Close the shared Math Things number pad so it isn't left over the table
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      });
+    }
+
     function reshapeLockedTotal(xTarget, yTarget) {
       const total = currentX * currentY;
       const p = nearestPairFor(total, xTarget, yTarget);
@@ -898,7 +973,7 @@
       outX.textContent    = currentX;
       outY.textContent    = currentY;
       outProd.textContent = currentX * currentY;
-      dialNum.textContent = currentX * currentY;
+      if (document.activeElement !== dialNum) dialNum.value = currentX * currentY;
       equationBoard.classList.toggle('hidden', notationMode === 'off');
       if (notationMode === 'mul') {
         equationBoard.innerHTML = `<span id="out-x">${currentX}</span> × <span id="out-y">${currentY}</span> = <span id="out-prod">${currentX * currentY}</span>`;
@@ -1026,7 +1101,7 @@
     }
 
     document.addEventListener('keydown', (e) => {
-        if (isPivoting) return;
+        if (isPivoting || e.target === dialNum) return;
         let changed = false;
         if (activeLock === 'total') {
             const targetX = currentX + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
@@ -1085,6 +1160,7 @@
       };
 
       dial.addEventListener('pointerdown', (e) => {
+        if (e.target === dialNum) return;   // the center is for typing, the ring is for turning
         if (isPivoting || activeLock === 'total') return;
         dial.setPointerCapture(e.pointerId);
         lastAngle = angleFromEvent(e);
@@ -1114,7 +1190,8 @@
     setupRailDrag(stopY, document.getElementById('rail-y'), false);
     setupMarbleDrag();
     setupDialDrag();
-    
+    setupProductEntry();
+
     fitToViewport();
     window.addEventListener('resize', () => { fitToViewport(); updateVisuals(false); });
     window.addEventListener('orientationchange', () => setTimeout(() => { fitToViewport(); updateVisuals(false); }, 120));
