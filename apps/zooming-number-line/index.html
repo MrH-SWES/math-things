@@ -181,6 +181,23 @@
             return r.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
         }
 
+        // Marks come in steps of 1 and 5 of each place (…, 1, 5, 10, 50, 100, …).
+        // A step shows when its numbers fit side by side; it fades in over the last stretch.
+        const FONT_FINE = `600 13px ${FONT}`, FONT_BIG = `700 15px ${FONT}`;
+        function tickLevels() {
+            const vMax = Math.max(Math.abs(vOf(0)), Math.abs(vOf(W)), 1);
+            g.font = FONT_FINE;
+            const out = [];
+            let k = Math.floor(Math.log10(8 / S.s));
+            for (let guard = 0; guard < 40 && (out.length === 0 || out[out.length - 1].alpha < 1); guard++) {
+                const step = (guard % 2 === 0 ? 1 : 5) * Math.pow(10, k + Math.floor(guard / 2));
+                const room = Math.max(44, g.measureText(fmt(vMax, step)).width + 16);
+                const alpha = clamp((step * S.s - room) / (0.3 * room), 0, 1);
+                if (alpha > 0.01 || out.length) out.push({ step, alpha });
+            }
+            return out;
+        }
+
         // ── DRAW ──
         let needs = true;
         const request = () => { needs = true; };
@@ -235,40 +252,29 @@
             g.fillStyle = rail; g.fillRect(x0r, railY - 5, W - x0r, 12);
             g.shadowColor = 'transparent';
 
-            // Tick marks: labelled marks where there's room for a number; finer marks while they stay apart
-            const v0 = vOf(0), v1 = vOf(W);
-            const major = Math.pow(10, Math.ceil(Math.log10(Math.max(1e-9, 96 / S.s))));
-            const minor = major / 10, mid = major / 2;
-            g.fillStyle = 'rgba(29,29,31,0.55)';
-            if (minor * S.s >= 7) {
-                const k0 = Math.ceil(v0 / minor - 1e-9), k1 = Math.floor(v1 / minor + 1e-9);
-                for (let k = k0; k <= k1; k++) {
-                    const v = k * minor; if (v < -1e-12) continue;
-                    const isMid = Math.abs(v / mid - Math.round(v / mid)) < 1e-6;
-                    const h = isMid ? 14 : 8;
-                    g.fillRect(Math.round(xOf(v)) - 0.75, railY - 5 - h, 1.5, h);
-                }
-            }
-            g.font = `600 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'top';
-            const k0 = Math.ceil(v0 / major - 1e-9), k1 = Math.floor(v1 / major + 1e-9);
+            // Tick marks: every mark carries its number. A finer set of marks only fades in
+            // once its numbers have room, so there is never an unlabelled mark on the line.
+            const lv = tickLevels();
+            const base = lv[0], P = Math.pow(10, Math.floor(Math.log10(base.step) + 1e-9));
+            g.textAlign = 'center'; g.textBaseline = 'top';
+            const k0 = Math.ceil(vOf(0) / base.step - 1e-9), k1 = Math.floor(vOf(W) / base.step + 1e-9);
             for (let k = k0; k <= k1; k++) {
-                const v = k * major; if (v < -1e-12) continue;
-                const x = Math.round(xOf(v));
-                g.fillStyle = 'rgba(29,29,31,0.8)';
-                g.fillRect(x - 1, railY - 5 - 24, 2, 24);
-                g.fillStyle = '#3A3D42';
-                g.fillText(fmt(v, major), x, railY + 16);
+                const v = k * base.step; if (v < -1e-12) continue;
+                let alpha = base.alpha;
+                for (const l of lv) if (Math.abs(v / l.step - Math.round(v / l.step)) < 1e-6) alpha = Math.max(alpha, l.alpha);
+                if (alpha <= 0.01) continue;
+                const big = Math.abs(v / (10 * P) - Math.round(v / (10 * P))) < 1e-6;
+                const half = !big && Math.abs(v / (5 * P) - Math.round(v / (5 * P))) < 1e-6;
+                const x = Math.round(xOf(v)), h = big ? 24 : half ? 16 : 10;
+                g.globalAlpha = alpha;
+                g.fillStyle = big ? 'rgba(29,29,31,0.8)' : 'rgba(29,29,31,0.55)';
+                g.fillRect(x - (big ? 1 : 0.75), railY - 5 - h, big ? 2 : 1.5, h);
+                g.font = big ? FONT_BIG : FONT_FINE;
+                g.fillStyle = big ? '#2E3136' : '#55585E';
+                const t = fmt(v, base.step);                                  // 1,844 not 1,844.0; 1,843.9 not 1,843.90
+                g.fillText(t.includes('.') ? t.replace(/\.?0+$/, '') : t, x, railY + 16);
             }
-            // When the labelled marks are far apart, the halfway marks get a quieter number too
-            if (major * S.s >= 360) {
-                g.font = `400 14px ${FONT}`; g.fillStyle = '#86868B';
-                const m0 = Math.ceil(v0 / mid - 1e-9), m1 = Math.floor(v1 / mid + 1e-9);
-                for (let k = m0; k <= m1; k++) {
-                    if (k % 2 === 0) continue;
-                    const v = k * mid; if (v < 0) continue;
-                    g.fillText(fmt(v, mid), Math.round(xOf(v)), railY + 16);
-                }
-            }
+            g.globalAlpha = 1;
             // Zero, the start of the line and of the wall, stays bold whenever it is in view
             if (xOf(0) > -40 && xOf(0) < W + 40) {
                 g.fillStyle = '#1D1D1F'; g.fillRect(Math.round(xOf(0)) - 1.5, railY - 5 - 30, 3, 30);
@@ -390,8 +396,8 @@
             if (!drag) return;
             if (drag.kind === 'bead') {
                 // The bead snaps to the finest marks in view
-                const major = Math.pow(10, Math.ceil(Math.log10(Math.max(1e-9, 96 / S.s))));
-                const step = major / 10 * S.s >= 7 ? major / 10 : major;
+                const lv = tickLevels();                       // the finest marks that are clearly showing
+                const step = (lv.find(l => l.alpha >= 0.5) || lv[lv.length - 1]).step;
                 setValue(clamp(Math.round(vOf(e.clientX) / step) * step, 0, MAX_VALUE), false);
             } else {
                 canvas.style.cursor = 'grabbing';
