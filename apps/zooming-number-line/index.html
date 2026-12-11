@@ -9,9 +9,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;800;900&display=swap" rel="stylesheet">
     <style>
-        /* On the Volume Space plane (showroom, glass header, aluminum rail, metal bead), drawn on a 2D
-           canvas in double precision so the line stays steady from millions down to thousandths.
-           The wall IS the reference object: its height uses the line's own scale, painted by place. */
+        /* Built in Volume Space (same renderer, light, materials and view direction as Division
+           Architect 3D, Fair Share and Bar Model 3D). The wall IS the reference object: its height uses
+           the line's own scale, painted by place.
+           Steady from millions to thousandths: the camera never moves. Every frame the numbers are worked
+           out in double precision and the world is rebuilt around the middle of the screen, so the
+           graphics card only ever sees small, comfortable positions. Numerals ride on an HTML layer. */
         :root {
             --glass: rgba(247,246,243,0.82);
             --text-main: #1D1D1F;
@@ -32,7 +35,30 @@
             -webkit-font-smoothing: antialiased;
             touch-action: none;
         }
-        #wall { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+        #stage { position: fixed; inset: 0; }
+        #stage canvas { display: block; outline: none; }
+        #marks { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+        #marks span {
+            position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: nowrap;
+            font: 600 13px 'Lexend', system-ui, sans-serif; color: #55585E; will-change: transform;
+        }
+        #marks span.big { font: 700 15px 'Lexend', system-ui, sans-serif; color: #2E3136; }
+        #marks .height {
+            font: 700 13px 'Lexend', system-ui, sans-serif; padding: 3px 7px; border-radius: 7px;
+            background: rgba(255,255,255,0.8); transform: translateY(-50%);
+        }
+        .flag {
+            position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none;
+            font: 800 17px 'Lexend', system-ui, sans-serif; color: #fff; white-space: nowrap;
+            padding: 5px 12px 4px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+        }
+        .flag::after {
+            content: ''; position: absolute; left: var(--tip, 50%); bottom: -7px; margin-left: -6px;
+            border: 6px solid transparent; border-top: 7px solid var(--flag); border-bottom: 0;
+        }
+        .flag.dark { color: #3A2E00; }
+        .edge-arrow { position: fixed; left: 0; top: 0; z-index: 6; width: 0; height: 0; pointer-events: none;
+            border-top: 11px solid transparent; border-bottom: 11px solid transparent; }
 
         header {
             position: fixed; top: 0; left: 0; right: 0; height: 64px; z-index: 20;
@@ -106,9 +132,20 @@
             footer { display: none; }
         }
     </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+    }
+    </script>
 </head>
 <body>
-    <canvas id="wall" role="img" aria-label="A number line along the floor of a wall painted in place-value stripes"></canvas>
+    <div id="stage" role="img" aria-label="A number line along the floor of a wall painted in place-value stripes"></div>
+    <div id="marks" aria-hidden="true"></div>
+    <div class="flag" id="flag" aria-hidden="true"></div>
+    <div class="edge-arrow" id="edgeArrow" aria-hidden="true" hidden></div>
 
     <header>
         <div class="logo">Math Things<span class="logo-bead"></span></div>
@@ -136,8 +173,11 @@
     </footer>
 
     <script type="module">
+        import * as THREE from 'three';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
         import { PLACE_COLORS, placeInk } from '../../math-things-place-value.js';
 
+        const V3 = THREE.Vector3;
         const $ = id => document.getElementById(id);
         const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
         const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -146,33 +186,177 @@
         const P_MIN = -3, P_MAX = 6;
         const H_MIN = 0.012, H_MAX = 1.2e7;          // how much wall height may be in view, in number units
         const MAX_VALUE = 9999999;
+        const VIEW_DIR = new V3(0, 0.1, 1).normalize();   // Volume Space's one view direction
+        const PPW = 80;                                   // about 80 screen pixels per world unit at the wall
 
-        // ── VIEW ── one continuous line. cx = the number at the middle of the screen; s = pixels per unit.
+        // ── THE ROOM ── (screen-aligned: X right, Y up, Z toward the viewer)
+        // The wall's face is the plane z = 0; height 0 is y = 0. The rail lies on the floor in front of it.
+        // The rail is a round aluminum rod at height 0, held a little in front of the wall; the bead is threaded on it.
+        const ROD_R = 0.06, RAIL_Y = 0, RAIL_Z = 0.25, BEAD_R = 0.2, TICK_Y0 = ROD_R + 0.01;
+        const FLOOR_Y = -BEAD_R - 0.07;                                       // the rod floats just above the floor
+
+        // ── VIEW ── one continuous line. cx = the number at the middle of the screen; s = pixels per unit (at the wall).
         // The wall's height uses the same scale: a height of 10 is exactly as tall as ten units of line are long.
         const S = { value: 1844, cx: 1844, s: 1, heights: false };
-        const canvas = $('wall'), g = canvas.getContext('2d');
-        let W = 0, Hpx = 0, dpr = 1, railY = 0, topY = 0;
-
-        function layout() {
-            dpr = Math.min(2, window.devicePixelRatio || 1);
-            W = window.innerWidth; Hpx = window.innerHeight;
-            canvas.width = Math.round(W * dpr); canvas.height = Math.round(Hpx * dpr);
-            const foot = document.querySelector('footer');
-            const footH = foot && getComputedStyle(foot).display !== 'none' ? foot.getBoundingClientRect().height : 0;
-            railY = Hpx - footH - Math.max(76, Math.min(104, Hpx * 0.12));  // room under the rail for (tilted) labels
-            topY = 0;                                                          // the wall runs up behind the glass header
-        }
-        const viewHeight = () => (railY - topY) / S.s;                         // units of wall height in view
-        const xOf = v => (v - S.cx) * S.s + W / 2;
+        let W = 0, Hpx = 0, railY = 0, ppwWall = PPW, ppwRail = PPW, wallPx = 1, yTopW = 1, halfWW = 10;
+        const viewHeight = () => wallPx / S.s;                                // units of wall height in view
+        const xOf = v => (v - S.cx) * S.s + W / 2;                            // screen x of a number on the line
         const vOf = x => (x - W / 2) / S.s + S.cx;
+        const kW = () => S.s / ppwWall;                                       // world units per number unit
+        // Screen px → world x at the wall or at the rail's depth (so the bead sits exactly over its mark)
+        const wx = (px, ppw) => clamp((px - W / 2) / ppw, -1e4, 1e4);
 
-        // ── COLOURS ── the wall is a soft tint of each place's colour; the line's own marks stay neutral
+        // ── RENDERER ── (Volume Space's)
+        const stage = $('stage');
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setClearColor(0x000000, 0);
+        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.NeutralToneMapping;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        stage.appendChild(renderer.domElement);
+        const canvas = renderer.domElement;
+
+        const scene = new THREE.Scene();
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environmentIntensity = 0.36;
+        scene.add(new THREE.HemisphereLight(0xffffff, 0xd6cfc4, 0.5));
+        const sun = new THREE.DirectionalLight(0xfff8ee, 0.95);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 1024);
+        sun.shadow.bias = -0.0004;
+        sun.shadow.normalBias = 0.01;
+        scene.add(sun, sun.target);
+
+        // The camera never moves while you zoom: the world is rescaled in front of it instead
+        const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+        const raycaster = new THREE.Raycaster();
+
+        // ── MATERIALS ──
         const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
         const WALL_BASE = [243, 241, 237];
         const tint = (hex, k) => { const c = hexToRgb(hex); return `rgb(${c.map((v, i) => Math.round(WALL_BASE[i] + (v - WALL_BASE[i]) * k)).join(',')})`; };
-        const BAND = {}, BAND_EDGE = {};
-        for (let p = P_MIN; p <= P_MAX; p++) { BAND[p] = tint(PLACE_COLORS[p], 0.36); BAND_EDGE[p] = tint(PLACE_COLORS[p], 0.7); }
+        // Matte paint, lifted a little so the stripes read as their swatch colours under the showroom light
+        const paint = css => new THREE.MeshStandardMaterial({ color: new THREE.Color(css), emissive: new THREE.Color(css), emissiveIntensity: 0.3, roughness: 0.9, metalness: 0 });
+        const aluminumMat = new THREE.MeshPhysicalMaterial({ color: 0xE3E5E9, metalness: 0.55, roughness: 0.34, anisotropy: 0.7, clearcoat: 0.4, clearcoatRoughness: 0.3 });
+        const metalMat = new THREE.MeshPhysicalMaterial({ color: 0xC4C6CB, metalness: 1, roughness: 0.3, anisotropy: 0.6 });
+
+        // ── THE WALL ── one painted stripe per place, from the floor (height 0) upward.
+        // Each stripe is ten times taller than the one below, so the stripe that fills the view names the zoom.
+        const unitBox = new THREE.BoxGeometry(1, 1, 1);
         const placeOf = v => v <= 0 ? null : clamp(Math.floor(Math.log10(v) + 1e-12), P_MIN, P_MAX);
+        const bands = {}, seams = {};
+        for (let p = P_MIN; p <= P_MAX; p++) {
+            const b = new THREE.Mesh(unitBox, paint(tint(PLACE_COLORS[p], 0.36)));
+            b.receiveShadow = true; b.position.z = -0.03; b.scale.z = 0.06;
+            const sm = new THREE.Mesh(unitBox, paint(tint(PLACE_COLORS[p], 0.7)));   // the seam where this place begins
+            sm.position.z = 0.001; sm.scale.z = 0.004; sm.receiveShadow = true;
+            bands[p] = b; seams[p] = sm; scene.add(b, sm);
+        }
+        const skirting = new THREE.Mesh(unitBox, paint('#ECE9E3'));            // the strip of wall below height 0, behind the rail
+        skirting.receiveShadow = true; skirting.position.set(0, (FLOOR_Y + 0) / 2, -0.03); skirting.scale.set(1, -FLOOR_Y, 0.06);
+        scene.add(skirting);
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.12 }));   // the showroom floor only catches shadows
+        floor.rotation.x = -Math.PI / 2; floor.position.set(0, FLOOR_Y, 20); floor.receiveShadow = true;
+        scene.add(floor);
+
+        // ── THE RAIL ── brushed aluminum lying along the floor; it starts at zero and never ends
+        let rail = null, railLen = 0;
+        function buildRail(len) {
+            if (rail) { scene.remove(rail); rail.geometry.dispose(); }
+            railLen = len;
+            rail = new THREE.Mesh(new THREE.CapsuleGeometry(ROD_R, len, 8, 32), aluminumMat);
+            rail.rotation.z = Math.PI / 2;                                    // lying along the line, its rounded end at zero
+            rail.castShadow = true; rail.receiveShadow = true;
+            rail.position.set(0, RAIL_Y, RAIL_Z);
+            scene.add(rail);
+        }
+
+        // ── THE BEAD ── a polished metal bead threaded on the rail
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(BEAD_R, 48, 32), metalMat);
+        bead.castShadow = true; bead.position.set(0, RAIL_Y, RAIL_Z);
+        bead.scale.set(1, 1, 1);
+        scene.add(bead);
+
+        // ── TICK MARKS ── inked on the wall, one instanced mesh; each mark has its own opacity for fading in
+        const MAX_TICKS = 700;
+        const tickMat = new THREE.MeshBasicMaterial({ color: 0x1D1D1F, transparent: true, depthWrite: false, toneMapped: false });
+        tickMat.onBeforeCompile = (sh) => {
+            sh.vertexShader = sh.vertexShader
+                .replace('#include <common>', '#include <common>\nattribute float aAlpha;\nvarying float vAlpha;')
+                .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpha = aAlpha;');
+            sh.fragmentShader = sh.fragmentShader
+                .replace('#include <common>', '#include <common>\nvarying float vAlpha;')
+                .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vAlpha;');
+        };
+        const ticks = new THREE.InstancedMesh(unitBox, tickMat, MAX_TICKS);
+        const tickAlpha = new THREE.InstancedBufferAttribute(new Float32Array(MAX_TICKS), 1);
+        tickAlpha.setUsage(THREE.DynamicDrawUsage);
+        ticks.geometry = unitBox.clone();
+        ticks.geometry.setAttribute('aAlpha', tickAlpha);
+        ticks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        ticks.frustumCulled = false;
+        ticks.renderOrder = 2;
+        scene.add(ticks);
+        const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P3 = new V3(), S3 = new V3();
+        let nTicks = 0;
+        function addTick(xw, hw, ww, a) {
+            if (nTicks >= MAX_TICKS) return;
+            M4.compose(P3.set(xw, TICK_Y0 + hw / 2, 0.006), Q, S3.set(ww, hw, 0.008));
+            ticks.setMatrixAt(nTicks, M4);
+            tickAlpha.array[nTicks] = a;
+            nTicks++;
+        }
+
+        // ── HTML NUMERALS ── a pool of labels kept in step with the marks
+        const marksEl = $('marks'), flagEl = $('flag'), arrowEl = $('edgeArrow');
+        const labelPool = [], heightPool = [];
+        function poolItem(pool, i, cls) {
+            while (pool.length <= i) { const el = document.createElement('span'); if (cls) el.className = cls; marksEl.appendChild(el); pool.push({ el, t: '', cls: cls || '', css: '' }); }
+            return pool[i];
+        }
+        function setItem(it, text, cls, css) {
+            if (it.t !== text) { it.el.textContent = text; it.t = text; }
+            if (it.cls !== cls) { it.el.className = cls; it.cls = cls; }
+            if (it.css !== css) { it.el.style.cssText = css; it.css = css; }
+        }
+        const measure = document.createElement('canvas').getContext('2d');
+
+        // ── LAYOUT ── place the fixed camera so height 0 sits on the floor line, low on the screen
+        const v = new V3();
+        const toScreen = (x, y, z) => { v.set(x, y, z).project(camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * Hpx }; };
+        function layout() {
+            W = window.innerWidth; Hpx = window.innerHeight;
+            renderer.setSize(W, Hpx);
+            const foot = document.querySelector('footer');
+            const footH = foot && getComputedStyle(foot).display !== 'none' ? foot.getBoundingClientRect().height : 0;
+            railY = Hpx - footH - Math.max(76, Math.min(104, Hpx * 0.12));  // room under the rail for (tilted) numerals
+            const D = Hpx / (2 * PPW * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+            camera.aspect = W / Hpx;
+            camera.position.copy(VIEW_DIR).multiplyScalar(D);
+            camera.lookAt(0, 0, 0);
+            camera.setViewOffset(W, Hpx, 0, Hpx / 2 - railY, W, Hpx);     // shift the picture, not the camera: walls stay upright
+            camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+            ppwWall = toScreen(1, TICK_Y0, 0).x - W / 2;
+            ppwRail = toScreen(1, RAIL_Y, RAIL_Z).x - W / 2;
+            raycaster.setFromCamera(new THREE.Vector2(0, 1), camera);
+            const hit = raycaster.ray.intersectPlane(new THREE.Plane(new V3(0, 0, 1), 0), new V3());
+            yTopW = hit ? hit.y : 8;
+            wallPx = yTopW * ppwWall;
+            halfWW = W / 2 / ppwWall + 1.5;
+            for (const p in bands) { bands[p].scale.x = halfWW * 2; seams[p].scale.x = halfWW * 2; }
+            skirting.scale.x = halfWW * 2;
+            floor.scale.set(halfWW * 4, 60, 1);
+            buildRail(halfWW * 2 + 3);
+            // Soft daylight from the front, high and to the left, as in the other Volume Space rooms
+            sun.target.position.set(0, 0.5, 0);
+            sun.position.set(0, 0.5, 0).add(new V3(-5, 9, 30).setLength(30));
+            const sc = sun.shadow.camera;
+            sc.left = -halfWW - 1; sc.right = halfWW + 1; sc.top = yTopW + 2; sc.bottom = -yTopW - 2; sc.near = 1; sc.far = 70;
+            sc.updateProjectionMatrix(); sun.target.updateMatrixWorld();
+        }
 
         function fmt(v, step) {
             const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
@@ -184,12 +368,12 @@
         // Marks come in steps of 1 and 5 of each place (…, 1, 5, 10, 50, 100, …).
         // A step shows once its numbers fit, tilted if need be; it fades in over the last stretch.
         // Numbers lie flat when there's room and tilt up (to TILT_MAX) as the marks crowd together.
-        const FONT_FINE = `600 13px ${FONT}`, FONT_BIG = `700 15px ${FONT}`;
+        const FONT_FINE = `600 13px ${FONT}`;
         const TILT_MAX = 45 * Math.PI / 180, LINE_ROOM = 24;                  // text height + gap, across the slant
         const ROOM_TILTED = Math.max(32, LINE_ROOM / Math.sin(TILT_MAX));
         const flatRoom = step => {
-            g.font = FONT_FINE;
-            return Math.max(44, g.measureText(fmt(Math.max(Math.abs(vOf(0)), Math.abs(vOf(W)), 1), step)).width + 16);
+            measure.font = FONT_FINE;
+            return Math.max(44, measure.measureText(fmt(Math.max(Math.abs(vOf(0)), Math.abs(vOf(W)), 1), step)).width + 16);
         };
         function tickLevels() {
             const out = [];
@@ -203,59 +387,40 @@
         }
         let tilt = 0;                                                         // eased toward its target each frame
 
-        // ── DRAW ──
+        // ── BUILD THE FRAME ── everything is placed from double-precision numbers, relative to the screen's middle
         let needs = true;
         const request = () => { needs = true; };
         function draw() {
-            g.setTransform(dpr, 0, 0, dpr, 0, 0);
-            g.clearRect(0, 0, W, Hpx);
+            const k = kW();
 
-            // The wall: one stripe per place, from the floor (height 0, the rail) upward.
-            // Each stripe is ten times taller than the one below, so the stripe that fills the view names the zoom.
+            // The wall
             for (let p = P_MIN; p <= P_MAX; p++) {
-                const lo = p === P_MIN ? 0 : Math.pow(10, p), hi = p === P_MAX ? Infinity : Math.pow(10, p + 1);
-                const yLo = railY - lo * S.s, yHi = hi === Infinity ? topY : railY - hi * S.s;
-                const top = Math.max(topY, yHi), bottom = Math.min(railY, yLo);
-                if (bottom - top < 0.1) continue;
-                g.fillStyle = BAND[p];
-                g.fillRect(0, top, W, bottom - top);
-                if (hi !== Infinity && yHi > topY + 0.5 && yHi < railY) {          // the seam where the next place begins
-                    g.fillStyle = BAND_EDGE[p + 1];
-                    g.fillRect(0, yHi - 0.75, W, 1.5);
-                }
+                const lo = p === P_MIN ? 0 : Math.pow(10, p) * k, hi = p === P_MAX ? Infinity : Math.pow(10, p + 1) * k;
+                const bottom = lo, top = Math.min(hi, yTopW + 0.6);
+                const b = bands[p];
+                b.visible = top - bottom > 1e-5 && bottom < yTopW + 0.6;
+                if (b.visible) { b.scale.y = top - bottom; b.position.y = (top + bottom) / 2; }
+                const sm = seams[p], ys = Math.pow(10, p) * k;
+                sm.visible = p > P_MIN && ys > 0.02 && ys < yTopW + 0.3;
+                if (sm.visible) { sm.scale.y = 1.5 / ppwWall; sm.position.y = ys; }
             }
-            // A soft sheen so the wall reads as a surface, not a chart
-            const sheen = g.createLinearGradient(0, topY, 0, railY);
-            sheen.addColorStop(0, 'rgba(255,255,255,0.18)'); sheen.addColorStop(0.6, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(0,0,0,0.035)');
-            g.fillStyle = sheen; g.fillRect(0, topY, W, railY - topY);
 
             // Heights where the colours change (teacher toggle)
+            let nh = 0;
             if (S.heights) {
-                g.font = `700 13px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';
                 for (let p = P_MIN + 1; p <= P_MAX; p++) {
-                    const y = railY - Math.pow(10, p) * S.s;
-                    if (y < topY + 70 || y > railY - 12) continue;
-                    const lab = Math.pow(10, p).toLocaleString('en-US', { maximumFractionDigits: 3 });
-                    const tw = g.measureText(lab).width;
-                    g.fillStyle = 'rgba(255,255,255,0.8)';
-                    roundRect(10, y - 11, tw + 14, 22, 7); g.fill();
-                    g.fillStyle = placeInk(p);
-                    g.fillText(lab, 17, y + 0.5);
+                    const y = toScreen(0, Math.pow(10, p) * k, 0).y;
+                    if (y < 70 || y > railY - 12) continue;
+                    const it = poolItem(heightPool, nh++, 'height');
+                    setItem(it, Math.pow(10, p).toLocaleString('en-US', { maximumFractionDigits: 3 }), 'height',
+                        `transform:translate(10px,${y.toFixed(1)}px) translateY(-50%);color:${placeInk(p)}`);
                 }
             }
+            for (let i = nh; i < heightPool.length; i++) setItem(heightPool[i], heightPool[i].t, 'height', 'display:none');
 
-            // The floor below the rail: plain showroom, where the line's numbers sit
-            const floor = g.createLinearGradient(0, railY, 0, Hpx);
-            floor.addColorStop(0, '#F1EFEA'); floor.addColorStop(1, '#E9E5DE');
-            g.fillStyle = floor; g.fillRect(0, railY, W, Hpx - railY);
-
-            // The rail: brushed aluminum, lying along the floor line
-            const rail = g.createLinearGradient(0, railY - 5, 0, railY + 7);
-            rail.addColorStop(0, '#F4F5F7'); rail.addColorStop(0.45, '#C9CCD2'); rail.addColorStop(1, '#9EA2A9');
-            g.shadowColor = 'rgba(40,30,20,0.18)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
-            const x0r = Math.max(0, xOf(0));                                    // the line starts at zero
-            g.fillStyle = rail; g.fillRect(x0r, railY - 5, W - x0r, 12);
-            g.shadowColor = 'transparent';
+            // The rail starts at zero
+            const x0 = xOf(0);
+            rail.position.x = Math.max(wx(x0, ppwRail), -halfWW - 1) + railLen / 2 + ROD_R;
 
             // Tick marks: every mark carries its number. A finer set of marks only fades in
             // once its numbers have room, so there is never an unlabelled mark on the line.
@@ -266,80 +431,65 @@
             const want = slant(base);                                         // a set fading in tilts every number to make room
             if (Math.abs(want - tilt) > 0.002) { tilt += (want - tilt) * 0.3; request(); } else tilt = want;
             const lean = Math.min(1, tilt / (20 * Math.PI / 180));            // 0 = centred under the mark, 1 = ends at the mark
-            g.textAlign = 'center'; g.textBaseline = 'middle';
-            const k0 = Math.ceil(vOf(0) / base.step - 1e-9), k1 = Math.floor(vOf(W) / base.step + 1e-9);
-            for (let k = k0; k <= k1; k++) {
-                const v = k * base.step; if (v < -1e-12) continue;
+            const rot = `rotate(${(-tilt).toFixed(4)}rad) translate(${(-50 * (1 + lean)).toFixed(1)}%,-50%)`;
+            nTicks = 0;
+            let nl = 0;
+            const k0 = Math.ceil(vOf(-20) / base.step - 1e-9), k1 = Math.floor(vOf(W + 20) / base.step + 1e-9);
+            for (let kk = k0; kk <= k1; kk++) {
+                const val = kk * base.step; if (val < -1e-12) continue;
                 let alpha = base.alpha;
-                for (const l of lv) if (Math.abs(v / l.step - Math.round(v / l.step)) < 1e-6) alpha = Math.max(alpha, l.alpha);
+                for (const l of lv) if (Math.abs(val / l.step - Math.round(val / l.step)) < 1e-6) alpha = Math.max(alpha, l.alpha);
                 if (alpha <= 0.01) continue;
-                const big = Math.abs(v / (10 * P) - Math.round(v / (10 * P))) < 1e-6;
-                const half = !big && Math.abs(v / (5 * P) - Math.round(v / (5 * P))) < 1e-6;
-                const x = Math.round(xOf(v)), h = big ? 24 : half ? 16 : 10;
-                g.globalAlpha = alpha;
-                g.fillStyle = big ? 'rgba(29,29,31,0.8)' : 'rgba(29,29,31,0.55)';
-                g.fillRect(x - (big ? 1 : 0.75), railY - 5 - h, big ? 2 : 1.5, h);
-                g.font = big ? FONT_BIG : FONT_FINE;
-                g.fillStyle = big ? '#2E3136' : '#55585E';
-                let t = fmt(v, base.step);                                    // 1,844 not 1,844.0; 1,843.9 not 1,843.90
+                const big = Math.abs(val / (10 * P) - Math.round(val / (10 * P))) < 1e-6;
+                const half = !big && Math.abs(val / (5 * P) - Math.round(val / (5 * P))) < 1e-6;
+                const x = xOf(val), h = big ? 24 : half ? 16 : 10;
+                addTick(wx(x, ppwWall), h / ppwWall, (big ? 2 : 1.5) / ppwWall, alpha * (big ? 0.8 : 0.55));
+                let t = fmt(val, base.step);                                  // 1,844 not 1,844.0; 1,843.9 not 1,843.90
                 if (t.includes('.')) t = t.replace(/\.?0+$/, '');
-                const tw = g.measureText(t).width;
-                g.save(); g.translate(x, railY + 23); g.rotate(-tilt);
-                g.fillText(t, -tw / 2 * lean, 0);
-                g.restore();
+                setItem(poolItem(labelPool, nl++), t, big ? 'big' : '',
+                    `transform:translate(${x.toFixed(1)}px,${(railY + 31).toFixed(1)}px) ${rot};opacity:${alpha.toFixed(3)}`);
             }
-            g.globalAlpha = 1;
+            for (let i = nl; i < labelPool.length; i++) setItem(labelPool[i], labelPool[i].t, '', 'display:none');
             // Zero, the start of the line and of the wall, stays bold whenever it is in view
-            if (xOf(0) > -40 && xOf(0) < W + 40) {
-                g.fillStyle = '#1D1D1F'; g.fillRect(Math.round(xOf(0)) - 1.5, railY - 5 - 30, 3, 30);
+            if (x0 > -40 && x0 < W + 40) addTick(wx(x0, ppwWall), 30 / ppwWall, 3 / ppwWall, 1);
+            ticks.count = nTicks;
+            ticks.instanceMatrix.needsUpdate = true;
+            tickAlpha.needsUpdate = true;
+
+            // The number: the bead on the rail, with its value on a flag in its biggest place's colour
+            const bx = xOf(S.value), onScreen = bx > -30 && bx < W + 30;
+            bead.visible = onScreen;
+            if (onScreen) {
+                bead.position.x = wx(bx, ppwRail);
+                bead.scale.setScalar(beadHover || (drag && drag.kind === 'bead') ? 1.15 : 1);
+                const top = toScreen(bead.position.x, RAIL_Y + BEAD_R * bead.scale.x, RAIL_Z);
+                const col = flagColor(S.value), txt = valueText(S.value);
+                if (flagEl.textContent !== txt) flagEl.textContent = txt;
+                const fw = flagEl.offsetWidth, fx = clamp(top.x - fw / 2, 8, W - fw - 8);
+                flagEl.style.cssText = `transform:translate(${fx.toFixed(1)}px,${(top.y - 16 - flagEl.offsetHeight).toFixed(1)}px);background:${col};--flag:${col};--tip:${(top.x - fx).toFixed(1)}px`;
+                flagEl.classList.toggle('dark', placeOf(S.value) === 2);
+                arrowEl.hidden = true;
+            } else {
+                flagEl.style.display = 'none';
+                const col = flagColor(S.value), left = bx < 0, ay = railY - 40;
+                arrowEl.hidden = false;
+                arrowEl.style.cssText = left
+                    ? `transform:translate(12px,${ay - 11}px);border-right:18px solid ${col}`
+                    : `transform:translate(${W - 30}px,${ay - 11}px);border-left:18px solid ${col}`;
             }
 
-            // The number: a metal bead on the rail, with its value on a flag in its biggest place's colour
-            const bx = xOf(S.value);
-            if (bx > -30 && bx < W + 30) drawBead(bx, railY + 1);
-            else drawOffscreen(bx < 0 ? -1 : 1);
+            renderer.render(scene, camera);
             announceZoom();
         }
-        function roundRect(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
         function valueText(v) { return v.toLocaleString('en-US', { maximumFractionDigits: 4 }); }
         function flagColor(v) { const p = placeOf(v); return p === null ? '#86868B' : PLACE_COLORS[p]; }
-        function drawBead(x, y) {
-            const r = beadHover || (drag && drag.kind === 'bead') ? 15 : 13;
-            g.shadowColor = 'rgba(30,20,10,0.28)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
-            const grd = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-            grd.addColorStop(0, '#FFFFFF'); grd.addColorStop(0.35, '#DADCE0'); grd.addColorStop(0.75, '#A7ABB2'); grd.addColorStop(1, '#8A8E95');
-            g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-            g.shadowColor = 'transparent';
-            // the flag
-            const txt = valueText(S.value);
-            g.font = `800 17px ${FONT}`;
-            const tw = g.measureText(txt).width, fw = tw + 24, fh = 32, fy = y - r - 16 - fh;
-            const fx = clamp(x - fw / 2, 8, W - fw - 8);
-            g.fillStyle = flagColor(S.value);
-            g.shadowColor = 'rgba(0,0,0,0.18)'; g.shadowBlur = 12; g.shadowOffsetY = 4;
-            roundRect(fx, fy, fw, fh, 10); g.fill();
-            g.shadowColor = 'transparent';
-            g.beginPath(); g.moveTo(x - 6, fy + fh); g.lineTo(x + 6, fy + fh); g.lineTo(x, fy + fh + 7); g.closePath(); g.fill();
-            g.fillStyle = placeOf(S.value) === 2 ? '#3A2E00' : '#FFFFFF';
-            g.textAlign = 'center'; g.textBaseline = 'middle';
-            g.fillText(txt, fx + fw / 2, fy + fh / 2 + 1);
-        }
-        // When the number is off screen, a small flag at that edge points to it
-        function drawOffscreen(dir) {
-            const x = dir < 0 ? 22 : W - 22, y = railY - 40;
-            g.fillStyle = flagColor(S.value);
-            g.beginPath();
-            if (dir < 0) { g.moveTo(x - 10, y); g.lineTo(x + 8, y - 11); g.lineTo(x + 8, y + 11); }
-            else { g.moveTo(x + 10, y); g.lineTo(x - 8, y - 11); g.lineTo(x - 8, y + 11); }
-            g.closePath(); g.fill();
-        }
 
         // ── ZOOM & PAN ──
         // Zoom always pivots on the floor (the rail stays put) and, sideways, on a chosen point.
         function zoomAt(factor, x) {
             const target = clamp(viewHeight() / factor, H_MIN, H_MAX);
             const v = vOf(x);
-            S.s = (railY - topY) / target;
+            S.s = wallPx / target;
             S.cx = v - (x - W / 2) / S.s;
             keepInBounds();
             request();
@@ -376,7 +526,7 @@
         // ── POINTERS ── drag the bead to move the number; drag the wall to slide along the line; pinch or scroll to zoom
         const pointers = new Map();
         let drag = null, beadHover = false, pinch = null;
-        const nearBead = (x, y) => Math.hypot(x - xOf(S.value), y - (railY + 1)) < 30 || (Math.abs(x - xOf(S.value)) < 60 && y > railY - 80 && y < railY - 20);
+        const nearBead = (x, y) => Math.hypot(x - xOf(S.value), y - railY) < 30 || (Math.abs(x - xOf(S.value)) < 60 && y > railY - 80 && y < railY - 20);
         canvas.addEventListener('pointerdown', (e) => {
             canvas.setPointerCapture(e.pointerId);
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -409,8 +559,8 @@
             }
             if (!drag) return;
             if (drag.kind === 'bead') {
-                // The bead snaps to the finest marks in view
-                const lv = tickLevels();                       // the finest marks that are clearly showing
+                // The bead snaps to the finest marks that are clearly showing
+                const lv = tickLevels();
                 const step = (lv.find(l => l.alpha >= 0.5) || lv[lv.length - 1]).step;
                 setValue(clamp(Math.round(vOf(e.clientX) / step) * step, 0, MAX_VALUE), false);
             } else {
@@ -490,11 +640,11 @@
             }
             if (needs) { needs = false; draw(); }
         }
-        window.addEventListener('resize', () => { const Hv = viewHeight(); layout(); S.s = (railY - topY) / Hv; request(); });
+        window.addEventListener('resize', () => { const Hv = viewHeight(); layout(); S.s = wallPx / Hv; request(); });
 
         // ── BOOT ── start at the ones: about ten units of wall in view, centred on the number
         layout();
-        S.s = (railY - topY) / 10.5;
+        S.s = wallPx / 10.5;
         S.cx = S.value;
         if (document.fonts) await Promise.race([document.fonts.load(`800 17px Lexend`), new Promise(r => setTimeout(r, 1500))]);
         request();
