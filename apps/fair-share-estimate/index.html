@@ -129,6 +129,8 @@
         /* The place being worked lights up, in the open bin's colour */
         .lad .stripe { z-index: 0; padding: 0; border-radius: 0.3em; margin: -0.1em 0; background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); transition: opacity .3s; }
         .lad .new { animation: rec-pop .5s var(--spring) both; }
+        /* A count lifting off the pieces and flying to the slate */
+        .chip { position: fixed; z-index: 40; pointer-events: none; font-family: 'Lexend', system-ui, sans-serif; font-weight: 900; line-height: 1; padding: 0.08em 0.24em; border-radius: 0.24em; background: rgba(255,255,255,.88); box-shadow: 0 4px 14px rgba(0,0,0,.16); }
         /* Bring down: the next digit pulses and a dashed arrow runs from it to where it lands */
         .lad .hint { animation: rec-hint 1.15s ease-in-out infinite; }
         @keyframes rec-hint { 50% { color: var(--c); } }
@@ -272,7 +274,7 @@
         const NAME = [['one', 'ones'], ['ten', 'tens'], ['hundred', 'hundreds'], ['thousand', 'thousands']];
         const PLACES = [0, 1, 2, 3];
 
-        const S = { a: 832, d: 26, lock: true, rec: true, sub: [], down: [], bank: [[], [], [], []], plates: [], hist: [] };
+        const S = { a: 832, d: 26, lock: true, rec: true, mul: [], sub: [], down: [], fly: null, bank: [[], [], [], []], plates: [], hist: [] };
         const bankN = p => S.bank[p].length;
         const plateN = (i, p) => S.plates[i][p].length;
         const digits = n => [n % 10, Math.floor(n / 10) % 10, Math.floor(n / 100) % 10, Math.floor(n / 1000)];
@@ -280,12 +282,14 @@
         const freeActive = () => { for (let p = 3; p >= 0; p--) if (bankN(p) > 0) return p; return -1; };
         const freeDone = () => bankN(3) === 0 && bankN(2) === 0 && bankN(1) === 0 && bankN(0) < S.d;
         // With the lock on, the algorithm runs in steps the student takes, one place at a time:
-        // deal the open place, subtract (tap −), bring down (tap ↓ or the trade puck). Nothing is written for them.
+        // deal the open place (divide), × (multiply: how many went out in all), − (subtract: how many are left),
+        // ↓ (bring down, or tap the trade puck). Nothing is written for them, and every number they write
+        // visibly comes from the pieces: it flies to the slate from the plates or the bin it counts.
         // A place before the first quotient digit is only broken into the next place (no record).
         const startedP = p => { const { q, T } = alg(); for (let k = T; k >= p; k--) if (q[k] > 0) return true; return false; };
         const finished = p => startedP(p) ? (p === 0 ? !!S.sub[0] : !!S.down[p]) : bankN(p) === 0;
         const work = () => { for (let p = topPlace(); p >= 0; p--) if (!finished(p)) return p; return -1; };
-        function phase() { const W = work(); if (W < 0) return 'done'; if (!startedP(W)) return 'skip'; if (bankN(W) >= S.d) return 'deal'; if (!S.sub[W]) return 'sub'; return 'down'; }
+        function phase() { const W = work(); if (W < 0) return 'done'; if (!startedP(W)) return 'skip'; if (bankN(W) >= S.d) return 'deal'; if (!S.mul[W]) return 'mul'; if (!S.sub[W]) return 'sub'; return 'down'; }
         const active = () => S.lock ? work() : freeActive();
         const done = () => S.lock ? work() < 0 : freeDone();
         const canDeal = p => bankN(p) >= S.d && (!S.lock || (p === work() && phase() === 'deal'));
@@ -624,7 +628,7 @@
         const live = $('live');
         const say = t => { live.textContent = t; };
         function vibrate(p) { if (!('vibrate' in navigator) || REDUCED) return; try { navigator.vibrate(p); } catch (_) { /* ignore */ } }
-        const snap = () => S.hist.push({ b: S.bank.map(l => l.length), pl: S.plates.map(pl => pl.map(l => l.length)), sub: S.sub.slice(), down: S.down.slice() });
+        const snap = () => S.hist.push({ b: S.bank.map(l => l.length), pl: S.plates.map(pl => pl.map(l => l.length)), mul: S.mul.slice(), sub: S.sub.slice(), down: S.down.slice() });
 
         // Deal one or more rounds: each round puts one piece on every plate. Too many rounds: the bin refuses.
         function deal(p, rounds = 1) {
@@ -632,6 +636,7 @@
             snap();
             const take = S.bank[p].splice(-rounds * S.d, rounds * S.d), gap = Math.min(90, 1300 / take.length);
             take.forEach((pc, i) => { pc.nextDelay = i * gap; S.plates[i % S.d][p].push(pc); });
+            if (S.lock) S.fly = { kind: 'q', p };
             vibrate(14);
             say(rounds === 1 ? `Each plate gets one ${NAME[p][0]}.` : `Each plate gets ${rounds} ${NAME[p][1]}.`);
             after();
@@ -666,17 +671,30 @@
             say(`${n === 1 ? 'One ' + NAME[p][0] : n + ' ' + NAME[p][1]} became ${n * 10} ${NAME[p - 1][1]}. ${bankN(p - 1)} ${NAME[p - 1][1]} now.`);
             after();
         }
-        // Subtract: write what went out (the divisor times the quotient digit) and what is left.
-        // The pieces that went out hop on the plates, then what is left hops in the bin.
+        // Multiply: how many went out in all. Every plate's pieces of this place hop, and each plate's count
+        // flies to the slate; together they land as the product under the dividend (no subtraction yet).
+        function multiply() {
+            if (!S.lock || phase() !== 'mul') { stepShake('mul'); return; }
+            snap();
+            const W = work(), now = performance.now();
+            S.mul[W] = true;
+            for (const pl of S.plates) for (const pc of pl[W]) pc.hop = now;
+            S.fly = { kind: 'mul', p: W };
+            vibrate(10);
+            say(`${S.plates[0][W].length} ${NAME[W][1]} on each of ${S.d} plates: ${S.d * S.plates[0][W].length} ${NAME[W][1]} shared out.`);
+            after();
+        }
+        // Subtract: how many are left. The leftovers hop in the bin and their count flies to the slate;
+        // the minus sign and the line appear with it.
         function subtract() {
             if (!S.lock || phase() !== 'sub') { stepShake('sub'); return; }
             snap();
             const W = work(), now = performance.now();
             S.sub[W] = true;
-            for (const pl of S.plates) for (const pc of pl[W]) pc.hop = now;
-            for (const pc of S.bank[W]) pc.hop = now + 380;
+            for (const pc of S.bank[W]) pc.hop = now;
+            S.fly = { kind: 'sub', p: W };
             vibrate(10);
-            say(`${S.d * S.plates[0][W].length} shared out. ${bankN(W)} ${NAME[W][1]} left.`);
+            say(`${bankN(W)} ${NAME[W][1]} left.`);
             after();
         }
         // Bring down: what is left breaks into the next place and joins it; the next digit comes down in the record
@@ -721,7 +739,7 @@
             requestRender();
         }
         function start(a, d) {
-            S.a = a; S.d = d; S.hist = []; S.sub = []; S.down = [];
+            S.a = a; S.d = d; S.hist = []; S.mul = []; S.sub = []; S.down = []; S.fly = null;
             $('dividend').value = a; $('divisor').value = d;
             recFresh = true;
             rebuild(digits(a), null);
@@ -769,15 +787,18 @@
             h += cell(row, 1, S.d, 'dv') + String(S.a).split('').map((ch, i) => cell(row, 2 + i, ch, 'br' + (i === 0 ? ' brl' : '') + (2 + i === hintCol ? ' hint' : ''), ink(2 + i) + (2 + i === hintCol ? `--c:${PLACE_CSS[work() - 1]};` : ''), pv(2 + i) + ' ' + explodeAttrs(S.a, 'dividend'))).join('');
             row++;
             // down: the number's last digit was brought down from the dividend
-            const numRow = (num, p, cls, down) => { const s = String(num); let o = ''; for (let i = 0; i < s.length; i++) { const c = 2 + (T - p) - (s.length - 1 - i); o += cell(row, c, s[i], cls, ink(c), pv(c) + (down && i === s.length - 1 ? ' data-down="1"' : '')); } return o; };
+            const numRow = (num, p, cls, down, role) => { const s = String(num); let o = ''; for (let i = 0; i < s.length; i++) { const c = 2 + (T - p) - (s.length - 1 - i), dn = down && i === s.length - 1; o += cell(row, c, s[i], cls, ink(c), pv(c) + (dn ? ' data-down="1"' : '') + (role && !dn ? ` data-role="${role}"` : '')); } return o; };
             if (S.lock) {
                 for (let p = T; p >= 0; p--) {
                     if (!started(p)) continue;
-                    if (!S.sub[p]) break;
-                    h += cell(row, 1, '−', 'sub') + numRow(S.d * q[p], p, 'sub ul'); row++;
-                    if (S.down[p] && p > 0) h += numRow(N[p - 1], p - 1, '', true);
+                    if (!S.mul[p]) break;
+                    // The product: what went out. Its minus sign and line arrive with the subtraction.
+                    const subd = !!S.sub[p];
+                    h += cell(row, 1, subd ? '−' : '', 'sub') + numRow(S.d * q[p], p, 'sub' + (subd ? ' ul' : ''), false, `mul-${p}`); row++;
+                    if (!subd) break;
+                    if (S.down[p] && p > 0) h += numRow(N[p - 1], p - 1, '', true, `rem-${p}`);
                     else {
-                        h += numRow(R[p], p, '');
+                        h += numRow(R[p], p, '', false, `rem-${p}`);
                         // Waiting to bring down: the next digit pulses, with an arrow down to where it goes
                         if (p > 0 && hintCol > 0) h += `<span class="arrow" style="grid-row:3 / ${row + 1};grid-column:${hintCol};--c:${PLACE_CSS[p - 1]}"></span>`;
                     }
@@ -790,19 +811,29 @@
             // The two written steps the student takes: subtract, then bring down. The one that is due pulses in its place's colour.
             const W = S.lock ? work() : -1, due = k => ph === k ? `data-now ${W === 2 ? 'data-dark' : ''} style="--c:${PLACE_CSS[W]}"` : '';
             const steps = S.lock ? `<div class="steps">
-                <button type="button" class="step" data-step="sub" ${due('sub')} aria-label="Subtract what was shared out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+                <button type="button" class="step" data-step="mul" ${due('mul')} aria-label="Multiply: how many were shared out in all"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+                <button type="button" class="step" data-step="sub" ${due('sub')} aria-label="Subtract: how many are left"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
                 <button type="button" class="step" data-step="down" ${due('down')} aria-label="Bring down the next digit"><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button>
             </div>` : '';
             el.innerHTML = `<div class="lad" style="grid-template-columns:auto repeat(${cols},auto) auto;grid-template-rows:repeat(${rows}, calc(1.25em + 6px))" aria-label="Written record">${h}</div>${steps}`;
+            fitRecord(el);
             animateRecord(el);
+        }
+        function fitRecord(el) {
+            el.style.fontSize = '';
+            let fs = parseFloat(getComputedStyle(el).fontSize);
+            while (el.scrollHeight > el.clientHeight + 1 && fs > 18) { fs -= 2; el.style.fontSize = `${fs}px`; }
         }
         // What was just written arrives: a new or changed digit pops in, and a brought-down digit slides
         // down from its place in the dividend to the line where it is used.
         let recSeen = new Set(), recFresh = true;
         function animateRecord(el) {
             const now = new Set();
+            const fly = S.fly; S.fly = null;
+            const flying = fly && !recFresh && !REDUCED ? flyTargets(el, fly) : [];
             el.querySelectorAll('.lad > span:not(.stripe):not(.arrow)').forEach(c => {
-                const k = `${c.style.gridRow}|${c.style.gridColumn}|${c.textContent}|${c.className}`;
+                const k = `${c.style.gridRow}|${c.style.gridColumn}|${c.textContent}|${c.className.replace(' ul', '')}`;
+                if (flying.includes(c)) { now.add(k); return; }
                 now.add(k);
                 if (recFresh || recSeen.has(k) || REDUCED || !c.textContent.trim() || c.classList.contains('wait')) return;
                 if (c.dataset.down) {
@@ -812,6 +843,45 @@
                 } else c.classList.add('new');
             });
             recSeen = now; recFresh = false;
+            if (flying.length) flyChips(el, fly, flying);
+        }
+        function flyTargets(el, fly) {
+            const sel = fly.kind === 'q' ? `.lad > .qd[data-pv-place="${fly.p}"]` : `.lad > [data-role="${fly.kind === 'mul' ? 'mul' : 'rem'}-${fly.p}"]`;
+            return [...el.querySelectorAll(sel)];
+        }
+        // Screen point of a plate's pieces, or of a bin
+        function screenAt(v) {
+            const r = canvas.getBoundingClientRect(), q = v.clone().project(camera);
+            return { x: r.left + (q.x + 1) / 2 * r.width, y: r.top + (1 - q.y) / 2 * r.height };
+        }
+        function flyChips(el, fly, targets) {
+            const P = fly.p, per = S.plates[0][P].length;
+            // quotient: one plate's count (each share got this many); product: every plate's count; difference: the bin's
+            const srcs = fly.kind === 'q' ? [plates[0]] : fly.kind === 'mul' ? plates.slice(0, Math.min(plates.length, 40)) : [bins[P]];
+            const text = fly.kind === 'sub' ? String(bankN(P)) : String(per);
+            const color = fly.kind === 'sub' ? '#1D1D1F' : ['#C8102E', '#3557C9', '#9E7C00', '#2F8A0E'][P];
+            const tr = targets.map(t => t.getBoundingClientRect()).reduce((a, b) => ({ left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) }));
+            const tx = (tr.left + tr.right) / 2, ty = (tr.top + tr.bottom) / 2, fs = getComputedStyle(el).fontSize;
+            const wait = fly.kind === 'q' ? 700 : fly.kind === 'mul' ? 420 : 300;
+            targets.forEach(t => { t.style.visibility = 'hidden'; });
+            let left = srcs.length;
+            srcs.forEach((src, i) => {
+                const from = screenAt(src.g.position.clone().add(new V3(0, 0, 1.5)));
+                const chip = document.createElement('div');
+                chip.className = 'chip';
+                chip.textContent = text;
+                chip.style.cssText = `font-size:${fs};color:${color};left:${tx}px;top:${ty}px`;
+                document.body.appendChild(chip);
+                const a = chip.animate([
+                    { transform: `translate(-50%,-50%) translate(${from.x - tx}px,${from.y - ty}px) scale(.8)`, opacity: 0 },
+                    { transform: `translate(-50%,-50%) translate(${from.x - tx}px,${from.y - ty - 30}px) scale(1)`, opacity: 1, offset: 0.22 },
+                    { transform: 'translate(-50%,-50%)', opacity: 1 }
+                ], { duration: 900, delay: wait + Math.min(i * 45, 500), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' });
+                a.onfinish = () => {
+                    chip.remove();
+                    if (--left === 0) targets.forEach(t => { t.style.visibility = ''; t.classList.remove('new'); void t.offsetWidth; t.classList.add('new'); });
+                };
+            });
         }
 
         // ── THE ESTIMATE ── how many rounds will go around? One digit, dealt from the open bin.
@@ -840,7 +910,7 @@
         $('record').addEventListener('click', (e) => {
             const b = e.target.closest('[data-step]');
             if (!b) return;
-            b.dataset.step === 'sub' ? subtract() : bringDown();
+            ({ mul: multiply, sub: subtract, down: bringDown })[b.dataset.step]();
         });
 
         // ── PICKING ──
@@ -883,6 +953,7 @@
             const k = e.key.toLowerCase(), p = { k: 3, h: 2, t: 1, o: 0 }[k];
             let handled = true;
             if (p !== undefined) { e.shiftKey ? trade(p) : deal(p); }
+            else if (k === 'x' || k === 'm') multiply();
             else if (k === 's') subtract();
             else if (k === 'b') bringDown();
             else if (k === 'z' && (e.metaKey || e.ctrlKey)) undo();
@@ -897,7 +968,7 @@
         function undo() {
             const h = S.hist.pop();
             if (!h) return;
-            S.sub = h.sub || []; S.down = h.down || [];
+            S.mul = h.mul || []; S.sub = h.sub || []; S.down = h.down || []; S.fly = null;
             rebuild(h.b, h.pl);
             reframeIfNeeded();
         }
@@ -1102,6 +1173,7 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
+            drawRecord();
             placeTop();
             frameAll(true);
         });
