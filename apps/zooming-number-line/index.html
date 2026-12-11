@@ -1,730 +1,486 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Math Things. | Zooming Number Line</title>
-    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;800;900&display=swap" rel="stylesheet">
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+    <title>Zooming Number Line | Math Things.</title>
+    <meta name="claude:search" content="A wordless digital math manipulative for zooming in and out of one continuous number line by powers of ten. The line runs along the floor of a wall painted in place-value stripes: heights from 1 to 10 are ones red, 10 to 100 tens blue, 100 to 1,000 hundreds yellow, and down through tenths, hundredths and thousandths. Because each stripe is ten times taller than the one below, the colour that fills the wall tells how far you are zoomed. Pinch, scroll or glide exactly ten times in or out; drag the bead to move the number.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;800;900&display=swap" rel="stylesheet">
     <style>
+        /* On the Volume Space plane (showroom, glass header, aluminum rail, metal bead), drawn on a 2D
+           canvas in double precision so the line stays steady from millions down to thousandths.
+           The wall IS the reference object: its height uses the line's own scale, painted by place. */
         :root {
-            /* Math Things Brand System */
-            --bg: #F5F5F7;
-            --glass: rgba(245,245,247,0.85);
-            --surface: #FFFFFF;
+            --glass: rgba(247,246,243,0.82);
             --text-main: #1D1D1F;
             --text-gray: #86868B;
             --text-light: #AEAEB2;
             --accent: #007AFF;
-            --border: rgba(0,0,0,0.05);
-            --shadow-soft: 0 2px 20px rgba(0,0,0,0.04), 0 1px 4px rgba(0,0,0,0.03);
-            --shadow-block:
-                inset 2px 2px 0 rgba(255,255,255,0.4),
-                inset -2px -2px 0 rgba(0,0,0,0.12),
-                0 8px 20px rgba(0,0,0,0.12),
-                1px -1px 0 rgba(0,0,0,0.08);
-
-            /* Master Palette — Alternating Warm/Cool */
-            --millions:          #FF00FF; /* Warm / Magenta */
-            --hundred-thousands: #6B3FA0; /* Cool / Purple */
-            --ten-thousands:     #FF7F00; /* Warm / Orange */
-            --thousands:         #4CBB17; /* Cool / Green */
-            --hundreds:          #FFD700; /* Warm / Yellow */
-            --tens:              #4169E1; /* Cool / Blue */
-            --ones:              #DC143C; /* Warm / Red - Anchor */
-            --tenths:            #64D2FF; /* Cool / Ice */
-            --hundredths:        #FF9F0A; /* Warm / Orange */
-            --thousandths:       #7B00FF; /* Cool / Indigo */
-            --ten-thousandths:   #E57373; /* Warm / Rose */
+            --border: rgba(0,0,0,0.06);
+            --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
         }
-
-        *, *::before, *::after {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; }
         body {
-            font-family: 'Lexend', sans-serif;
-            background: var(--bg);
+            font-family: 'Lexend', system-ui, sans-serif;
             color: var(--text-main);
-            min-height: 100vh;
+            background: radial-gradient(130% 95% at 50% 40%, #FBFAF8 0%, #F3F1ED 55%, #E7E3DC 100%);
+            overflow: hidden;
+            user-select: none; -webkit-user-select: none;
             -webkit-font-smoothing: antialiased;
-            display: flex;
-            flex-direction: column;
+            touch-action: none;
         }
+        #wall { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
 
-        /* ── HEADER ── */
         header {
-            position: sticky;
-            top: 0;
-            z-index: 100;
+            position: fixed; top: 0; left: 0; right: 0; height: 64px; z-index: 20;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 0 20px;
             background: var(--glass);
-            backdrop-filter: blur(40px);
-            -webkit-backdrop-filter: blur(40px);
+            backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
             border-bottom: 1px solid var(--border);
-            padding: 0 32px;
-            height: 60px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
         }
-
-        .logo {
-            display: inline-flex;
-            align-items: baseline;
-            font-weight: 900;
-            font-size: 1.5rem;
-            letter-spacing: -0.05em;
-            color: var(--text-main);
-            user-select: none;
-            cursor: default;
-        }
-
+        .logo { display: inline-flex; align-items: baseline; font-weight: 900; font-size: 1.4rem; letter-spacing: -0.05em; color: var(--text-main); flex-shrink: 0; }
         .logo-bead {
-            width: 0.22em;
-            height: 0.22em;
-            margin-left: 0.04em;
-            margin-bottom: 0.08em;
-            flex-shrink: 0;
-            border-radius: 50%;
-            display: inline-block;
-            background:
-                radial-gradient(circle at 33% 28%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.3) 40%, transparent 65%),
-                radial-gradient(circle at 67% 72%, rgba(0,0,0,0.15) 0%, transparent 55%),
-                linear-gradient(135deg, #efefef 0%, #d0d0d0 25%, #a8a8a8 50%, #c0c0c0 75%, #e0e0e0 100%);
-            box-shadow:
-                inset 1px 1px 2px rgba(255,255,255,0.8),
-                inset -1px -1px 2px rgba(0,0,0,0.2),
-                0 2px 5px rgba(0,0,0,0.22);
-            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            width: 0.22em; height: 0.22em; margin-left: 0.04em; margin-bottom: 0.08em;
+            flex-shrink: 0; border-radius: 50%; display: inline-block;
+            background: radial-gradient(circle at 33% 28%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.3) 40%, transparent 65%),
+                        radial-gradient(circle at 67% 72%, rgba(0,0,0,0.15) 0%, transparent 55%),
+                        linear-gradient(135deg, #efefef 0%, #d0d0d0 25%, #a8a8a8 50%, #c0c0c0 75%, #e0e0e0 100%);
+            box-shadow: inset 1px 1px 2px rgba(255,255,255,0.8), inset -1px -1px 2px rgba(0,0,0,0.2), 0 2px 5px rgba(0,0,0,0.22);
+            transition: transform 0.35s var(--spring);
         }
-
-        .logo:hover .logo-bead {
-            transform: scale(1.4) translateY(-0.04em);
+        .logo:hover .logo-bead { transform: scale(1.4) translateY(-0.04em); }
+        .header-controls { display: flex; align-items: center; gap: 12px; }
+        .tools { display: flex; background: #E5E5EA; border-radius: 9px; padding: 2px; gap: 2px; flex-shrink: 0; }
+        .tool {
+            width: 38px; height: 32px; border: none; background: transparent; border-radius: 7px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; color: var(--text-gray); padding: 0;
+            transition: background 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, opacity 0.2s ease;
         }
+        .tool svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+        .tool[aria-pressed="true"] { background: white; color: var(--text-main); box-shadow: 0 1px 3px rgba(0,0,0,0.14); }
+        .tool:disabled { opacity: 0.35; cursor: default; }
+        .tool:focus-visible, .num-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-        /* ── MAIN LAYOUT ── */
-        main {
-            flex: 1;
-            max-width: 900px;
-            width: 100%;
-            margin: 0 auto;
-            padding: 40px 24px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
+        .problem { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 15; }
+        .num-input {
+            width: 200px; height: 52px; border: 0; outline: 0; border-radius: 12px;
+            font: 800 28px 'Lexend', system-ui, sans-serif; letter-spacing: -0.02em; text-align: center; color: var(--text-main);
+            background: rgba(247,246,243,0.9);
+            box-shadow: inset 3px 3px 6px rgba(0,0,0,.10), inset -2px -2px 4px rgba(255,255,255,.95), 0 1px 0 #fff, 0 6px 18px rgba(0,0,0,0.06);
+            appearance: none; -webkit-appearance: none;
+            user-select: text; -webkit-user-select: text;
+            touch-action: manipulation;
         }
+        .num-input.bad { box-shadow: inset 0 0 0 2px #DC143C, 0 6px 18px rgba(0,0,0,0.06); animation: shake .35s; }
+        @keyframes shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
 
-        .section-label {
-            font-size: 0.68rem;
-            font-weight: 800;
-            letter-spacing: 2.5px;
-            text-transform: uppercase;
-            color: var(--text-light);
-            margin-bottom: 16px;
-            padding-left: 2px;
-        }
-
-        .card {
-            background: var(--surface);
-            border-radius: 28px;
-            padding: 48px 40px;
-            box-shadow: var(--shadow-soft);
-            border: 1px solid var(--border);
-        }
-
-        /* ── ZOOM CONTROLS ── */
-        .zoom-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            margin-bottom: 12px;
-        }
-
-        .zoom-level-label {
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: var(--text-gray);
-        }
-
-        .zoom-level-label strong {
-            color: var(--active-color, var(--text-main));
-            font-weight: 800;
-            font-size: 1rem;
-            transition: color 0.3s ease;
-        }
-
-        .zoom-bar-container {
-            margin-bottom: 48px;
-            padding: 10px 0;
-            cursor: pointer;
-        }
-
-        .zoom-bar {
-            position: relative;
-            height: 8px;
-            background: rgba(0,0,0,0.06);
-            border-radius: 4px;
-            margin-bottom: 16px;
-        }
-
-        /* The Bead as the Zoom Indicator */
-        .zoom-indicator {
-            position: absolute;
-            top: 50%;
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            transform: translate(-50%, -50%);
-            background:
-                radial-gradient(circle at 33% 28%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.3) 40%, transparent 65%),
-                radial-gradient(circle at 67% 72%, rgba(0,0,0,0.15) 0%, transparent 55%),
-                linear-gradient(135deg, #efefef 0%, #d0d0d0 25%, #a8a8a8 50%, #c0c0c0 75%, #e0e0e0 100%);
-            box-shadow:
-                inset 1.5px 1.5px 3px rgba(255,255,255,0.8),
-                inset -1.5px -1.5px 3px rgba(0,0,0,0.2),
-                0 4px 12px rgba(0,0,0,0.2);
-            transition: left 0.1s ease-out;
-            z-index: 2;
-            cursor: grab;
-        }
-        
-        .zoom-indicator:active {
-            cursor: grabbing;
-        }
-
-        .zoom-labels {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.65rem;
-            font-weight: 300;
-            letter-spacing: 1px;
-            color: var(--text-light);
-            user-select: none;
-        }
-
-        /* ── VALUE INPUT ── */
-        .input-wrapper {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin-bottom: 28px;
-        }
-
-        input[type="number"] {
-            width: 100%;
-            max-width: 300px;
-            padding: 12px;
-            font-size: 3.5rem;
-            font-family: 'Lexend', sans-serif;
-            font-weight: 800;
-            letter-spacing: -0.04em;
-            color: var(--text-main);
-            border: none;
-            border-bottom: 3px solid rgba(0,0,0,0.08);
-            text-align: center;
-            background: transparent;
-            transition: border-color 0.3s ease;
-        }
-
-        input[type="number"]:focus {
-            outline: none;
-            border-bottom-color: var(--dot-color, var(--accent));
-        }
-
-        input[type="number"]::-webkit-inner-spin-button,
-        input[type="number"]::-webkit-outer-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
-        input[type="number"] { -moz-appearance: textfield; }
-
-        /* ── NUMBER LINE ── */
-        .number-line-container {
-            position: relative;
-            margin: 0 0 60px;
-            min-height: 120px;
-            cursor: ns-resize;
-            user-select: none;
-        }
-
-        .number-line {
-            width: 100%;
-            height: 60px;
-            position: relative;
-            background: linear-gradient(to bottom, transparent 49%, var(--border) 49%, var(--border) 51%, transparent 51%);
-        }
-
-        .tick {
-            position: absolute;
-            top: 25%;
-            width: 2px;
-            height: 50%;
-            background: rgba(0,0,0,0.1);
-            transform: translateX(-50%);
-            border-radius: 1px;
-            transition: all 0.3s ease;
-        }
-
-        .tick.major {
-            top: 15%;
-            width: 2px;
-            height: 70%;
-            background: var(--text-gray);
-        }
-
-        .tick-label {
-            position: absolute;
-            top: 75px;
-            transform: translateX(-50%);
-            font-family: 'Lexend', sans-serif;
-            font-weight: 300;
-            font-size: 0.85rem;
-            color: var(--text-gray);
-            white-space: nowrap;
-            transition: all 0.3s ease;
-        }
-
-        .tick-label.major {
-            font-weight: 600;
-            color: var(--text-main);
-        }
-
-        /* while zooming, ticks gliding past the ends are clipped; labels above and below stay */
-        .number-line.gliding { clip-path: inset(-80px -18px -60px -18px); }
-
-        /* ── ZOOM LADDER: the bigger lines this one is a slice of ── */
-        .zoom-stack { position: relative; user-select: none; pointer-events: none; }
-        .ctx-row { position: relative; height: 26px; }
-        .ctx-row.far { opacity: 0.45; }
-        .ctx-row.near { opacity: 0.85; }
-        .ctx-line { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: rgba(0,0,0,0.08); }
-        .ctx-tick { position: absolute; top: 30%; height: 40%; width: 1.5px; background: rgba(0,0,0,0.16); transform: translateX(-50%); }
-        .ctx-tick.major { top: 18%; height: 64%; background: rgba(0,0,0,0.3); }
-        .ctx-label { position: absolute; top: 100%; transform: translateX(-50%); font-size: 0.7rem; font-weight: 600; color: var(--text-gray); white-space: nowrap; }
-        .ctx-band {
-            position: absolute; top: 12%; height: 76%; min-width: 4px; border-radius: 4px;
-            background: color-mix(in srgb, var(--c) 22%, transparent); border: 2px solid var(--c);
-            transition: left 0.45s ease, width 0.45s ease;
-        }
-        .ctx-dot { position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--dot-color, var(--ones)); box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
-        .funnel { display: block; width: 100%; height: 30px; overflow: visible; }
-        .funnel line { stroke: var(--c); stroke-width: 1.6; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; opacity: 0.75; }
-
-        /* ── THE GHOST DOT (HERO MANIPULATIVE) ── */
-        .ghost-dot {
-            position: absolute;
-            width: 28px;
-            height: 28px;
-            background: var(--dot-color, var(--ones));
-            border-radius: 50%;
-            top: 50%;
-            transform: translate(-50%, -50%);
-            z-index: 10;
-            box-shadow: var(--shadow-block);
-            transition: left 0.15s ease-out, background 0.4s ease, box-shadow 0.2s ease;
-            cursor: pointer;
-        }
-
-        .ghost-dot:active {
-            transform: translate(-50%, -46%) scale(0.95);
-            box-shadow: inset 4px 4px 10px rgba(0,0,0,0.2);
-        }
-
-        .dot-label {
-            position: absolute;
-            top: -46px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: var(--dot-color, var(--ones));
-            color: white;
-            padding: 6px 12px;
-            border-radius: 10px;
-            font-weight: 800;
-            font-size: 0.9rem;
-            letter-spacing: -0.02em;
-            white-space: nowrap;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-            transition: background 0.4s ease;
-        }
-
-        .dot-label::after {
-            content: '';
-            position: absolute;
-            bottom: -6px;
-            left: 50%;
-            transform: translateX(-50%);
-            border-left: 6px solid transparent;
-            border-right: 6px solid transparent;
-            border-top: 6px solid var(--dot-color, var(--ones));
-            transition: border-top-color 0.4s ease;
-        }
-
-        /* ── FOOTER ── */
         footer {
-            text-align: center;
-            padding: 24px;
-            font-size: 0.65rem;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-            color: var(--text-light);
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; text-align: center;
+            padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom));
+            font-size: 0.65rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+            color: var(--text-light); pointer-events: none;
         }
-
-        footer .footer-bead {
-            display: inline-block;
-            width: 0.22em;
-            height: 0.22em;
-            border-radius: 50%;
-            margin-bottom: 0.08em;
-            background: linear-gradient(135deg, #d8d8d8, #a0a0a0, #d0d0d0);
-            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        .footer-bead {
+            display: inline-block; width: 0.22em; height: 0.22em; border-radius: 50%; margin-bottom: 0.08em;
+            background: linear-gradient(135deg, #d8d8d8, #a0a0a0, #d0d0d0); box-shadow: 0 1px 3px rgba(0,0,0,0.2);
             vertical-align: baseline;
         }
-
-        @media (max-width: 768px) {
-            .card { padding: 32px 20px; }
-            input[type="number"] { font-size: 2.5rem; padding: 8px; }
-            .zoom-labels { display: none; }
+        .sr-only {
+            position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+        }
+        @media (max-width: 720px) {
+            header { padding: 0 10px; }
+            .logo { font-size: 1.1rem; }
+            .tool { width: 32px; height: 30px; }
+            .header-controls { gap: 6px; }
+            .num-input { width: 160px; height: 44px; font-size: 23px; }
+        }
+        @media (max-height: 520px) {
+            header { height: 48px; }
+            .problem { top: 54px; }
+            footer { display: none; }
         }
     </style>
 </head>
 <body>
+    <canvas id="wall" role="img" aria-label="A number line along the floor of a wall painted in place-value stripes"></canvas>
 
     <header>
         <div class="logo">Math Things<span class="logo-bead"></span></div>
+        <div class="header-controls">
+            <div class="tools" role="group" aria-label="Zoom">
+                <button class="tool" id="zoomOut" aria-label="Zoom out ten times" title="Zoom out ×10"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21M7.5 10.5h6"/></svg></button>
+                <button class="tool" id="zoomIn" aria-label="Zoom in ten times" title="Zoom in ×10"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+            </div>
+            <div class="tools" role="group" aria-label="Supports">
+                <button class="tool" id="eye" aria-pressed="false" aria-label="Show the heights where the colours change" title="Wall heights"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <button class="tool" id="findBtn" aria-label="Bring the number back to the middle" title="Find the number"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg></button>
+            </div>
+        </div>
     </header>
 
-    <main>
-        <div class="card" id="appCard">
-            
-            <div class="zoom-header">
-                <div class="zoom-level-label">
-                    Scale: <strong id="zoomLevelName">Ones</strong>
-                </div>
-            </div>
+    <form class="problem" id="pform" autocomplete="off">
+        <input id="numberInput" class="num-input" type="text" inputmode="decimal" value="1844" maxlength="12" spellcheck="false" aria-label="The number, 0 to 9,999,999">
+        <button type="submit" hidden></button>
+    </form>
 
-            <div class="zoom-bar-container" id="zoomContainer">
-                <div class="zoom-bar" id="zoomBar">
-                    <div class="zoom-indicator" id="zoomIndicator" title="Drag to zoom"></div>
-                </div>
-                <div class="zoom-labels">
-                    <span>.0001</span>
-                    <span>.001</span>
-                    <span>.01</span>
-                    <span>.1</span>
-                    <span>1</span>
-                    <span>10</span>
-                    <span>100</span>
-                    <span>1K</span>
-                    <span>10K</span>
-                    <span>100K</span>
-                    <span>1M</span>
-                </div>
-            </div>
-            
-            <div class="input-wrapper">
-                <input type="number" id="numberInput" step="any" value="30" placeholder="0" min="0">
-            </div>
-            
-            <div class="zoom-stack" id="zoomStack" aria-hidden="true"></div>
-
-            <div class="number-line-container" id="numberLineContainer" title="Scroll or pinch to zoom">
-                <div class="number-line" id="numberLine"></div>
-            </div>
-
-        </div>
-    </main>
+    <div class="sr-only" id="live" aria-live="polite"></div>
 
     <footer>
         Math Things<span class="footer-bead"></span> &nbsp;|&nbsp; Math, in your hands<span class="footer-bead"></span>
     </footer>
-    
-    <script>
-        const ZOOM_LEVELS = [
-            { name: 'Ten Thousandths', step: 0.0001, decimals: 5, color: 'var(--ten-thousandths)' },
-            { name: 'Thousandths', step: 0.001, decimals: 4, color: 'var(--thousandths)' },
-            { name: 'Hundredths', step: 0.01, decimals: 3, color: 'var(--hundredths)' },
-            { name: 'Tenths', step: 0.1, decimals: 2, color: 'var(--tenths)' },
-            { name: 'Ones', step: 1, decimals: 1, color: 'var(--ones)' },
-            { name: 'Tens', step: 10, decimals: 0, color: 'var(--tens)' },
-            { name: 'Hundreds', step: 100, decimals: 0, color: 'var(--hundreds)' },
-            { name: 'Thousands', step: 1000, decimals: 0, color: 'var(--thousands)' },
-            { name: 'Ten Thousands', step: 10000, decimals: 0, color: 'var(--ten-thousands)' },
-            { name: 'Hundred Thousands', step: 100000, decimals: 0, color: 'var(--hundred-thousands)' },
-            { name: 'Millions', step: 1000000, decimals: 0, color: 'var(--millions)' }
-        ];
-        
-        let currentZoomIndex = 4; // Default to 'Ones'
-        let currentValue = 30;
-        let lastTouchDistance = null;
-        
-        const appCard = document.getElementById('appCard');
-        const numberInput = document.getElementById('numberInput');
-        const numberLine = document.getElementById('numberLine');
-        const numberLineContainer = document.getElementById('numberLineContainer');
-        const zoomIndicator = document.getElementById('zoomIndicator');
-        const zoomLevelName = document.getElementById('zoomLevelName');
-        const zoomContainer = document.getElementById('zoomContainer');
-        const zoomBar = document.getElementById('zoomBar');
-        
-        // Helper function to assign color based on the number's magnitude
-        function getMagnitudeColor(val) {
-            if (val === 0) return 'var(--text-gray)';
-            const absVal = Math.abs(val);
-            if (absVal >= 1000000) return 'var(--millions)';
-            if (absVal >= 100000) return 'var(--hundred-thousands)';
-            if (absVal >= 10000) return 'var(--ten-thousands)';
-            if (absVal >= 1000) return 'var(--thousands)';
-            if (absVal >= 100) return 'var(--hundreds)';
-            if (absVal >= 10) return 'var(--tens)';
-            if (absVal >= 1) return 'var(--ones)';
-            if (absVal >= 0.1) return 'var(--tenths)';
-            if (absVal >= 0.01) return 'var(--hundredths)';
-            if (absVal >= 0.001) return 'var(--thousandths)';
-            return 'var(--ten-thousandths)';
+
+    <script type="module">
+        import { PLACE_COLORS, placeInk } from '../../math-things-place-value.js';
+
+        const $ = id => document.getElementById(id);
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const FONT = 'Lexend, system-ui, sans-serif';
+        const PLACE_NAMES = { 6: 'millions', 5: 'hundred thousands', 4: 'ten thousands', 3: 'thousands', 2: 'hundreds', 1: 'tens', 0: 'ones', '-1': 'tenths', '-2': 'hundredths', '-3': 'thousandths' };
+        const P_MIN = -3, P_MAX = 6;
+        const H_MIN = 0.012, H_MAX = 1.2e7;          // how much wall height may be in view, in number units
+        const MAX_VALUE = 9999999;
+
+        // ── VIEW ── one continuous line. cx = the number at the middle of the screen; s = pixels per unit.
+        // The wall's height uses the same scale: a height of 10 is exactly as tall as ten units of line are long.
+        const S = { value: 1844, cx: 1844, s: 1, heights: false };
+        const canvas = $('wall'), g = canvas.getContext('2d');
+        let W = 0, Hpx = 0, dpr = 1, railY = 0, topY = 0;
+
+        function layout() {
+            dpr = Math.min(2, window.devicePixelRatio || 1);
+            W = window.innerWidth; Hpx = window.innerHeight;
+            canvas.width = Math.round(W * dpr); canvas.height = Math.round(Hpx * dpr);
+            const foot = document.querySelector('footer');
+            const footH = foot && getComputedStyle(foot).display !== 'none' ? foot.getBoundingClientRect().height : 0;
+            railY = Hpx - footH - Math.max(64, Math.min(96, Hpx * 0.11));   // room under the rail for labels
+            topY = 0;                                                          // the wall runs up behind the glass header
+        }
+        const viewHeight = () => (railY - topY) / S.s;                         // units of wall height in view
+        const xOf = v => (v - S.cx) * S.s + W / 2;
+        const vOf = x => (x - W / 2) / S.s + S.cx;
+
+        // ── COLOURS ── the wall is a soft tint of each place's colour; the line's own marks stay neutral
+        const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+        const WALL_BASE = [243, 241, 237];
+        const tint = (hex, k) => { const c = hexToRgb(hex); return `rgb(${c.map((v, i) => Math.round(WALL_BASE[i] + (v - WALL_BASE[i]) * k)).join(',')})`; };
+        const BAND = {}, BAND_EDGE = {};
+        for (let p = P_MIN; p <= P_MAX; p++) { BAND[p] = tint(PLACE_COLORS[p], 0.36); BAND_EDGE[p] = tint(PLACE_COLORS[p], 0.7); }
+        const placeOf = v => v <= 0 ? null : clamp(Math.floor(Math.log10(v) + 1e-12), P_MIN, P_MAX);
+
+        function fmt(v, step) {
+            const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+            let r = Math.round(v / step) * step;
+            if (Math.abs(r) < step * 1e-6) r = 0;
+            return r.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
         }
 
-        numberInput.addEventListener('input', () => {
-            const val = parseFloat(numberInput.value);
-            if (val >= 0 || numberInput.value === '') {
-                currentValue = val || 0;
-                updateNumberLine();
+        // ── DRAW ──
+        let needs = true;
+        const request = () => { needs = true; };
+        function draw() {
+            g.setTransform(dpr, 0, 0, dpr, 0, 0);
+            g.clearRect(0, 0, W, Hpx);
+
+            // The wall: one stripe per place, from the floor (height 0, the rail) upward.
+            // Each stripe is ten times taller than the one below, so the stripe that fills the view names the zoom.
+            for (let p = P_MIN; p <= P_MAX; p++) {
+                const lo = p === P_MIN ? 0 : Math.pow(10, p), hi = p === P_MAX ? Infinity : Math.pow(10, p + 1);
+                const yLo = railY - lo * S.s, yHi = hi === Infinity ? topY : railY - hi * S.s;
+                const top = Math.max(topY, yHi), bottom = Math.min(railY, yLo);
+                if (bottom - top < 0.1) continue;
+                g.fillStyle = BAND[p];
+                g.fillRect(0, top, W, bottom - top);
+                if (hi !== Infinity && yHi > topY + 0.5 && yHi < railY) {          // the seam where the next place begins
+                    g.fillStyle = BAND_EDGE[p + 1];
+                    g.fillRect(0, yHi - 0.75, W, 1.5);
+                }
+            }
+            // A soft sheen so the wall reads as a surface, not a chart
+            const sheen = g.createLinearGradient(0, topY, 0, railY);
+            sheen.addColorStop(0, 'rgba(255,255,255,0.18)'); sheen.addColorStop(0.6, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(0,0,0,0.035)');
+            g.fillStyle = sheen; g.fillRect(0, topY, W, railY - topY);
+
+            // Heights where the colours change (teacher toggle)
+            if (S.heights) {
+                g.font = `700 13px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+                for (let p = P_MIN + 1; p <= P_MAX; p++) {
+                    const y = railY - Math.pow(10, p) * S.s;
+                    if (y < topY + 70 || y > railY - 12) continue;
+                    const lab = Math.pow(10, p).toLocaleString('en-US', { maximumFractionDigits: 3 });
+                    const tw = g.measureText(lab).width;
+                    g.fillStyle = 'rgba(255,255,255,0.8)';
+                    roundRect(10, y - 11, tw + 14, 22, 7); g.fill();
+                    g.fillStyle = placeInk(p);
+                    g.fillText(lab, 17, y + 0.5);
+                }
+            }
+
+            // The floor below the rail: plain showroom, where the line's numbers sit
+            const floor = g.createLinearGradient(0, railY, 0, Hpx);
+            floor.addColorStop(0, '#F1EFEA'); floor.addColorStop(1, '#E9E5DE');
+            g.fillStyle = floor; g.fillRect(0, railY, W, Hpx - railY);
+
+            // The rail: brushed aluminum, lying along the floor line
+            const rail = g.createLinearGradient(0, railY - 5, 0, railY + 7);
+            rail.addColorStop(0, '#F4F5F7'); rail.addColorStop(0.45, '#C9CCD2'); rail.addColorStop(1, '#9EA2A9');
+            g.shadowColor = 'rgba(40,30,20,0.18)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+            const x0r = Math.max(0, xOf(0));                                    // the line starts at zero
+            g.fillStyle = rail; g.fillRect(x0r, railY - 5, W - x0r, 12);
+            g.shadowColor = 'transparent';
+
+            // Tick marks: labelled marks where there's room for a number; finer marks while they stay apart
+            const v0 = vOf(0), v1 = vOf(W);
+            const major = Math.pow(10, Math.ceil(Math.log10(Math.max(1e-9, 96 / S.s))));
+            const minor = major / 10, mid = major / 2;
+            g.fillStyle = 'rgba(29,29,31,0.55)';
+            if (minor * S.s >= 7) {
+                const k0 = Math.ceil(v0 / minor - 1e-9), k1 = Math.floor(v1 / minor + 1e-9);
+                for (let k = k0; k <= k1; k++) {
+                    const v = k * minor; if (v < -1e-12) continue;
+                    const isMid = Math.abs(v / mid - Math.round(v / mid)) < 1e-6;
+                    const h = isMid ? 14 : 8;
+                    g.fillRect(Math.round(xOf(v)) - 0.75, railY - 5 - h, 1.5, h);
+                }
+            }
+            g.font = `600 15px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'top';
+            const k0 = Math.ceil(v0 / major - 1e-9), k1 = Math.floor(v1 / major + 1e-9);
+            for (let k = k0; k <= k1; k++) {
+                const v = k * major; if (v < -1e-12) continue;
+                const x = Math.round(xOf(v));
+                g.fillStyle = 'rgba(29,29,31,0.8)';
+                g.fillRect(x - 1, railY - 5 - 24, 2, 24);
+                g.fillStyle = '#3A3D42';
+                g.fillText(fmt(v, major), x, railY + 16);
+            }
+            // When the labelled marks are far apart, the halfway marks get a quieter number too
+            if (major * S.s >= 360) {
+                g.font = `400 14px ${FONT}`; g.fillStyle = '#86868B';
+                const m0 = Math.ceil(v0 / mid - 1e-9), m1 = Math.floor(v1 / mid + 1e-9);
+                for (let k = m0; k <= m1; k++) {
+                    if (k % 2 === 0) continue;
+                    const v = k * mid; if (v < 0) continue;
+                    g.fillText(fmt(v, mid), Math.round(xOf(v)), railY + 16);
+                }
+            }
+            // Zero, the start of the line and of the wall, stays bold whenever it is in view
+            if (xOf(0) > -40 && xOf(0) < W + 40) {
+                g.fillStyle = '#1D1D1F'; g.fillRect(Math.round(xOf(0)) - 1.5, railY - 5 - 30, 3, 30);
+            }
+
+            // The number: a metal bead on the rail, with its value on a flag in its biggest place's colour
+            const bx = xOf(S.value);
+            if (bx > -30 && bx < W + 30) drawBead(bx, railY + 1);
+            else drawOffscreen(bx < 0 ? -1 : 1);
+            announceZoom();
+        }
+        function roundRect(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+        function valueText(v) { return v.toLocaleString('en-US', { maximumFractionDigits: 4 }); }
+        function flagColor(v) { const p = placeOf(v); return p === null ? '#86868B' : PLACE_COLORS[p]; }
+        function drawBead(x, y) {
+            const r = beadHover || (drag && drag.kind === 'bead') ? 15 : 13;
+            g.shadowColor = 'rgba(30,20,10,0.28)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
+            const grd = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+            grd.addColorStop(0, '#FFFFFF'); grd.addColorStop(0.35, '#DADCE0'); grd.addColorStop(0.75, '#A7ABB2'); grd.addColorStop(1, '#8A8E95');
+            g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+            g.shadowColor = 'transparent';
+            // the flag
+            const txt = valueText(S.value);
+            g.font = `800 17px ${FONT}`;
+            const tw = g.measureText(txt).width, fw = tw + 24, fh = 32, fy = y - r - 16 - fh;
+            const fx = clamp(x - fw / 2, 8, W - fw - 8);
+            g.fillStyle = flagColor(S.value);
+            g.shadowColor = 'rgba(0,0,0,0.18)'; g.shadowBlur = 12; g.shadowOffsetY = 4;
+            roundRect(fx, fy, fw, fh, 10); g.fill();
+            g.shadowColor = 'transparent';
+            g.beginPath(); g.moveTo(x - 6, fy + fh); g.lineTo(x + 6, fy + fh); g.lineTo(x, fy + fh + 7); g.closePath(); g.fill();
+            g.fillStyle = placeOf(S.value) === 2 ? '#3A2E00' : '#FFFFFF';
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(txt, fx + fw / 2, fy + fh / 2 + 1);
+        }
+        // When the number is off screen, a small flag at that edge points to it
+        function drawOffscreen(dir) {
+            const x = dir < 0 ? 22 : W - 22, y = railY - 40;
+            g.fillStyle = flagColor(S.value);
+            g.beginPath();
+            if (dir < 0) { g.moveTo(x - 10, y); g.lineTo(x + 8, y - 11); g.lineTo(x + 8, y + 11); }
+            else { g.moveTo(x + 10, y); g.lineTo(x - 8, y - 11); g.lineTo(x - 8, y + 11); }
+            g.closePath(); g.fill();
+        }
+
+        // ── ZOOM & PAN ──
+        // Zoom always pivots on the floor (the rail stays put) and, sideways, on a chosen point.
+        function zoomAt(factor, x) {
+            const target = clamp(viewHeight() / factor, H_MIN, H_MAX);
+            const v = vOf(x);
+            S.s = (railY - topY) / target;
+            S.cx = v - (x - W / 2) / S.s;
+            keepInBounds();
+            request();
+        }
+        function keepInBounds() {
+            const half = W / 2 / S.s;
+            S.cx = clamp(S.cx, -half * 0.2, MAX_VALUE * 1.2 + half);
+        }
+        // Glide exactly ten times in or out, pivoting on the bead when it is in view
+        let glide = null;
+        function glideBy(factor) {
+            const bx = xOf(S.value), pivot = bx > 0 && bx < W ? bx : W / 2;
+            const from = viewHeight(), to = clamp(from / factor, H_MIN, H_MAX);
+            if (Math.abs(from - to) < 1e-12) { nudge(); return; }
+            if (REDUCED) { zoomAt(from / to, pivot); return; }
+            glide = { from, to, pivot, t0: performance.now(), ms: 700 };
+        }
+        function stepGlide(now) {
+            const G = glide, t = clamp((now - G.t0) / G.ms, 0, 1);
+            const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+            const want = G.from * Math.pow(G.to / G.from, e);
+            zoomAt(viewHeight() / want, G.pivot);
+            if (t >= 1) glide = null;
+        }
+        let pan = null;
+        function panTo(cx) { S.cx = cx; keepInBounds(); request(); }
+        function findNumber() {
+            const from = S.cx, to = S.value;
+            if (REDUCED) { panTo(to); return; }
+            pan = { from, to, t0: performance.now(), ms: 520 };
+        }
+        function nudge() { if (navigator.vibrate && !REDUCED) try { navigator.vibrate([4, 30, 4]); } catch (_) {} }
+
+        // ── POINTERS ── drag the bead to move the number; drag the wall to slide along the line; pinch or scroll to zoom
+        const pointers = new Map();
+        let drag = null, beadHover = false, pinch = null;
+        const nearBead = (x, y) => Math.hypot(x - xOf(S.value), y - (railY + 1)) < 30 || (Math.abs(x - xOf(S.value)) < 60 && y > railY - 80 && y < railY - 20);
+        canvas.addEventListener('pointerdown', (e) => {
+            canvas.setPointerCapture(e.pointerId);
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            glide = null; pan = null;
+            if (pointers.size === 2) {
+                const [a, b] = [...pointers.values()];
+                pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) };
+                drag = null;
+                return;
+            }
+            if (nearBead(e.clientX, e.clientY)) drag = { kind: 'bead' };
+            else drag = { kind: 'wall', x: e.clientX, cx: S.cx };
+            request();
+        });
+        canvas.addEventListener('pointermove', (e) => {
+            if (!pointers.has(e.pointerId)) {
+                if (e.pointerType === 'mouse') {
+                    const h = nearBead(e.clientX, e.clientY);
+                    canvas.style.cursor = h ? 'ew-resize' : 'grab';
+                    if (h !== beadHover) { beadHover = h; request(); }
+                }
+                return;
+            }
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pinch && pointers.size === 2) {
+                const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+                if (d > 0 && pinch.d > 0) zoomAt(d / pinch.d, (a.x + b.x) / 2);
+                pinch.d = d;
+                return;
+            }
+            if (!drag) return;
+            if (drag.kind === 'bead') {
+                // The bead snaps to the finest marks in view
+                const major = Math.pow(10, Math.ceil(Math.log10(Math.max(1e-9, 96 / S.s))));
+                const step = major / 10 * S.s >= 7 ? major / 10 : major;
+                setValue(clamp(Math.round(vOf(e.clientX) / step) * step, 0, MAX_VALUE), false);
             } else {
-                numberInput.value = currentValue;
+                canvas.style.cursor = 'grabbing';
+                panTo(drag.cx - (e.clientX - drag.x) / S.s);
             }
         });
-
-        // --- BEAD DRAGGING LOGIC ---
-        let isDragging = false;
-
-        function handleZoomDrag(e) {
-            const rect = zoomBar.getBoundingClientRect();
-            let clientX = e.clientX;
-            
-            // Handle touch events
-            if (e.touches && e.touches.length > 0) {
-                clientX = e.touches[0].clientX;
-            } else if (e.changedTouches && e.changedTouches.length > 0) {
-                clientX = e.changedTouches[0].clientX;
-            }
-
-            let x = clientX - rect.left;
-            x = Math.max(0, Math.min(x, rect.width));
-            
-            const percentage = x / rect.width;
-            const index = Math.round(percentage * (ZOOM_LEVELS.length - 1));
-            
-            if (index !== currentZoomIndex) setZoom(index);
-        }
-
-        zoomContainer.addEventListener('mousedown', (e) => {
-            isDragging = true;
-            zoomIndicator.style.transition = 'none';
-            handleZoomDrag(e);
-        });
-
-        window.addEventListener('mousemove', (e) => {
-            if (isDragging) handleZoomDrag(e);
-        });
-
-        window.addEventListener('mouseup', () => {
-            if (isDragging) {
-                isDragging = false;
-                zoomIndicator.style.transition = 'left 0.1s ease-out';
-            }
-        });
-
-        zoomContainer.addEventListener('touchstart', (e) => {
-            isDragging = true;
-            zoomIndicator.style.transition = 'none';
-            handleZoomDrag(e);
-        });
-
-        window.addEventListener('touchmove', (e) => {
-            if (isDragging) {
-                e.preventDefault();
-                handleZoomDrag(e);
-            }
+        const endPointer = (e) => {
+            pointers.delete(e.pointerId);
+            if (pointers.size < 2) pinch = null;
+            if (pointers.size === 0) { if (drag && drag.kind === 'bead') say(`${valueText(S.value)}.`); drag = null; canvas.style.cursor = ''; request(); }
+        };
+        canvas.addEventListener('pointerup', endPointer);
+        canvas.addEventListener('pointercancel', endPointer);
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            glide = null;
+            const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0022));
+            zoomAt(k, e.clientX);
         }, { passive: false });
 
-        window.addEventListener('touchend', () => {
-            if (isDragging) {
-                isDragging = false;
-                zoomIndicator.style.transition = 'left 0.1s ease-out';
-            }
+        // ── KEYBOARD ── + / − glide ten times; ← / → slide; 0 brings the number back
+        document.addEventListener('keydown', (e) => {
+            if (e.target.closest && e.target.closest('input')) return;
+            let handled = true;
+            if (e.key === '+' || e.key === '=') glideBy(10);
+            else if (e.key === '-' || e.key === '_') glideBy(0.1);
+            else if (e.key === 'ArrowLeft') panTo(S.cx - W / 8 / S.s);
+            else if (e.key === 'ArrowRight') panTo(S.cx + W / 8 / S.s);
+            else if (e.key === '0') findNumber();
+            else handled = false;
+            if (handled) e.preventDefault();
         });
-        
-        // --- SCROLL TO ZOOM LOGIC ---
-        numberLineContainer.addEventListener('wheel', (e) => {
-            if (e.ctrlKey || e.metaKey) {
-                e.preventDefault();
-                if (e.deltaY < 0 && currentZoomIndex < ZOOM_LEVELS.length - 1) setZoom(currentZoomIndex + 1);
-                else if (e.deltaY > 0 && currentZoomIndex > 0) setZoom(currentZoomIndex - 1);
-            }
-        });
-        
-        // --- PINCH TO ZOOM LOGIC ---
-        numberLineContainer.addEventListener('touchstart', (e) => {
-            if (e.touches.length === 2) {
-                lastTouchDistance = getTouchDistance(e.touches);
-            }
-        });
-        
-        numberLineContainer.addEventListener('touchmove', (e) => {
-            if (e.touches.length === 2 && lastTouchDistance) {
-                e.preventDefault();
-                const currentDistance = getTouchDistance(e.touches);
-                const delta = currentDistance - lastTouchDistance;
-                
-                if (Math.abs(delta) > 15) {
-                    if (delta > 0 && currentZoomIndex < ZOOM_LEVELS.length - 1) setZoom(currentZoomIndex + 1);
-                    else if (delta < 0 && currentZoomIndex > 0) setZoom(currentZoomIndex - 1);
-                    lastTouchDistance = currentDistance;
-                }
-            }
-        });
-        
-        numberLineContainer.addEventListener('touchend', () => {
-            lastTouchDistance = null;
-        });
-        
-        function getTouchDistance(touches) {
-            const dx = touches[0].clientX - touches[1].clientX;
-            const dy = touches[0].clientY - touches[1].clientY;
-            return Math.sqrt(dx * dx + dy * dy);
+
+        // ── CONTROLS ──
+        $('zoomIn').addEventListener('click', () => glideBy(10));
+        $('zoomOut').addEventListener('click', () => glideBy(0.1));
+        $('findBtn').addEventListener('click', findNumber);
+        $('eye').addEventListener('click', () => { S.heights = !S.heights; $('eye').setAttribute('aria-pressed', String(S.heights)); request(); });
+        const input = $('numberInput');
+        function setValue(v, fromInput) {
+            S.value = v;
+            if (!fromInput) input.value = valueText(v).replace(/,/g, '');
+            request();
         }
-        
-        // --- FORMATTING & RENDER ---
-        function formatNumber(value, decimals) {
-            if (decimals <= 1) {
-                if (Math.abs(value) >= 1000) {
-                    return Math.round(value).toLocaleString();
-                }
-                return Math.round(value).toString();
-            }
-            return value.toFixed(decimals - 1);
+        function applyInput() {
+            const v = parseFloat(input.value.replace(/,/g, ''));
+            if (!(v >= 0 && v <= MAX_VALUE) || !isFinite(v)) { input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad'); nudge(); return; }
+            input.classList.remove('bad');
+            if (v === S.value) return;
+            setValue(v, true);
+            findNumber();
+            say(`${valueText(v)}.`);
         }
-        
-        // The window a zoom level shows: ten of its steps, anchored to the enclosing place-value interval.
-        // Example: 1844 at Ones shows 1840 to 1850.
-        function windowFor(idx) {
-            const w = ZOOM_LEVELS[idx].step * 10;
-            return { min: Math.floor(currentValue / w + 1e-9) * w, w };
+        $('pform').addEventListener('submit', (e) => { e.preventDefault(); applyInput(); input.blur(); });
+        input.addEventListener('input', () => { input.value = input.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'); input.classList.remove('bad'); });
+        input.addEventListener('blur', () => { if (input.value !== '') applyInput(); });
+        input.addEventListener('focus', () => input.select());
+
+        // ── SCREEN READERS: name the place that fills the wall ──
+        const live = $('live');
+        let lastPlace = null, sayT = 0;
+        function say(t) { clearTimeout(sayT); sayT = setTimeout(() => { live.textContent = t; }, 250); }
+        function announceZoom() {
+            const p = placeOf(viewHeight() / 1.0001);
+            if (p !== lastPlace) { lastPlace = p; if (p !== null) say(`The wall is mostly ${PLACE_NAMES[p]}.`); }
         }
 
-        // Draw the line for any view, so zooms can glide between levels.
-        // `ghost` is the level being left, fading out as the new one arrives.
-        let lastView = null;
-        function drawLine(vMin, vW, idx, ghost) {
-            lastView = { min: vMin, w: vW };
-            numberLine.classList.toggle('gliding', !!ghost);
-            numberLine.innerHTML = '';
-            const lineW = numberLine.clientWidth || 800;
-            const layers = ghost ? [[ghost.idx, ghost.a], [idx, 1 - ghost.a]] : [[idx, 1]];
-            for (const [li, a] of layers) {
-                if (a <= 0.02) continue;
-                const step = ZOOM_LEVELS[li].step;
-                const first = Math.ceil(vMin / step - 1e-6), last = Math.floor((vMin + vW) / step + 1e-6);
-                if (last - first > 400) continue;
-                const labelled = step / vW * lineW * 5 >= 46;            // only label majors that have room
-                for (let k = first; k <= last; k++) {
-                    const pos = (k * step - vMin) / vW * 100, major = k % 5 === 0;
-                    const tick = document.createElement('div');
-                    tick.className = `tick ${major ? 'major' : ''}`;
-                    tick.style.cssText = `left:${pos}%;opacity:${a};transition:none`;
-                    numberLine.appendChild(tick);
-                    if (major && labelled) {
-                        const label = document.createElement('div');
-                        label.className = 'tick-label major';
-                        label.style.cssText = `left:${pos}%;opacity:${a};transition:none`;
-                        label.textContent = formatNumber(k * step, ZOOM_LEVELS[li].decimals);
-                        numberLine.appendChild(label);
-                    }
-                }
+        // ── LOOP ──
+        function frame(now) {
+            requestAnimationFrame(frame);
+            if (glide) stepGlide(now);
+            if (pan) {
+                const t = clamp((now - pan.t0) / pan.ms, 0, 1), e = 1 - Math.pow(1 - t, 3);
+                panTo(pan.from + (pan.to - pan.from) * e);
+                if (t >= 1) pan = null;
             }
-            const ghostDot = document.createElement('div');
-            ghostDot.className = 'ghost-dot';
-            ghostDot.style.left = ((currentValue - vMin) / vW * 100) + '%';
-            ghostDot.style.transition = 'background 0.4s ease, box-shadow 0.2s ease';
-            const dotLabel = document.createElement('div');
-            dotLabel.className = 'dot-label';
-            dotLabel.textContent = formatNumber(currentValue, ZOOM_LEVELS[idx].decimals);
-            ghostDot.appendChild(dotLabel);
-            numberLine.appendChild(ghostDot);
+            if (needs) { needs = false; draw(); }
         }
+        window.addEventListener('resize', () => { const Hv = viewHeight(); layout(); S.s = (railY - topY) / Hv; request(); });
 
-        // The zoom ladder: up to two bigger lines above this one, each with the slice
-        // the line below it shows outlined, and dashed lines funnelling that slice down.
-        const zoomStack = document.getElementById('zoomStack');
-        function renderStack() {
-            const idx = currentZoomIndex;
-            let h = '';
-            for (let up = 2; up >= 1; up--) {
-                const pi = idx + up;
-                if (pi >= ZOOM_LEVELS.length) continue;
-                const W = windowFor(pi), C = windowFor(pi - 1), c = ZOOM_LEVELS[pi - 1].color;
-                const f0 = Math.max(0, Math.min(100, (C.min - W.min) / W.w * 100)), fw = C.w / W.w * 100;
-                let ticks = '';
-                for (let i = 0; i <= 10; i++) ticks += `<div class="ctx-tick ${i % 5 ? '' : 'major'}" style="left:${i * 10}%"></div>`;
-                const lab = (v, x) => `<div class="ctx-label" style="left:${x}%">${formatNumber(v, ZOOM_LEVELS[pi].decimals)}</div>`;
-                const dot = (currentValue - W.min) / W.w * 100;
-                h += `<div class="ctx-row ${up === 2 ? 'far' : 'near'}" style="--c:${c}"><div class="ctx-line"></div>${ticks}` +
-                     `<div class="ctx-band" style="left:${f0}%;width:${fw}%"></div>` +
-                     `<div class="ctx-dot" style="left:${dot}%"></div>${lab(W.min, 0)}${lab(W.min + W.w, 100)}</div>` +
-                     `<svg class="funnel" viewBox="0 0 100 30" preserveAspectRatio="none" style="--c:${c};opacity:${up === 2 ? 0.5 : 1}">` +
-                     `<line x1="${f0}" y1="4" x2="0" y2="30"/><line x1="${f0 + fw}" y1="4" x2="100" y2="30"/></svg>`;
-            }
-            zoomStack.innerHTML = h;
-        }
-
-        function updateChrome() {
-            const zoom = ZOOM_LEVELS[currentZoomIndex];
-            appCard.style.setProperty('--active-color', zoom.color);
-            appCard.style.setProperty('--dot-color', getMagnitudeColor(currentValue));
-            zoomIndicator.style.left = `${(currentZoomIndex / (ZOOM_LEVELS.length - 1)) * 100}%`;
-            zoomLevelName.textContent = zoom.name;
-        }
-
-        function updateNumberLine() {
-            tween = null;
-            updateChrome();
-            renderStack();
-            const W = windowFor(currentZoomIndex);
-            drawLine(W.min, W.w, currentZoomIndex);
-        }
-
-        // Zooming glides: the view scales about the one point that stays put on screen,
-        // so going in, the new tick marks start inside one old interval and spread out to fill the line.
-        const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        let tween = null;
-        function setZoom(idx) {
-            idx = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, idx));
-            if (idx === currentZoomIndex) return;
-            const fromIdx = currentZoomIndex, from = lastView || windowFor(fromIdx);
-            currentZoomIndex = idx;
-            updateChrome();
-            renderStack();
-            const to = windowFor(idx);
-            if (REDUCED || Math.abs(from.w - to.w) < 1e-12) { tween = null; drawLine(to.min, to.w, idx); return; }
-            const p = (to.min * from.w - from.min * to.w) / (from.w - to.w);
-            tween = { from, to, p, fromIdx, t0: performance.now(), ms: 560 };
-            requestAnimationFrame(stepTween);
-        }
-        function stepTween(now) {
-            const T = tween;
-            if (!T) return;
-            const t = Math.min(1, (now - T.t0) / T.ms);
-            const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-            const w = T.from.w * Math.pow(T.to.w / T.from.w, e);
-            const min = T.p - (T.p - T.from.min) * w / T.from.w;
-            if (t < 1) { drawLine(min, w, currentZoomIndex, { idx: T.fromIdx, a: 1 - e }); requestAnimationFrame(stepTween); }
-            else { tween = null; drawLine(T.to.min, T.to.w, currentZoomIndex); }
-        }
-        window.addEventListener('resize', () => { if (!tween) updateNumberLine(); });
-
-        updateNumberLine();
+        // ── BOOT ── start at the ones: about ten units of wall in view, centred on the number
+        layout();
+        S.s = (railY - topY) / 10.5;
+        S.cx = S.value;
+        if (document.fonts) await Promise.race([document.fonts.load(`800 17px Lexend`), new Promise(r => setTimeout(r, 1500))]);
+        request();
+        requestAnimationFrame(frame);
+        window.__znl = { S, glideBy, zoomAt, setValue, viewHeight };
     </script>
-  <script src="../../math-things-home.js"></script>
+    <script src="../../math-things-home.js"></script>
 </body>
 </html>
