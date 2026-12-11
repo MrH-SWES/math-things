@@ -208,7 +208,7 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            margin-bottom: 60px;
+            margin-bottom: 28px;
         }
 
         input[type="number"] {
@@ -242,7 +242,7 @@
         /* ── NUMBER LINE ── */
         .number-line-container {
             position: relative;
-            margin: 20px 0 60px;
+            margin: 0 0 60px;
             min-height: 120px;
             cursor: ns-resize;
             user-select: none;
@@ -289,6 +289,27 @@
             font-weight: 600;
             color: var(--text-main);
         }
+
+        /* while zooming, ticks gliding past the ends are clipped; labels above and below stay */
+        .number-line.gliding { clip-path: inset(-80px -18px -60px -18px); }
+
+        /* ── ZOOM LADDER: the bigger lines this one is a slice of ── */
+        .zoom-stack { position: relative; user-select: none; pointer-events: none; }
+        .ctx-row { position: relative; height: 26px; }
+        .ctx-row.far { opacity: 0.45; }
+        .ctx-row.near { opacity: 0.85; }
+        .ctx-line { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: rgba(0,0,0,0.08); }
+        .ctx-tick { position: absolute; top: 30%; height: 40%; width: 1.5px; background: rgba(0,0,0,0.16); transform: translateX(-50%); }
+        .ctx-tick.major { top: 18%; height: 64%; background: rgba(0,0,0,0.3); }
+        .ctx-label { position: absolute; top: 100%; transform: translateX(-50%); font-size: 0.7rem; font-weight: 600; color: var(--text-gray); white-space: nowrap; }
+        .ctx-band {
+            position: absolute; top: 12%; height: 76%; min-width: 4px; border-radius: 4px;
+            background: color-mix(in srgb, var(--c) 22%, transparent); border: 2px solid var(--c);
+            transition: left 0.45s ease, width 0.45s ease;
+        }
+        .ctx-dot { position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--dot-color, var(--ones)); box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
+        .funnel { display: block; width: 100%; height: 30px; overflow: visible; }
+        .funnel line { stroke: var(--c); stroke-width: 1.6; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; opacity: 0.75; }
 
         /* ── THE GHOST DOT (HERO MANIPULATIVE) ── */
         .ghost-dot {
@@ -406,6 +427,8 @@
                 <input type="number" id="numberInput" step="any" value="30" placeholder="0" min="0">
             </div>
             
+            <div class="zoom-stack" id="zoomStack" aria-hidden="true"></div>
+
             <div class="number-line-container" id="numberLineContainer" title="Scroll or pinch to zoom">
                 <div class="number-line" id="numberLine"></div>
             </div>
@@ -492,10 +515,7 @@
             const percentage = x / rect.width;
             const index = Math.round(percentage * (ZOOM_LEVELS.length - 1));
             
-            if (index !== currentZoomIndex) {
-                currentZoomIndex = index;
-                updateNumberLine();
-            }
+            if (index !== currentZoomIndex) setZoom(index);
         }
 
         zoomContainer.addEventListener('mousedown', (e) => {
@@ -539,13 +559,8 @@
         numberLineContainer.addEventListener('wheel', (e) => {
             if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
-                if (e.deltaY < 0 && currentZoomIndex < ZOOM_LEVELS.length - 1) {
-                    currentZoomIndex++;
-                    updateNumberLine();
-                } else if (e.deltaY > 0 && currentZoomIndex > 0) {
-                    currentZoomIndex--;
-                    updateNumberLine();
-                }
+                if (e.deltaY < 0 && currentZoomIndex < ZOOM_LEVELS.length - 1) setZoom(currentZoomIndex + 1);
+                else if (e.deltaY > 0 && currentZoomIndex > 0) setZoom(currentZoomIndex - 1);
             }
         });
         
@@ -563,13 +578,8 @@
                 const delta = currentDistance - lastTouchDistance;
                 
                 if (Math.abs(delta) > 15) {
-                    if (delta > 0 && currentZoomIndex < ZOOM_LEVELS.length - 1) {
-                        currentZoomIndex++;
-                        updateNumberLine();
-                    } else if (delta < 0 && currentZoomIndex > 0) {
-                        currentZoomIndex--;
-                        updateNumberLine();
-                    }
+                    if (delta > 0 && currentZoomIndex < ZOOM_LEVELS.length - 1) setZoom(currentZoomIndex + 1);
+                    else if (delta < 0 && currentZoomIndex > 0) setZoom(currentZoomIndex - 1);
                     lastTouchDistance = currentDistance;
                 }
             }
@@ -596,64 +606,123 @@
             return value.toFixed(decimals - 1);
         }
         
-        function updateNumberLine() {
-            numberLine.innerHTML = '';
-            
-            const zoom = ZOOM_LEVELS[currentZoomIndex];
-            const step = zoom.step;
-            const decimals = zoom.decimals;
-            const visibleRange = step * 10;
-            
-            // Set the active color (for the camera scale text)
-            appCard.style.setProperty('--active-color', zoom.color);
-            
-            // Set the dot color based on the magnitude of the number typed
-            const dotColor = getMagnitudeColor(currentValue);
-            appCard.style.setProperty('--dot-color', dotColor);
-            
-            const indicatorPosition = (currentZoomIndex / (ZOOM_LEVELS.length - 1)) * 100;
-            zoomIndicator.style.left = `${indicatorPosition}%`;
-            
-            zoomLevelName.textContent = zoom.name;
-            
-            // Anchor the visible window to the enclosing place-value interval.
-            // Example: 1844 at Ones displays 1840 to 1850.
-            let min = Math.floor(currentValue / visibleRange) * visibleRange;
-            let max = min + visibleRange;
-            
-            const dotPosition = ((currentValue - min) / visibleRange) * 100;
-            
-            for (let i = 0; i <= 10; i++) {
-                const position = (i / 10) * 100;
-                const isMajor = i === 0 || i === 5 || i === 10;
-                
-                const tick = document.createElement('div');
-                tick.className = `tick ${isMajor ? 'major' : ''}`;
-                tick.style.left = position + '%';
-                numberLine.appendChild(tick);
+        // The window a zoom level shows: ten of its steps, anchored to the enclosing place-value interval.
+        // Example: 1844 at Ones shows 1840 to 1850.
+        function windowFor(idx) {
+            const w = ZOOM_LEVELS[idx].step * 10;
+            return { min: Math.floor(currentValue / w + 1e-9) * w, w };
+        }
 
-                if (isMajor) {
-                    const tickValue = min + (visibleRange * (i / 10));
-                    const label = document.createElement('div');
-                    label.className = 'tick-label major';
-                    label.style.left = position + '%';
-                    label.textContent = formatNumber(tickValue, decimals);
-                    numberLine.appendChild(label);
+        // Draw the line for any view, so zooms can glide between levels.
+        // `ghost` is the level being left, fading out as the new one arrives.
+        let lastView = null;
+        function drawLine(vMin, vW, idx, ghost) {
+            lastView = { min: vMin, w: vW };
+            numberLine.classList.toggle('gliding', !!ghost);
+            numberLine.innerHTML = '';
+            const lineW = numberLine.clientWidth || 800;
+            const layers = ghost ? [[ghost.idx, ghost.a], [idx, 1 - ghost.a]] : [[idx, 1]];
+            for (const [li, a] of layers) {
+                if (a <= 0.02) continue;
+                const step = ZOOM_LEVELS[li].step;
+                const first = Math.ceil(vMin / step - 1e-6), last = Math.floor((vMin + vW) / step + 1e-6);
+                if (last - first > 400) continue;
+                const labelled = step / vW * lineW * 5 >= 46;            // only label majors that have room
+                for (let k = first; k <= last; k++) {
+                    const pos = (k * step - vMin) / vW * 100, major = k % 5 === 0;
+                    const tick = document.createElement('div');
+                    tick.className = `tick ${major ? 'major' : ''}`;
+                    tick.style.cssText = `left:${pos}%;opacity:${a};transition:none`;
+                    numberLine.appendChild(tick);
+                    if (major && labelled) {
+                        const label = document.createElement('div');
+                        label.className = 'tick-label major';
+                        label.style.cssText = `left:${pos}%;opacity:${a};transition:none`;
+                        label.textContent = formatNumber(k * step, ZOOM_LEVELS[li].decimals);
+                        numberLine.appendChild(label);
+                    }
                 }
             }
-            
             const ghostDot = document.createElement('div');
             ghostDot.className = 'ghost-dot';
-            ghostDot.style.left = dotPosition + '%';
-            
+            ghostDot.style.left = ((currentValue - vMin) / vW * 100) + '%';
+            ghostDot.style.transition = 'background 0.4s ease, box-shadow 0.2s ease';
             const dotLabel = document.createElement('div');
             dotLabel.className = 'dot-label';
-            dotLabel.textContent = formatNumber(currentValue, decimals);
-            
+            dotLabel.textContent = formatNumber(currentValue, ZOOM_LEVELS[idx].decimals);
             ghostDot.appendChild(dotLabel);
             numberLine.appendChild(ghostDot);
         }
-        
+
+        // The zoom ladder: up to two bigger lines above this one, each with the slice
+        // the line below it shows outlined, and dashed lines funnelling that slice down.
+        const zoomStack = document.getElementById('zoomStack');
+        function renderStack() {
+            const idx = currentZoomIndex;
+            let h = '';
+            for (let up = 2; up >= 1; up--) {
+                const pi = idx + up;
+                if (pi >= ZOOM_LEVELS.length) continue;
+                const W = windowFor(pi), C = windowFor(pi - 1), c = ZOOM_LEVELS[pi - 1].color;
+                const f0 = Math.max(0, Math.min(100, (C.min - W.min) / W.w * 100)), fw = C.w / W.w * 100;
+                let ticks = '';
+                for (let i = 0; i <= 10; i++) ticks += `<div class="ctx-tick ${i % 5 ? '' : 'major'}" style="left:${i * 10}%"></div>`;
+                const lab = (v, x) => `<div class="ctx-label" style="left:${x}%">${formatNumber(v, ZOOM_LEVELS[pi].decimals)}</div>`;
+                const dot = (currentValue - W.min) / W.w * 100;
+                h += `<div class="ctx-row ${up === 2 ? 'far' : 'near'}" style="--c:${c}"><div class="ctx-line"></div>${ticks}` +
+                     `<div class="ctx-band" style="left:${f0}%;width:${fw}%"></div>` +
+                     `<div class="ctx-dot" style="left:${dot}%"></div>${lab(W.min, 0)}${lab(W.min + W.w, 100)}</div>` +
+                     `<svg class="funnel" viewBox="0 0 100 30" preserveAspectRatio="none" style="--c:${c};opacity:${up === 2 ? 0.5 : 1}">` +
+                     `<line x1="${f0}" y1="4" x2="0" y2="30"/><line x1="${f0 + fw}" y1="4" x2="100" y2="30"/></svg>`;
+            }
+            zoomStack.innerHTML = h;
+        }
+
+        function updateChrome() {
+            const zoom = ZOOM_LEVELS[currentZoomIndex];
+            appCard.style.setProperty('--active-color', zoom.color);
+            appCard.style.setProperty('--dot-color', getMagnitudeColor(currentValue));
+            zoomIndicator.style.left = `${(currentZoomIndex / (ZOOM_LEVELS.length - 1)) * 100}%`;
+            zoomLevelName.textContent = zoom.name;
+        }
+
+        function updateNumberLine() {
+            tween = null;
+            updateChrome();
+            renderStack();
+            const W = windowFor(currentZoomIndex);
+            drawLine(W.min, W.w, currentZoomIndex);
+        }
+
+        // Zooming glides: the view scales about the one point that stays put on screen,
+        // so going in, the new tick marks start inside one old interval and spread out to fill the line.
+        const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let tween = null;
+        function setZoom(idx) {
+            idx = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, idx));
+            if (idx === currentZoomIndex) return;
+            const fromIdx = currentZoomIndex, from = lastView || windowFor(fromIdx);
+            currentZoomIndex = idx;
+            updateChrome();
+            renderStack();
+            const to = windowFor(idx);
+            if (REDUCED || Math.abs(from.w - to.w) < 1e-12) { tween = null; drawLine(to.min, to.w, idx); return; }
+            const p = (to.min * from.w - from.min * to.w) / (from.w - to.w);
+            tween = { from, to, p, fromIdx, t0: performance.now(), ms: 560 };
+            requestAnimationFrame(stepTween);
+        }
+        function stepTween(now) {
+            const T = tween;
+            if (!T) return;
+            const t = Math.min(1, (now - T.t0) / T.ms);
+            const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+            const w = T.from.w * Math.pow(T.to.w / T.from.w, e);
+            const min = T.p - (T.p - T.from.min) * w / T.from.w;
+            if (t < 1) { drawLine(min, w, currentZoomIndex, { idx: T.fromIdx, a: 1 - e }); requestAnimationFrame(stepTween); }
+            else { tween = null; drawLine(T.to.min, T.to.w, currentZoomIndex); }
+        }
+        window.addEventListener('resize', () => { if (!tween) updateNumberLine(); });
+
         updateNumberLine();
     </script>
   <script src="../../math-things-home.js"></script>
