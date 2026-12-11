@@ -472,8 +472,7 @@
                 const half = !big && Math.abs(val / (5 * P) - Math.round(val / (5 * P))) < 1e-6;
                 const x = xOf(val), h = big ? 24 : half ? 16 : 10;
                 addTick(wx(x, ppwWall), h / ppwWall, (big ? 2 : 1.5) / ppwWall, alpha * (big ? 0.8 : 0.55));
-                let t = fmt(val, base.step);                                  // 1,844 not 1,844.0; 1,843.9 not 1,843.90
-                if (t.includes('.')) t = t.replace(/\.?0+$/, '');
+                const t = fmt(val, base.step);                                // every number in view has the same decimal places
                 setItem(poolItem(labelPool, nl++), t, big ? 'big' : '',
                     `transform:translate(${x.toFixed(1)}px,${(railY + 31).toFixed(1)}px) ${rot};opacity:${alpha.toFixed(3)}`);
             }
@@ -491,7 +490,9 @@
                 bead.position.x = wx(bx, ppwRail);
                 bead.scale.setScalar(beadHover || (drag && drag.kind === 'bead') ? 1.15 : 1);
                 const top = toScreen(bead.position.x, RAIL_Y + BEAD_R * bead.scale.x, RAIL_Z);
-                const col = flagColor(S.value), txt = valueText(S.value);
+                // The bead's number matches the line's decimal places (1,844.00 beside 1,843.95), never fewer than its own
+                const dec = Math.min(4, Math.max(Math.max(0, -Math.floor(Math.log10(base.step) + 1e-9)), (String(S.value).split('.')[1] || '').length));
+                const col = flagColor(S.value), txt = S.value.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
                 if (flagEl.textContent !== txt) flagEl.textContent = txt;
                 const fw = flagEl.offsetWidth, fx = clamp(top.x - fw / 2, 8, W - fw - 8);
                 flagEl.style.cssText = `transform:translate(${fx.toFixed(1)}px,${(top.y - 16 - flagEl.offsetHeight).toFixed(1)}px);background:${col};--flag:${col};--tip:${(top.x - fx).toFixed(1)}px`;
