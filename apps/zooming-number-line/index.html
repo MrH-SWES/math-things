@@ -236,25 +236,47 @@
 
         // ── MATERIALS ──
         const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-        const WALL_BASE = [243, 241, 237];
-        const tint = (hex, k) => { const c = hexToRgb(hex); return `rgb(${c.map((v, i) => Math.round(WALL_BASE[i] + (v - WALL_BASE[i]) * k)).join(',')})`; };
         // Matte paint, lifted a little so the stripes read as their swatch colours under the showroom light
         const paint = css => new THREE.MeshStandardMaterial({ color: new THREE.Color(css), emissive: new THREE.Color(css), emissiveIntensity: 0.3, roughness: 0.9, metalness: 0 });
         const aluminumMat = new THREE.MeshPhysicalMaterial({ color: 0xE3E5E9, metalness: 0.55, roughness: 0.34, anisotropy: 0.7, clearcoat: 0.4, clearcoatRoughness: 0.3 });
         const metalMat = new THREE.MeshPhysicalMaterial({ color: 0xC4C6CB, metalness: 1, roughness: 0.3, anisotropy: 0.6 });
 
-        // ── THE WALL ── one painted stripe per place, from the floor (height 0) upward.
-        // Each stripe is ten times taller than the one below, so the stripe that fills the view names the zoom.
+        // ── THE WALL ── one enamelled slab per place, stacked from the floor (height 0) upward.
+        // Each slab is ten times taller than the one below, so the colour that fills the view names the zoom.
+        // Enameled cast iron, as every coloured piece: full place-value colour under a clear gloss. A slab's
+        // height changes every frame, so its rounded edges are shaped in the shader (a bevel of fixed screen
+        // width at its real top and bottom) rather than in the geometry.
         const unitBox = new THREE.BoxGeometry(1, 1, 1);
         const placeOf = v => v <= 0 ? null : clamp(Math.floor(Math.log10(v) + 1e-12), P_MIN, P_MAX);
-        const bands = {}, seams = {};
-        for (let p = P_MIN; p <= P_MAX; p++) {
-            const b = new THREE.Mesh(unitBox, paint(tint(PLACE_COLORS[p], 0.36)));
-            b.receiveShadow = true; b.position.z = -0.03; b.scale.z = 0.06;
-            const sm = new THREE.Mesh(unitBox, paint(tint(PLACE_COLORS[p], 0.7)));   // the seam where this place begins
-            sm.position.z = 0.001; sm.scale.z = 0.004; sm.receiveShadow = true;
-            bands[p] = b; seams[p] = sm; scene.add(b, sm);
+        const BEVEL = { value: 0.06 };
+        function enamelSlab(color) {
+            const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12 });
+            m.userData.lo = { value: 0 }; m.userData.hi = { value: 1 };
+            m.onBeforeCompile = (sh) => {
+                sh.uniforms.uLo = m.userData.lo; sh.uniforms.uHi = m.userData.hi; sh.uniforms.uBev = BEVEL;
+                sh.vertexShader = sh.vertexShader
+                    .replace('#include <common>', '#include <common>\nvarying float vWY;')
+                    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+                sh.fragmentShader = sh.fragmentShader
+                    .replace('#include <common>', '#include <common>\nuniform float uLo, uHi, uBev;\nvarying float vWY;')
+                    .replace('#include <color_fragment>', `#include <color_fragment>
+                    float eTop = uHi - vWY, eBot = vWY - uLo, eD = min(eTop, eBot);
+                    float eT = clamp(1.0 - eD / uBev, 0.0, 1.0);
+                    float eS = (eTop < eBot ? 1.0 : -1.0) * eT * eT * 1.8;              // the rounded lip of the slab
+                    diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.82, 1.0, eT);         // the seam between slabs
+                    vec3 eUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`)
+                    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + eUp * eS);')
+                    .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\nclearcoatNormal = normalize(clearcoatNormal + eUp * eS);');
+            };
+            return m;
         }
+        const bands = {};
+        for (let p = P_MIN; p <= P_MAX; p++) {
+            const b = new THREE.Mesh(unitBox, enamelSlab(new THREE.Color(PLACE_COLORS[p])));
+            b.receiveShadow = true; b.position.z = -0.03; b.scale.z = 0.06;
+            bands[p] = b; scene.add(b);
+        }
+        const isDark = hex => { const [r, g, b] = hexToRgb(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b < 150; };
         const skirting = new THREE.Mesh(unitBox, paint('#ECE9E3'));            // the strip of wall below height 0, behind the rail
         skirting.receiveShadow = true; skirting.position.set(0, (FLOOR_Y + 0) / 2, -0.03); skirting.scale.set(1, -FLOOR_Y, 0.06);
         scene.add(skirting);
@@ -346,13 +368,15 @@
             yTopW = hit ? hit.y : 8;
             wallPx = yTopW * ppwWall;
             halfWW = W / 2 / ppwWall + 1.5;
-            for (const p in bands) { bands[p].scale.x = halfWW * 2; seams[p].scale.x = halfWW * 2; }
+            for (const p in bands) bands[p].scale.x = halfWW * 2;
+            BEVEL.value = 6 / ppwWall;
             skirting.scale.x = halfWW * 2;
             floor.scale.set(halfWW * 4, 60, 1);
             buildRail(halfWW * 2 + 3);
-            // Soft daylight from the front, high and to the left, as in the other Volume Space rooms
+            // Soft daylight from the front and to the left, as in the other Volume Space rooms, set higher here
+            // so its glint on the glossy wall lands above the screen instead of on the numbers
             sun.target.position.set(0, 0.5, 0);
-            sun.position.set(0, 0.5, 0).add(new V3(-5, 9, 30).setLength(30));
+            sun.position.set(0, 0.5, 0).add(new V3(-5, 28, 30).setLength(30));
             const sc = sun.shadow.camera;
             sc.left = -halfWW - 1; sc.right = halfWW + 1; sc.top = yTopW + 2; sc.bottom = -yTopW - 2; sc.near = 1; sc.far = 70;
             sc.updateProjectionMatrix(); sun.target.updateMatrixWorld();
@@ -399,11 +423,15 @@
                 const bottom = lo, top = Math.min(hi, yTopW + 0.6);
                 const b = bands[p];
                 b.visible = top - bottom > 1e-5 && bottom < yTopW + 0.6;
-                if (b.visible) { b.scale.y = top - bottom; b.position.y = (top + bottom) / 2; }
-                const sm = seams[p], ys = Math.pow(10, p) * k;
-                sm.visible = p > P_MIN && ys > 0.02 && ys < yTopW + 0.3;
-                if (sm.visible) { sm.scale.y = 1.5 / ppwWall; sm.position.y = ys; }
+                if (b.visible) {
+                    b.scale.y = top - bottom; b.position.y = (top + bottom) / 2;
+                    b.material.userData.lo.value = p === P_MIN ? -1 : bottom;        // the floor edge has no lip
+                    b.material.userData.hi.value = hi === Infinity ? 1e6 : hi;      // nor does an edge out of view
+                }
             }
+            // Marks are inked dark on light enamel and light on dark enamel
+            const pInk = placeOf((TICK_Y0 + 12 / ppwWall) / k);
+            tickMat.color.set(pInk !== null && isDark(PLACE_COLORS[pInk]) ? 0xFFFFFF : 0x1D1D1F);
 
             // Heights where the colours change (teacher toggle)
             let nh = 0;
