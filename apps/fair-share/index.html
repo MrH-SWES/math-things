@@ -105,6 +105,26 @@
         /* The place being worked lights up, in the open bin's colour */
         .lad .stripe { z-index: 0; padding: 0; border-radius: 0.3em; margin: -0.1em 0; background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); transition: opacity .3s; }
         .lad .new { animation: rec-pop .5s var(--spring) both; }
+        /* Bring down: the next digit pulses and a dashed arrow runs from it to where it lands */
+        .lad .hint { animation: rec-hint 1.15s ease-in-out infinite; }
+        @keyframes rec-hint { 50% { color: var(--c); } }
+        .lad .arrow { z-index: 2; padding: 0; pointer-events: none; }
+        .lad .arrow::before { content: ''; position: absolute; left: 50%; top: 0.1em; bottom: 0.62em; border-left: 0.09em dashed var(--c); transform: translateX(-50%); }
+        .lad .arrow::after { content: ''; position: absolute; left: 50%; bottom: 0.3em; transform: translateX(-50%); border: 0.22em solid transparent; border-top: 0.32em solid var(--c); border-bottom: 0; }
+        .lad .arrow { animation: rec-arrow 1.15s ease-in-out infinite; }
+        @keyframes rec-arrow { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+        .steps { display: flex; justify-content: center; gap: 0.4em; margin-top: 0.35em; }
+        .step {
+            font-size: inherit; width: 1.5em; height: 1.1em; border: 0; border-radius: 0.3em; cursor: pointer; padding: 0;
+            background: #E5E5EA; color: var(--text-gray); display: grid; place-items: center;
+            opacity: .4; transition: opacity .25s, background .25s, color .25s;
+        }
+        .step svg { width: 0.75em; height: 0.75em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+        .step[data-now] { opacity: 1; background: var(--c); color: #fff; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18), 0 4px 12px rgba(0,0,0,.14); animation: step-due 1.3s ease-in-out infinite; }
+        .step[data-now][data-dark] { color: #3A2E00; }
+        .step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        @keyframes step-due { 50% { transform: scale(1.08); } }
+        @media (prefers-reduced-motion: reduce) { .lad .hint, .lad .arrow, .step[data-now] { animation: none; } }
         @keyframes rec-pop { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .lad .new { animation: none; } }
         .lad[data-pv-open] span { text-align: left; }
@@ -219,15 +239,24 @@
         const VIEW_DIR = new V3(0, 0.1, 1).normalize();
         const NAME = [['one', 'ones'], ['ten', 'tens'], ['hundred', 'hundreds']];
 
-        const S = { a: 457, d: 3, lock: true, rec: true, bank: [[], [], []], plates: [], hist: [] };
+        const S = { a: 457, d: 3, lock: true, rec: true, sub: [], down: [], bank: [[], [], []], plates: [], hist: [] };
         const bankN = p => S.bank[p].length;
         const plateN = (i, p) => S.plates[i][p].length;
         const digits = n => [n % 10, Math.floor(n / 10) % 10, Math.floor(n / 100)];
         const topPlace = () => String(S.a).length - 1;
-        const active = () => { for (let p = 2; p >= 0; p--) if (bankN(p) > 0) return p; return -1; };
-        const done = () => bankN(2) === 0 && bankN(1) === 0 && bankN(0) < S.d;
-        const canDeal = p => bankN(p) >= S.d && (!S.lock || p === active());
-        const canTrade = p => p > 0 && bankN(p) > 0 && (!S.lock || (p === active() && bankN(p) < S.d));
+        const freeActive = () => { for (let p = 2; p >= 0; p--) if (bankN(p) > 0) return p; return -1; };
+        const freeDone = () => bankN(2) === 0 && bankN(1) === 0 && bankN(0) < S.d;
+        // With the lock on, the algorithm runs in steps the student takes, one place at a time:
+        // deal the open place, subtract (tap −), bring down (tap ↓ or the trade puck). Nothing is written for them.
+        // A place before the first quotient digit is only broken into the next place (no record).
+        const startedP = p => { const { q, T } = alg(); for (let k = T; k >= p; k--) if (q[k] > 0) return true; return false; };
+        const finished = p => startedP(p) ? (p === 0 ? !!S.sub[0] : !!S.down[p]) : bankN(p) === 0;
+        const work = () => { for (let p = topPlace(); p >= 0; p--) if (!finished(p)) return p; return -1; };
+        function phase() { const W = work(); if (W < 0) return 'done'; if (!startedP(W)) return 'skip'; if (bankN(W) >= S.d) return 'deal'; if (!S.sub[W]) return 'sub'; return 'down'; }
+        const active = () => S.lock ? work() : freeActive();
+        const done = () => S.lock ? work() < 0 : freeDone();
+        const canDeal = p => bankN(p) >= S.d && (!S.lock || (p === work() && phase() === 'deal'));
+        const canTrade = p => p > 0 && bankN(p) > 0 && (!S.lock || (p === work() && (phase() === 'skip' || phase() === 'down')));
 
         // ── RENDERER ── (Volume Space's)
         const stage = $('stage');
@@ -495,7 +524,7 @@
         function lockLook() {
             const P = active(), fin = done();
             for (const p of [0, 1, 2]) {
-                const b = bins[p], open = S.lock && !fin && p === P, closed = S.lock && (fin || p !== P);
+                const ph = phase(), b = bins[p], open = S.lock && !fin && p === P && (ph === 'deal' || ph === 'skip'), closed = S.lock && (fin || p !== P);
                 b.edges.material.color.set(open ? PLACE[p] : 0x5AA9E6);
                 b.edges.material.opacity = open ? 1 : 0.55;
                 b.veilTo = closed ? 0.62 : 0;
@@ -509,7 +538,7 @@
         const live = $('live');
         const say = t => { live.textContent = t; };
         function vibrate(p) { if (!('vibrate' in navigator) || REDUCED) return; try { navigator.vibrate(p); } catch (_) { /* ignore */ } }
-        const snap = () => S.hist.push({ b: S.bank.map(l => l.length), pl: S.plates.map(pl => pl.map(l => l.length)) });
+        const snap = () => S.hist.push({ b: S.bank.map(l => l.length), pl: S.plates.map(pl => pl.map(l => l.length)), sub: S.sub.slice(), down: S.down.slice() });
 
         function deal(p) {
             if (!canDeal(p)) { bins[p].shake = performance.now(); vibrate([8, 40, 8]); requestRender(); return; }
@@ -520,29 +549,65 @@
             say(`Each plate gets one ${NAME[p][0]}.`);
             after();
         }
-        function trade(p) {
+        function trade(p, mark) {
+            if (!mark && S.lock && p === work() && phase() === 'down') { bringDown(); return; }
             if (!canTrade(p)) {
                 if (tokens[p]) tokens[p].shake = performance.now();
                 if (S.lock && p === active() && bankN(p) >= S.d) bins[p].shake = performance.now();
                 vibrate([8, 40, 8]); requestRender(); return;
             }
             snap();
-            const old = S.bank[p].pop(), at = old.cur.clone();
-            old.dying = performance.now();
-            const fresh = [];
-            for (let i = 0; i < 10; i++) {
-                // The ten new pieces start exactly where the old one was: a flat is ten rods, a rod is ten units
-                const pos = at.clone().add(p === 2 ? new V3(i, 0, 0) : new V3(0, -i, 0));
-                const pc = newPiece(p - 1, pos, false);
-                pc.nextDelay = REDUCED ? 0 : 260 + i * 35;
-                fresh.push(pc);
-            }
+            // With the lock on, every piece left in the open bin has to be broken anyway (that is the bring-down),
+            // so one tap breaks them all; without the lock, one at a time.
+            const n = S.lock ? bankN(p) : 1, olds = S.bank[p].splice(-n, n), fresh = [];
+            olds.forEach((old, o) => {
+                const at = old.cur.clone();
+                old.dying = performance.now() + (REDUCED ? 0 : Math.min(o * 40, 700));
+                for (let i = 0; i < 10; i++) {
+                    // The ten new pieces start exactly where the old one was: a flat is ten rods, a rod is ten units
+                    const pos = at.clone().add(p === 2 ? new V3(i, 0, 0) : new V3(0, -i, 0));
+                    const pc = newPiece(p - 1, pos, false);
+                    pc.nextDelay = REDUCED ? 0 : 260 + Math.min(o * 40, 700) + i * 35;
+                    fresh.push(pc);
+                }
+            });
             const list = S.bank[p - 1];
             list.splice(Math.floor(list.length / 10) * 10, 0, ...fresh);
+            if (mark) S.down[p] = true;
             vibrate([10, 30, 10, 30, 10]);
-            say(`One ${NAME[p][0]} became ten ${NAME[p - 1][1]}. ${bankN(p - 1)} ${NAME[p - 1][1]} now.`);
+            say(`${n === 1 ? 'One ' + NAME[p][0] : n + ' ' + NAME[p][1]} became ${n * 10} ${NAME[p - 1][1]}. ${bankN(p - 1)} ${NAME[p - 1][1]} now.`);
             after();
         }
+        // Subtract: write what went out (the divisor times the quotient digit) and what is left.
+        // The pieces that went out hop on the plates, then what is left hops in the bin.
+        function subtract() {
+            if (!S.lock || phase() !== 'sub') { stepShake('sub'); return; }
+            snap();
+            const W = work(), now = performance.now();
+            S.sub[W] = true;
+            for (const pl of S.plates) for (const pc of pl[W]) pc.hop = now;
+            for (const pc of S.bank[W]) pc.hop = now + 380;
+            vibrate(10);
+            say(`${S.d * S.plates[0][W].length} shared out. ${bankN(W)} ${NAME[W][1]} left.`);
+            after();
+        }
+        // Bring down: what is left breaks into the next place and joins it; the next digit comes down in the record
+        function bringDown() {
+            if (!S.lock || phase() !== 'down') { stepShake('down'); return; }
+            const W = work();
+            if (bankN(W) > 0) { trade(W, true); return; }
+            snap();
+            S.down[W] = true;
+            vibrate(10);
+            say(`${bankN(W - 1)} ${NAME[W - 1][1]}.`);
+            after();
+        }
+        function stepShake(k) {
+            vibrate([8, 40, 8]);
+            const b = document.querySelector(`[data-step="${k}"]`);
+            if (b && !REDUCED) b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], { duration: 350 });
+        }
+
         function after() {
             layout();
             drawRecord();
@@ -568,7 +633,7 @@
             requestRender();
         }
         function start(a, d) {
-            S.a = a; S.d = d; S.hist = [];
+            S.a = a; S.d = d; S.hist = []; S.sub = []; S.down = [];
             $('dividend').value = a; $('divisor').value = d;
             recFresh = true;
             rebuild(digits(a), null);
@@ -612,22 +677,35 @@
             if (!any && !fin) h += cell(row, 2, '&nbsp;');
             row++;
             // divisor ) dividend: every digit cell carries the same group, so tapping any digit expands the whole number
-            h += cell(row, 1, S.d, 'dv') + String(S.a).split('').map((ch, i) => cell(row, 2 + i, ch, 'br' + (i === 0 ? ' brl' : ''), ink(2 + i), pv(2 + i) + ' ' + explodeAttrs(S.a, 'dividend'))).join('');
+            const ph = S.lock ? phase() : '', hintCol = ph === 'down' && work() > 0 ? 2 + T - (work() - 1) : -1;
+            h += cell(row, 1, S.d, 'dv') + String(S.a).split('').map((ch, i) => cell(row, 2 + i, ch, 'br' + (i === 0 ? ' brl' : '') + (2 + i === hintCol ? ' hint' : ''), ink(2 + i) + (2 + i === hintCol ? `--c:${PLACE_CSS[work() - 1]};` : ''), pv(2 + i) + ' ' + explodeAttrs(S.a, 'dividend'))).join('');
             row++;
             // down: the number's last digit was brought down from the dividend
             const numRow = (num, p, cls, down) => { const s = String(num); let o = ''; for (let i = 0; i < s.length; i++) { const c = 2 + (T - p) - (s.length - 1 - i); o += cell(row, c, s[i], cls, ink(c), pv(c) + (down && i === s.length - 1 ? ' data-down="1"' : '')); } return o; };
             if (S.lock) {
                 for (let p = T; p >= 0; p--) {
                     if (!started(p)) continue;
-                    if (!dealDone(p)) break;
+                    if (!S.sub[p]) break;
                     h += cell(row, 1, '−', 'sub') + numRow(S.d * q[p], p, 'sub ul'); row++;
-                    h += placeDone(p) && p > 0 ? numRow(N[p - 1], p - 1, '', true) : numRow(R[p], p, ''); row++;
-                    if (!placeDone(p)) break;
+                    if (S.down[p] && p > 0) h += numRow(N[p - 1], p - 1, '', true);
+                    else {
+                        h += numRow(R[p], p, '');
+                        // Waiting to bring down: the next digit pulses, with an arrow down to where it goes
+                        if (p > 0 && hintCol > 0) h += `<span class="arrow" style="grid-row:3 / ${row + 1};grid-column:${hintCol};--c:${PLACE_CSS[p - 1]}"></span>`;
+                    }
+                    row++;
+                    if (!finished(p)) break;
                 }
                 // The place being worked, from its quotient digit down
                 if (!fin && P >= 0) h += `<span class="stripe" style="grid-row:1 / ${rows + 1};grid-column:${2 + T - P};--c:${PLACE_CSS[P]}"></span>`;
             }
-            el.innerHTML = `<div class="lad" style="grid-template-columns:auto repeat(${cols},auto) auto;grid-template-rows:repeat(${rows}, calc(1.25em + 6px))" aria-label="Written record">${h}</div>`;
+            // The two written steps the student takes: subtract, then bring down. The one that is due pulses in its place's colour.
+            const W = S.lock ? work() : -1, due = k => ph === k ? `data-now ${W === 2 ? 'data-dark' : ''} style="--c:${PLACE_CSS[W]}"` : '';
+            const steps = S.lock ? `<div class="steps">
+                <button type="button" class="step" data-step="sub" ${due('sub')} aria-label="Subtract what was shared out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+                <button type="button" class="step" data-step="down" ${due('down')} aria-label="Bring down the next digit"><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button>
+            </div>` : '';
+            el.innerHTML = `<div class="lad" style="grid-template-columns:auto repeat(${cols},auto) auto;grid-template-rows:repeat(${rows}, calc(1.25em + 6px))" aria-label="Written record">${h}</div>${steps}`;
             animateRecord(el);
         }
         // What was just written arrives: a new or changed digit pops in, and a brought-down digit slides
@@ -635,7 +713,7 @@
         let recSeen = new Set(), recFresh = true;
         function animateRecord(el) {
             const now = new Set();
-            el.querySelectorAll('.lad > span:not(.stripe)').forEach(c => {
+            el.querySelectorAll('.lad > span:not(.stripe):not(.arrow)').forEach(c => {
                 const k = `${c.style.gridRow}|${c.style.gridColumn}|${c.textContent}|${c.className}`;
                 now.add(k);
                 if (recFresh || recSeen.has(k) || REDUCED || !c.textContent.trim() || c.classList.contains('wait')) return;
@@ -647,6 +725,12 @@
             });
             recSeen = now; recFresh = false;
         }
+
+        $('record').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-step]');
+            if (!b) return;
+            b.dataset.step === 'sub' ? subtract() : bringDown();
+        });
 
         // ── PICKING ──
         const raycaster = new THREE.Raycaster();
@@ -688,6 +772,8 @@
             const k = e.key.toLowerCase(), p = { h: 2, t: 1, o: 0 }[k];
             let handled = true;
             if (p !== undefined) { e.shiftKey ? trade(p) : deal(p); }
+            else if (k === 's') subtract();
+            else if (k === 'b') bringDown();
             else if (k === 'z' && (e.metaKey || e.ctrlKey)) undo();
             else if (k === '+' || k === '=') dolly(1 / 1.25);
             else if (k === '-' || k === '_') dolly(1.25);
@@ -700,13 +786,14 @@
         function undo() {
             const h = S.hist.pop();
             if (!h) return;
+            S.sub = h.sub || []; S.down = h.down || [];
             rebuild(h.b, h.pl);
             reframeIfNeeded();
         }
         $('undo').addEventListener('click', undo);
         $('reset').addEventListener('click', () => start(S.a, S.d));
         $('lock').addEventListener('click', () => { S.lock = !S.lock; $('lock').setAttribute('aria-pressed', String(S.lock)); lockLook(); drawRecord(); requestRender(); });
-        $('eye').addEventListener('click', () => { S.rec = !S.rec; $('eye').setAttribute('aria-pressed', String(S.rec)); drawRecord(); frameAll(); });
+        $('eye').addEventListener('click', () => { S.rec = !S.rec; $('eye').setAttribute('aria-pressed', String(S.rec)); drawRecord(); placeTop(); frameAll(); });
         bindColorToggle($('pv'));
         $('pform').addEventListener('submit', (e) => { e.preventDefault(); applyProblem(); });
         function applyProblem() {
@@ -814,8 +901,14 @@
         let recW = 0, recH = 0;
         new ResizeObserver(() => {
             const r = $('record').getBoundingClientRect();
-            if (Math.abs(r.width - recW) > 2 || Math.abs(r.height - recH) > 2) { recW = r.width; recH = r.height; if (framed) frameAll(); }
+            if (Math.abs(r.width - recW) > 2 || Math.abs(r.height - recH) > 2) { recW = r.width; recH = r.height; placeTop(); if (framed) frameAll(); }
         }).observe($('record'));
+        // Beside the slate, the problem (and the estimate) centre over the space that is left, so they never run under it
+        function placeTop() {
+            const rec = $('record'), side = window.innerWidth > 860 && !rec.hidden;
+            const cx = side ? `${rec.getBoundingClientRect().left / 2}px` : '';
+            for (const el of [$('pform'), document.getElementById('estimate')]) if (el) el.style.left = cx;
+        }
 
         // ── RENDER LOOP ──
         let needsRender = true;
@@ -862,7 +955,7 @@
             for (const p of [0, 1, 2]) for (const pc of S.bank[p]) inBin.set(pc, p);
             for (const pc of [...pieces]) {
                 if (pc.dying >= 0) {
-                    const t = (now - pc.dying) / 200;
+                    const t = Math.max(0, (now - pc.dying) / 200);
                     if (t >= 1 || REDUCED) { killPiece(pc); moving = true; continue; }
                     pc.mesh.scale.setScalar(1 + 0.12 * Math.sin(t * Math.PI) - t * 0.9);
                     moving = true;
@@ -873,7 +966,10 @@
                 else if (t > 0) { const e = easeDeal(t); pc.cur.lerpVectors(pc.from, pc.to, e); pc.cur.z += Math.sin(Math.PI * e) * pc.arc; moving = true; }
                 else moving = true;
                 const b = inBin.get(pc), sx = b === undefined ? 0 : shakeX(bins[b].shake, now);
-                pc.mesh.position.set(pc.cur.x + sx, pc.cur.y, pc.cur.z);
+                const th = pc.hop === undefined ? 1 : (now - pc.hop) / 520;
+                const hop = th >= 0 && th < 1 && !REDUCED ? 2.2 * Math.sin(Math.PI * th) : 0;
+                if (th < 1) moving = true;
+                pc.mesh.position.set(pc.cur.x + sx, pc.cur.y + hop * 0.25, pc.cur.z + hop);
             }
             return moving;
         }
@@ -894,6 +990,7 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
+            placeTop();
             frameAll(true);
         });
 
