@@ -105,7 +105,12 @@
         /* The place being worked lights up, in the open bin's colour */
         .lad .stripe { z-index: 0; padding: 0; border-radius: 0.3em; margin: -0.1em 0; background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); transition: opacity .3s; }
         .lad .new { animation: rec-pop .5s var(--spring) both; }
+        /* The flats' yellow, with a fine darker edge so it reads on the white slate */
+        .lad span[style*="color:#FFD700"] { text-shadow: 0 0 1px #9E7C00, 0 0 1px #9E7C00; }
+        /* The divisor again, at the door of the tier being worked */
+        .lad .dvg { color: var(--text-gray); text-align: right; padding-right: 10px; box-shadow: inset -2.5px 0 0 var(--text-main); border-top-right-radius: 10px; }
         /* A count lifting off the pieces and flying to the slate */
+        .chip[style*="color:#FFD700"], .chip[style*="color: rgb(255, 215, 0)"] { text-shadow: 0 0 1px #9E7C00, 0 0 1px #9E7C00; }
         .chip { position: fixed; z-index: 40; pointer-events: none; font-family: 'Lexend', system-ui, sans-serif; font-weight: 900; line-height: 1; padding: 0.08em 0.24em; border-radius: 0.24em; background: rgba(255,255,255,.88); box-shadow: 0 4px 14px rgba(0,0,0,.16); }
         /* Bring down: the next digit pulses and a dashed arrow runs from it to where it lands */
         .lad .hint { animation: rec-hint 1.15s ease-in-out infinite; }
@@ -240,18 +245,20 @@
         // With the lock on, the record is a scribe: the student only ever handles the pieces, and each thing they
         // do is written as it happens, the numbers flying to the slate from the pieces they count.
         //   deal a round (divide + multiply) → one plate's count goes on top; what went out goes under the dividend
-        //   tap the bin when what is left can't go around ("uh uh", it wiggles) → the line, and what is left
-        //   break what is left into the next place (trade puck), or tap the next bin → the next digit comes down
+        //   tap the bin when what is left can't go around → it wiggles "uh uh" (nothing is written)
+        //   the regroup puck then calls "pick me"; tapping it breaks what is left into the next place → the line,
+        //   what is left (now in the next place's colour), and the next digit floats down beside it
+        //   in the ones, nothing is left to regroup: there the "uh uh" writes the line and the remainder
         // A place before the first quotient digit is only broken into the next place (no record).
         // A place before the first quotient digit is only broken into the next place (no record).
         const startedP = p => { const { q, T } = alg(); for (let k = T; k >= p; k--) if (q[k] > 0) return true; return false; };
         const finished = p => startedP(p) ? (p === 0 ? !!S.sub[0] : !!S.down[p]) : bankN(p) === 0;
         const work = () => { for (let p = topPlace(); p >= 0; p--) if (!finished(p)) return p; return -1; };
-        function phase() { const W = work(); if (W < 0) return 'done'; if (!startedP(W)) return 'skip'; if (bankN(W) >= S.d) return 'deal'; if (!S.sub[W]) return 'sub'; return 'down'; }
+        function phase() { const W = work(); if (W < 0) return 'done'; if (!startedP(W)) return 'skip'; if (bankN(W) >= S.d) return 'deal'; if (W === 0) return 'sub'; return 'down'; }
         const active = () => S.lock ? work() : freeActive();
         const done = () => S.lock ? work() < 0 : freeDone();
         const canDeal = p => bankN(p) >= S.d && (!S.lock || (p === work() && phase() === 'deal'));
-        const canTrade = p => p > 0 && bankN(p) > 0 && (!S.lock || (p === work() && (phase() === 'skip' || phase() === 'down')));
+        const canTrade = p => p > 0 && (!S.lock ? bankN(p) > 0 : p === work() && ((phase() === 'skip' && bankN(p) > 0) || phase() === 'down'));
 
         // ── RENDERER ── (Volume Space's)
         const stage = $('stage');
@@ -539,7 +546,6 @@
             // Under the lock, a tap on the open bin once what is left can't go around is the "uh uh": it writes the subtraction.
             // Once that is written, a tap on the next bin brings its digit down (as the trade puck does).
             if (S.lock && p === work() && (phase() === 'sub' || phase() === 'down')) { remainder(); return false; }
-            if (S.lock && phase() === 'down' && p === work() - 1) { bringDown(); return false; }
             if (!canDeal(p)) { bins[p].shake = performance.now(); vibrate([8, 40, 8]); requestRender(); return; }
             snap();
             const take = S.bank[p].splice(-S.d, S.d);
@@ -573,7 +579,7 @@
             });
             const list = S.bank[p - 1];
             list.splice(Math.floor(list.length / 10) * 10, 0, ...fresh);
-            if (mark) S.down[p] = true;
+            if (mark) S.mul[p] = S.sub[p] = S.down[p] = true;
             vibrate([10, 30, 10, 30, 10]);
             say(`${n === 1 ? 'One ' + NAME[p][0] : n + ' ' + NAME[p][1]} became ${n * 10} ${NAME[p - 1][1]}. ${bankN(p - 1)} ${NAME[p - 1][1]} now.`);
             after();
@@ -585,7 +591,7 @@
             for (const pc of S.bank[W]) pc.wig = now;
             if (!bankN(W)) bins[W].shake = now;
             vibrate([8, 40, 8]);
-            if (S.sub[W]) { requestRender(); return; }
+            if (W > 0 || S.sub[W]) { requestRender(); return; }        // above the ones the regroup puck does the writing
             snap();
             S.mul[W] = true; S.sub[W] = true;
             S.fly = { kind: 'sub', p: W };
@@ -598,7 +604,7 @@
             const W = work();
             if (bankN(W) > 0) { trade(W, true); return; }
             snap();
-            S.down[W] = true;
+            S.mul[W] = S.sub[W] = S.down[W] = true;
             vibrate(10);
             say(`${bankN(W - 1)} ${NAME[W - 1][1]}.`);
             after();
@@ -652,6 +658,8 @@
             const placeDone = p => fin || p > P;
             const dealDone = p => placeDone(p) || (p === P && bankN(p) < S.d);
             const pl = c => T - (c - 2);
+            // Every digit wears the colour of the blocks it counts (the yellow is exactly the flats' yellow)
+            const tint = pp => `color:${PLACE_CSS[pp]};`;
             const cell = (row, c, v, cls = '', st = '', at = '') => `<span class="${cls}" ${at} style="grid-row:${row};grid-column:${c};${st}">${v}</span>`;
             const pv = c => `data-pv-place="${pl(c)}"`, ink = c => `--pv-ink:${placeInk(pl(c))};`;
             const q0 = S.plates[0].map(l => l.length);
@@ -667,37 +675,36 @@
                 let v = '';
                 if (S.lock) { if (started(p)) { if (placeDone(p)) v = q[p]; else if (p === P && (q0[p] > 0 || S.sub[p])) v = q0[p]; } }
                 else { const hi = q0.some((x, k) => k > p && x > 0); v = q0[p] > 0 || (hi && fin) ? q0[p] : ''; }
-                if (v !== '') { any = true; h += cell(row, 2 + T - p, v, 'qd', `color:${['#C8102E', '#3557C9', '#9E7C00'][p]};--pv-ink:${placeInk(p)};`, `data-pv-place="${p}" ${qEx}`); }
+                if (v !== '') { any = true; h += cell(row, 2 + T - p, v, 'qd', `${tint(p)}--pv-ink:${placeInk(p)};`, `data-pv-place="${p}" ${qEx}`); }
             }
             h += fin ? cell(row, cols + 2, 'R ' + bankN(0), 'rem') : cell(row, cols + 2, 'R 0', 'rem wait');
             if (!any && !fin) h += cell(row, 2, '&nbsp;');
             row++;
             // divisor ) dividend: every digit cell carries the same group, so tapping any digit expands the whole number
-            const ph = S.lock ? phase() : '', hintCol = ph === 'down' && work() > 0 ? 2 + T - (work() - 1) : -1;
-            h += cell(row, 1, S.d, 'dv') + String(S.a).split('').map((ch, i) => cell(row, 2 + i, ch, 'br' + (i === 0 ? ' brl' : '') + (2 + i === hintCol ? ' hint' : ''), ink(2 + i) + (2 + i === hintCol ? `--c:${PLACE_CSS[work() - 1]};` : ''), pv(2 + i) + ' ' + explodeAttrs(S.a, 'dividend'))).join('');
+            h += cell(row, 1, S.d, 'dv') + String(S.a).split('').map((ch, i) => cell(row, 2 + i, ch, 'br' + (i === 0 ? ' brl' : ''), ink(2 + i) + tint(pl(2 + i)), pv(2 + i) + ' ' + explodeAttrs(S.a, 'dividend'))).join('');
             row++;
             // down: the number's last digit was brought down from the dividend
-            const numRow = (num, p, cls, down, role) => { const s = String(num); let o = ''; for (let i = 0; i < s.length; i++) { const c = 2 + (T - p) - (s.length - 1 - i), dn = down && i === s.length - 1; o += cell(row, c, s[i], cls, ink(c), pv(c) + (dn ? ' data-down="1"' : '') + (role && !dn ? ` data-role="${role}"` : '')); } return o; };
+            // colour: the place whose blocks the whole number counts (15 tens is all blue); lead: keep a leading 0
+            const numRow = (num, p, cls, down, role, colour, lead) => { const s = (lead ? '0' : '') + String(num); let o = ''; for (let i = 0; i < s.length; i++) { const c = 2 + (T - p) - (s.length - 1 - i), dn = down && i === s.length - 1; o += cell(row, c, s[i], cls, ink(c) + tint(colour), pv(c) + (dn ? ' data-down="1"' : '') + (role && !dn ? ` data-role="${role}"` : '')); } return o; };
             if (S.lock) {
                 for (let p = T; p >= 0; p--) {
                     if (!started(p)) continue;
-                    if (!S.mul[p]) break;
+                    if (!S.mul[p] && !S.sub[p]) break;
                     // What went out, written as it goes (the divisor times the rounds dealt so far); the line and
                     // what is left arrive with the "uh uh"
                     const subd = !!S.sub[p];
-                    h += cell(row, 1, '−', 'sub') + numRow(S.d * q0[p], p, 'sub' + (subd ? ' ul' : ''), false, `mul-${p}`); row++;
+                    h += cell(row, 1, '−', 'sub') + numRow(S.d * q0[p], p, 'sub' + (subd ? ' ul' : ''), false, `mul-${p}`, p); row++;
                     if (!subd) break;
-                    if (S.down[p] && p > 0) h += numRow(N[p - 1], p - 1, '', true, `rem-${p}`);
-                    else {
-                        h += numRow(R[p], p, '', false, `rem-${p}`);
-                        // Waiting to bring down: the next digit pulses, with an arrow down to where it goes
-                        if (p > 0 && hintCol > 0) h += `<span class="arrow" style="grid-row:3 / ${row + 1};grid-column:${hintCol};--c:${PLACE_CSS[p - 1]}"></span>`;
-                    }
+                    if (S.down[p] && p > 0) {
+                        // Regrouped: what was left is now counted in the next place, and the next digit has come down beside it
+                        h += numRow(N[p - 1], p - 1, '', true, `rem-${p}`, p - 1, R[p] === 0);
+                        // While this tier is being worked, the same divisor stands at its door (slid down from the house)
+                        if (!finished(p - 1)) h += cell(row, 1, S.d, 'dvg', '', 'data-ghost="1"');
+                    } else h += numRow(R[p], p, '', false, `rem-${p}`, p);
                     row++;
                     if (!finished(p)) break;
                 }
-                // The place being worked, from its quotient digit down
-                if (!fin && P >= 0) h += `<span class="stripe" style="grid-row:1 / ${rows + 1};grid-column:${2 + T - P};--c:${PLACE_CSS[P]}"></span>`;
+                // (no column stripe: the colours of the digits carry the place)
             }
             const steps = '';
             el.innerHTML = `<div class="lad" style="grid-template-columns:auto repeat(${cols},auto) auto;grid-template-rows:repeat(${rows}, calc(1.25em + 6px))" aria-label="Written record">${h}</div>${steps}`;
@@ -716,22 +723,28 @@
             const now = new Set();
             const fly = S.fly; S.fly = null;
             const jobs = fly && !recFresh && !REDUCED ? flyJobs(el, fly) : [], flying = jobs.flatMap(j => j.targets);
-            el.querySelectorAll('.lad > span:not(.stripe):not(.arrow)').forEach(c => {
+            el.querySelectorAll('.lad > span').forEach(c => {
                 const k = `${c.style.gridRow}|${c.style.gridColumn}|${c.textContent}|${c.className.replace(' ul', '')}`;
                 if (flying.includes(c)) { now.add(k); return; }
                 now.add(k);
                 if (recFresh || recSeen.has(k) || REDUCED || !c.textContent.trim() || c.classList.contains('wait')) return;
-                if (c.dataset.down) {
-                    const src = el.querySelector(`.lad > .br[style*="grid-column:${c.style.gridColumn};"]`);
+                if (c.dataset.down || c.dataset.ghost) {
+                    // the brought-down digit drifts down from its place in the dividend, slowly enough to follow;
+                    // then the divisor slides down from the house's door to stand at the new tier
+                    const src = c.dataset.ghost ? el.querySelector('.lad > .dv') : el.querySelector(`.lad > .br[style*="grid-column:${c.style.gridColumn};"]`);
                     const dy = src ? src.getBoundingClientRect().top - c.getBoundingClientRect().top : 0;
-                    c.animate([{ transform: `translateY(${dy}px)`, opacity: 0.35 }, { transform: 'none', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)', delay: 120, fill: 'backwards' });
-                } else c.classList.add('new');
+                    c.animate([{ transform: `translateY(${dy}px)`, opacity: 0.5 }, { transform: 'none', opacity: 1 }],
+                        c.dataset.ghost ? { duration: 1000, easing: 'cubic-bezier(.3,.7,.2,1)', delay: 2300, fill: 'backwards' }
+                                        : { duration: 1500, easing: 'cubic-bezier(.35,.1,.25,1)', delay: 750, fill: 'backwards' });
+                } else { c.style.animationDelay = c.dataset.role && c.dataset.role.startsWith('rem-') ? '250ms' : ''; c.classList.add('new'); }
             });
             recSeen = now; recFresh = false;
+            // every round dealt is dealt by the divisor: it beats, at the house and at the tier's door
+            if (fly && fly.kind === 'deal' && !REDUCED) el.querySelectorAll('.lad > .dv, .lad > .dvg').forEach(d => d.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)', color: '#1D1D1F' }, { transform: 'scale(1)' }], { duration: 650, delay: 350 }));
             jobs.forEach(j => { if (j.targets.length) flyChips(el, j); });
         }
         function flyJobs(el, fly) {
-            const P = fly.p, per = S.plates[0][P].length, ink = ['#C8102E', '#3557C9', '#9E7C00', '#2F8A0E'][P];
+            const P = fly.p, per = S.plates[0][P].length, ink = PLACE_CSS[P];
             const find = sel => [...el.querySelectorAll(sel)];
             if (fly.kind === 'deal') return [
                 // one share's count goes on top: each plate got this many
@@ -740,7 +753,7 @@
                 { targets: find(`.lad > [data-role="mul-${P}"]`), srcs: plates.slice(0, Math.min(plates.length, 40)), text: String(per), color: ink, wait: 1150 }
             ];
             // what is left: the count still in the bin
-            return [{ targets: find(`.lad > [data-role="rem-${P}"]`), srcs: [bins[P]], text: String(bankN(P)), color: '#1D1D1F', wait: 420 }];
+            return [{ targets: find(`.lad > [data-role="rem-${P}"]`), srcs: [bins[P]], text: String(bankN(P)), color: PLACE_CSS[P], wait: 420 }];
         }
         // Screen point of a plate's pieces, or of a bin
         function screenAt(v) {
@@ -969,16 +982,21 @@
                 if (Math.abs(vo - b.veilTo) > 0.003) { b.veil.material.opacity = vo + (b.veilTo - vo) * Math.min(1, dt * 8); moving = true; } else b.veil.material.opacity = b.veilTo;
                 b.veil.visible = b.veil.material.opacity > 0.003;
             }
-            for (const t of tokens) {
+            const callP = S.lock && phase() === 'down' ? work() : -1;
+            for (const [tp, t] of tokens.entries()) {
                 if (!t) continue;
                 if (t.cur.distanceToSquared(t.to) > 1e-6) { t.cur.lerp(t.to, k); moving = true; }
+                // "Pick me": every 1.6 s the due puck swells and wobbles
+                const cyc = ((now % 1600) / 1600), call = tp === callP && !REDUCED && cyc < 0.42 ? Math.sin(cyc / 0.42 * Math.PI) : 0;
+                if (tp === callP) moving = true;
+                t.g.rotation.z = call * 0.22 * Math.sin(cyc * 60);
                 const st = t.hover ? 1.1 : 1, ka = 380, ca = 2 * Math.sqrt(ka) * 0.6;
                 t.sVel += (ka * (st - t.s) - ca * t.sVel) * dt; t.s += t.sVel * dt;
                 if (Math.abs(st - t.s) < 0.001 && Math.abs(t.sVel) < 0.01) { t.s = st; t.sVel = 0; } else moving = true;
                 const sx = shakeX(t.shake, now);
                 if (sx) moving = true;
                 t.g.position.set(t.cur.x + sx, t.cur.y, t.cur.z);
-                t.g.scale.setScalar(t.s);
+                t.g.scale.setScalar(t.s * (1 + 0.14 * call));
                 if (Math.abs(t.dim - t.dimTo) > 0.003) { t.dim += (t.dimTo - t.dim) * Math.min(1, dt * 8); moving = true; } else t.dim = t.dimTo;
                 t.g.children[1].material.opacity = 1 - 0.6 * t.dim;
             }
