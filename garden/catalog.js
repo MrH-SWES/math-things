@@ -1,0 +1,15 @@
+// The first two fields double as the original apps/ slug and the accessible name.
+export const catalog = [
+  ['volume-space', 'Volume Space', 0],
+  ['array-architect-3d', 'Array Architect 3D', 0.49],
+  ['division-architect-3d', 'Division Architect 3D', 0.49],
+  ['bar-model-3d', 'Bar Model 3D', 0.49],
+  ['multiple-stacks', 'Multiple Stacks', 0],
+  ['exponent-understander', 'Exponent Understander', 0],
+  ['fraction-number-line', 'Fraction & Decimal Space', 0],
+  ['fraction-pieces', 'Fraction Pieces', 0],
+  ['partial-quotients', 'Partial Quotients', 0.49],
+  ['fair-share', 'Fair Share', 0.12],
+  ['fair-share-estimate', 'Fair Share Estimate', 0.12],
+  ['zooming-number-line', 'Zooming Number Line', 0.68],
+].map(([id, name, tilt]) => ({ id, name, tilt }));

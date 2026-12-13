@@ -1,0 +1,484 @@
+:host {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  --text-main: #1d1d1f;
+  --text-gray: #86868b;
+  --sky-blue-edge: #64d2ff;
+  --accent: #34c759;
+  --glass: #ffffffe0;
+  --ones: #dc143c;
+  --tens: #4169e1;
+  --hundreds: #ffd700;
+  --thousands: #4cbb17;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden],
+.hidden,
+.off,
+.sr-only {
+  display: none !important;
+}
+button,
+input,
+select {
+  color: inherit;
+  font: inherit;
+  border: none;
+  outline-offset: 2px;
+  touch-action: manipulation;
+}
+button,
+select,
+label {
+  cursor: pointer;
+}
+input {
+  background: transparent;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  min-height: 32px;
+  min-width: 1.25em;
+  border-radius: 8px;
+  padding: 0;
+}
+input:focus {
+  background: white;
+  box-shadow: 0 0 0 2px #64d2ffab;
+}
+input:not([type='checkbox']):hover {
+  background: #fff8;
+}
+button {
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: transparent;
+  min-width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  padding: 0 6px;
+  color: #68686e;
+  font-size: 19px;
+}
+button:hover {
+  background: #ffffffad;
+  color: #1d1d1f;
+}
+button:active {
+  scale: 0.95;
+}
+button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+button.active,
+button[aria-pressed='true'] {
+  color: #1d1d1f;
+  background: white;
+  box-shadow: 0 1px 4px #30251b23;
+}
+.accessory,
+.under {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 7px;
+  width: max-content;
+  position: absolute;
+  transform-origin: top left;
+}
+.strip,
+.header-controls,
+.tools,
+.seg,
+.record,
+.rec-expr,
+.quantity,
+.pv-toggle-wrap,
+.wholes-wrap,
+.problem,
+.estimate,
+.typer,
+.steppers,
+.dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.strip,
+.record,
+.quantity,
+.problem,
+.estimate,
+.typer,
+.dock,
+.steppers,
+.pin {
+  pointer-events: auto;
+}
+.strip,
+.quantity,
+.problem,
+.estimate,
+.typer,
+.dock,
+.steppers {
+  padding: 5px;
+  border: 1px solid #fff9;
+  border-radius: 16px;
+  box-shadow:
+    0 2px 6px #463f3210,
+    0 10px 27px #463f320c;
+  background: #f9f9f8db;
+  backdrop-filter: blur(16px);
+}
+.strip {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.header-controls {
+  gap: 7px;
+  flex-wrap: wrap;
+  max-width: min(700px, 92vw);
+}
+.tools,
+.seg {
+  gap: 1px;
+}
+.digits {
+  font-size: 13px;
+  font-weight: 700;
+}
+.pv-toggle-wrap {
+  padding: 0 5px;
+  gap: 6px;
+}
+.pv-pill {
+  display: flex;
+  align-items: center;
+  height: 35px;
+  position: relative;
+}
+.pv-pill input {
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  margin: 0;
+  z-index: 1;
+}
+.pv-pill-track {
+  display: block;
+  width: 36px;
+  height: 22px;
+  border-radius: 15px;
+  background: #d6d6db;
+  padding: 2px;
+}
+.pv-pill-thumb {
+  display: block;
+  background: #fff;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0002;
+  transition: transform 0.2s;
+}
+.pv-pill input:checked + span {
+  background: #34c759;
+}
+.pv-pill input:checked + span span {
+  transform: translateX(14px);
+}
+.pv-pill input:focus-visible + span {
+  outline: 2px solid #64d2ff;
+}
+.rec-expr {
+  font:
+    700 24px Lexend,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  gap: 0.18em;
+  padding: 3px 8px;
+}
+.rec-expr .f {
+  width: 1.4em;
+}
+.rec-expr .op,
+.problem .op {
+  color: #97979b;
+  font-weight: 500;
+}
+.rec-expr .res {
+  color: #66666c;
+}
+.rec-expr .hot,
+.rec-expr .dragging {
+  color: #dc143c;
+}
+.quantity-input,
+.num-input {
+  width: 3.5em;
+  font-size: 22px;
+}
+#divisor,
+#rounds {
+  width: 2em;
+}
+.pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.lock-btn {
+  width: 31px;
+  min-width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: linear-gradient(#fefefe, #dfdfde);
+  box-shadow: 0 1px 3px #29231a33;
+}
+.lock-btn svg {
+  width: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.lock-btn.active {
+  color: #dc143c;
+}
+.dial-input {
+  border-radius: 50%;
+  min-height: 0;
+}
+:host(:not([active])) .accessory,
+:host(:not([active])) .under,
+:host(:not([active])) .pin {
+  display: none;
+}
+@media (max-width: 550px) {
+  .header-controls {
+    gap: 3px;
+  }
+  button {
+    min-width: 32px;
+    padding: 0 4px;
+  }
+  .pv-icon {
+    width: 30px;
+  }
+  .strip {
+    gap: 2px;
+  }
+}
+.mode-label,
+select {
+  font-size: 14px;
+  padding: 0 8px;
+}
+select {
+  height: 32px;
+  border-radius: 8px;
+  background: white;
+}
+.rec-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  font-size: 0.8em;
+}
+.rec-frac .bar {
+  align-self: stretch;
+  height: 0.1em;
+  background: currentColor;
+}
+.rec-frac input {
+  min-height: 25px;
+}
+#equations {
+  text-align: center;
+  line-height: 1.6;
+  font-size: 19px;
+}
+.power-mark,
+#powerInput {
+  font-size: 0.72em;
+  align-self: start;
+}
+#baseInput {
+  font-size: 1.25em;
+}
+.cube-btn,
+.cube-btn.active,
+.cube-btn:hover {
+  background: linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 78%, #000));
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px #fff5,
+    inset 0 -2px #0003,
+    0 3px 2px #17131025;
+}
+.cube-btn.active {
+  transform: translateY(-7px);
+  box-shadow:
+    0 5px 9px #17131038,
+    inset 0 -2px #0003;
+}
+:host(.plain) .cube-btn {
+  color: transparent;
+}
+:host {
+  --text-light: #86868b;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.strip button svg:not([width]) {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.slate {
+  display: block;
+  position: absolute;
+  pointer-events: auto;
+  font:
+    700 clamp(16px, 1.65vw, 24px)/1.15 Lexend,
+    sans-serif;
+  padding: 10px;
+  border-radius: 16px;
+  background: #ffffff9c;
+  max-height: 56vh;
+  max-width: min(45vw, 460px);
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+  justify-content: start;
+}
+:host(:not([active])) .slate {
+  display: none;
+}
+.estimate,
+.typer {
+  font-size: 18px;
+  font-weight: 700;
+  gap: 8px;
+}
+.num-input.bad,
+.f.bad {
+  box-shadow: inset 0 0 0 2px #dc143c;
+}
+@media (max-width: 800px) {
+  .slate {
+    max-width: 88vw;
+    font-size: 16px;
+    max-height: 38vh;
+  }
+}
+#numberInput {
+  width: 8em;
+}
+:host([back]) .pin,
+:host([back]) #labels {
+  display: none;
+}
+:host([active]) {
+  z-index: 2;
+}
+.sr-only {
+  display: block !important;
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* The room's grip sits apart from the instrument's mathematical controls. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.move-grip {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  padding: 0;
+  border: 1px solid #fff;
+  color: #35414c;
+  background: linear-gradient(#fff, #e5e8ea);
+  box-shadow:
+    inset 0 -2px 1px #525a621c,
+    0 2px 4px #4137291c,
+    0 7px 17px #4938230f;
+}
+.move-grip:hover {
+  color: #172736;
+  background: linear-gradient(#fff, #e3ebf4);
+}
+:host([moving]) .move-grip {
+  background: #3d5267;
+  color: white;
+  box-shadow:
+    0 0 0 6px #6689a82b,
+    0 6px 15px #2f405433;
+  cursor: grabbing;
+  scale: 1;
+}
+:host([moving]) .toolbar .strip,
+:host([moving]) .accessory > :not(.toolbar),
+:host([moving]) .under,
+:host([moving]) .slate,
+:host([moving]) .lock-btn {
+  opacity: 0.22;
+  pointer-events: none;
+}
+.put-away {
+  margin-left: 3px;
+  color: #505259;
+}
+:host(:not([active])) #labels * {
+  pointer-events: none !important;
+}
+:host(:not([active])) .chip {
+  display: none;
+}
+@media (pointer: coarse) {
+  .move-grip {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+  }
+  .put-away {
+    min-width: 40px;
+    height: 40px;
+  }
+}
+@media (max-width: 470px) {
+  .toolbar {
+    gap: 6px;
+  }
+  .header-controls {
+    max-width: calc(100vw - 140px);
+  }
+}
