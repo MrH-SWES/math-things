@@ -1,0 +1,167 @@
+@font-face {
+  font-family: Lexend;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./vendor/Lexend.woff2') format('woff2');
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body,
+main {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  background: radial-gradient(130% 95% at 50% 40%, #fbfaf8 0%, #f3f1ed 55%, #e7e3dc 100%);
+  font:
+    500 14px Lexend,
+    system-ui,
+    sans-serif;
+  color: #303034;
+  user-select: none;
+  -webkit-user-select: none;
+}
+canvas {
+  outline: none;
+  display: block;
+  touch-action: none;
+}
+#notice,
+#hint {
+  position: fixed;
+  bottom: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  color: #74716c;
+  white-space: nowrap;
+}
+#hint {
+  animation: fade 5s both;
+  font-size: 14px;
+}
+@keyframes fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  78% {
+    opacity: 1;
+  }
+}
+#picker {
+  position: fixed;
+  z-index: 20;
+  grid-template-columns: repeat(4, 1fr);
+  width: min(650px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #ffffffeb;
+  box-shadow:
+    0 25px 65px #342d2426,
+    0 2px 6px #45372410,
+    inset 0 -1px 1px #58433118;
+  background: #faf9f6ed;
+  backdrop-filter: blur(16px);
+  border-radius: 28px;
+  padding: 12px;
+  gap: 4px;
+  animation: open 0.24s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+#picker:not([hidden]) {
+  display: grid;
+}
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(9px) scale(0.96);
+  }
+}
+#picker button {
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  font:
+    500 clamp(11px, 1.15vw, 13px)/1.25 Lexend,
+    sans-serif;
+  color: inherit;
+  transition: background 0.18s;
+}
+#picker button:hover,
+#picker button:focus-visible {
+  background: #e9e7e280;
+}
+#picker button[aria-pressed='true'] {
+  background: #e8e6e1;
+}
+#picker button[aria-pressed='true']::after {
+  content: '−';
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  font-size: 17px;
+}
+#picker img {
+  width: 100%;
+  height: clamp(52px, 11vh, 94px);
+  object-fit: contain;
+  pointer-events: none;
+  transition: transform 0.22s;
+}
+#picker button:hover img {
+  transform: translateY(-3px);
+}
+#picker #findInRoom {
+  grid-column: 1 / -1;
+  justify-content: center;
+  flex-direction: row;
+  min-height: 42px;
+  background: #ffffffb0;
+}
+#picker #findInRoom::before {
+  content: '◎';
+  font-size: 20px;
+}
+#picker #findInRoom[hidden] { display:none; }
+@media (max-width: 580px) {
+  #picker {
+    grid-template-columns: repeat(3, 1fr);
+    padding: 7px;
+    gap: 2px;
+  }
+  #picker button {
+    padding: 7px 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #picker,
+  #picker img {
+    animation: none;
+    transition: none;
+  }
+  #hint {
+    animation-timing-function: steps(1, end);
+  }
+}
