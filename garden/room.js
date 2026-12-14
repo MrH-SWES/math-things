@@ -142,13 +142,49 @@ export function createRoom(canvas) {
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004;
   const floorWidth = 8000;
+  const floorGeo = new THREE.PlaneGeometry(floorWidth, floorWidth);
+  const groundUniforms = {
+    uColor: { value: new THREE.Color(0xd2cbc0) },
+    uTarget: { value: new THREE.Vector2() },
+    uRadius: { value: 60 },
+  };
+  const groundSurface = new THREE.Mesh(
+    floorGeo,
+    new THREE.ShaderMaterial({
+      uniforms: groundUniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 vWorldXY;
+        void main() {
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          vWorldXY = worldPos.xy;
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform vec2 uTarget;
+        uniform float uRadius;
+        varying vec2 vWorldXY;
+        void main() {
+          float dist = length(vWorldXY - uTarget);
+          float wash = 1.0 - smoothstep(uRadius * 0.15, uRadius * 1.35, dist);
+          gl_FragColor = vec4(uColor, 0.52 * wash);
+          #include <colorspace_fragment>
+        }
+      `,
+    }),
+  );
+  groundSurface.position.z = floor;
+  groundSurface.renderOrder = -1;
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(floorWidth, floorWidth),
+    floorGeo,
     new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.16 }),
   );
   ground.position.z = floor;
   ground.receiveShadow = true;
-  scene.add(hemi, sun, sun.target, ground);
+  scene.add(hemi, sun, sun.target, groundSurface, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 6000);
   camera.position.copy(home).multiplyScalar(Math.max(59, (camera.aspect < 1.14 ? 68 : 119) / camera.aspect));
   const controls = new RoomControls(camera, canvas);
@@ -189,6 +225,9 @@ export function createRoom(canvas) {
     const extent = Math.max(Math.abs(center.x), Math.abs(center.y)) + 2 * r;
     const span = Math.max(1, (2 * extent) / floorWidth);
     ground.scale.set(span, span, 1);
+    groundSurface.scale.set(span, span, 1);
+    groundUniforms.uTarget.value.set(controls.target.x, controls.target.y);
+    groundUniforms.uRadius.value = Math.max(24, d * 0.95);
     sun.target.position.copy(center);
     sun.position.copy(center).addScaledVector(sunDir, r * 2);
     Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: r * 4 });
