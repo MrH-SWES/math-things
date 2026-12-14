@@ -45,12 +45,13 @@ assert excluded == reviewed, f"Review changes in Three.js candidates: {excluded 
 # Apps whose source has no Three.js of its own and were built by hand as native Garden tools.
 # They share the room, the unit and the camera; they are not evidence about the studio.
 native = {"number-line", "ten-frame", "rekenrek", "prime-altar"}
+temporarily_hidden = {"prime-altar"}
 for slug in native & roster():
     assert (apps / slug / "index.html").is_file(), slug
     assert slug not in included | excluded, f"{slug} now has its own renderer: review"
 assert included | (native & roster()) == roster(), f"Check Garden catalog: {(included | native) ^ roster()}"
 instruments = list((garden / "tools").glob("*.js"))
-assert roster() == {p.stem for p in instruments}
+assert roster() | temporarily_hidden == {p.stem for p in instruments}
 for path in instruments:
     src = path.read_text(encoding="utf8")
     assert f"apps/{path.stem}/index.html" in src, path
