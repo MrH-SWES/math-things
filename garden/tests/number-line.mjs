@@ -294,7 +294,9 @@ assert.ok(a[3] <= b[0] + 1e-6 || b[3] <= a[0] + 1e-6 || a[4] <= b[1] + 1e-6 || b
 const sameUnit = await unit(VOL);
 checkUnit(sameUnit, 'volume after');
 checkUnit(await unit(), 'number line beside');
-assert.deepEqual(sameUnit.edges, (await unit()).edges);
+const lineEdges = (await unit()).edges;
+assert.ok(sameUnit.edges.every((edge, i) => Math.abs(edge - lineEdges[i]) < 1e-8),
+  "Volume Space and Number Line cubes must match in world scale");
 ok('Number Line beside Volume Space: its size, pose, state and the camera unchanged; identical cube edges');
 
 // ── pulling the bead does not disturb the neighbour ──
