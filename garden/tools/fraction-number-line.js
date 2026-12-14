@@ -1,5 +1,11 @@
 import { INSET as GAP } from '../units.js';
 import { FRACTION_DENOMINATORS, fractionColor } from '../math-things-fractions.js';
+import {
+  DECIMAL_UNIT_COLORS,
+  decimalEnamelBounds,
+  tenthPosition,
+  hundredthPosition,
+} from '../decimal-geometry.js';
 // Adapted from apps/fraction-number-line/index.html @ d93c4eb. Coordinates are local to group.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -61,7 +67,11 @@ export function mount(ctx) {
     LANE = 0.22;
   const FRACTIONS = FRACTION_DENOMINATORS,
     DECIMALS = [10, 100];
-  const PAL = { ones: fractionColor(1), tenths: fractionColor(10), hundredths: fractionColor(100) };
+  const PAL = {
+    ones: DECIMAL_UNIT_COLORS.one,
+    tenths: DECIMAL_UNIT_COLORS.tenth,
+    hundredths: DECIMAL_UNIT_COLORS.hundredth,
+  };
   const state = { mode: 'fraction', fractionDen: 4, decimalDen: 10, numerator: 1, denominator: 4, bundle: true };
   const scale = () => (state.mode === 'fraction' ? state.fractionDen : state.decimalDen);
   const position = () => state.numerator / state.denominator;
@@ -185,9 +195,11 @@ export function mount(ctx) {
   group.add(hub);
 
   // Identical 1×1×1 geometry to the piece at Volume Space's origin.
-  const unitGeometry = new RoundedBoxGeometry(1 - 2 * GAP, 1 - 2 * GAP, 1 - 2 * GAP, 3, 0.1);
-  unitGeometry.translate(0.5, 0.5, 0.5);
+  const oneBounds = decimalEnamelBounds('one');
+  const unitGeometry = new RoundedBoxGeometry(oneBounds.x, oneBounds.y, oneBounds.z, 3, 0.1);
+  unitGeometry.translate(oneBounds.cx, oneBounds.cy, oneBounds.cz);
   const fullCube = new THREE.Mesh(unitGeometry, ones);
+  fullCube.userData.decimalKind = 'one';
   fullCube.castShadow = fullCube.receiveShadow = true;
   group.add(fullCube);
   // The faintest ghost of the whole cube, so a part-filled cube is always seen against its one.
@@ -231,6 +243,22 @@ export function mount(ctx) {
     if (w < 1e-8) return;
     const obj = new THREE.Mesh(pieceGeometry(w), mat);
     obj.position.x = x;
+    obj.castShadow = obj.receiveShadow = true;
+    pieces.add(obj);
+  }
+  function makeDecimalGeometry(kind) {
+    const b = decimalEnamelBounds(kind);
+    const r = Math.min(0.045, Math.min(b.x, b.y, b.z) * 0.14);
+    const g = new RoundedBoxGeometry(b.x, b.y, b.z, 2, r);
+    g.translate(b.cx, b.cy, b.cz);
+    return g;
+  }
+  const tenthGeo = makeDecimalGeometry('tenth');
+  const hundredthGeo = makeDecimalGeometry('hundredth');
+  function addDecimalPiece(geo, pos, mat, kind) {
+    const obj = new THREE.Mesh(geo, mat);
+    obj.position.set(pos.x, pos.y, pos.z);
+    obj.userData.decimalKind = kind;
     obj.castShadow = obj.receiveShadow = true;
     pieces.add(obj);
   }
@@ -304,21 +332,36 @@ export function mount(ctx) {
     bead.position.set(p, -LANE, beadR + 0.06);
     fullCube.visible = p >= 1 - 1e-10;
     ghost.visible = !fullCube.visible;
-    if (p <= 1e-10 || fullCube.visible) return;
+    let oneCount = fullCube.visible ? 1 : 0,
+      tenthCount = 0,
+      hundredthCount = 0;
+    const setSummary = () => {
+      ui.getElementById('record').dataset.decimalPieces = `${oneCount},${tenthCount},${hundredthCount}`;
+    };
+    if (p <= 1e-10 || fullCube.visible) {
+      setSummary();
+      return;
+    }
     if (state.mode === 'fraction') {
       const n = Math.floor(p * d + 1e-8);
       const partMaterial = fractionMaterials.get(d);
       if (d === 100) {
         // Hundredths have their exact place-value colors in every reading mode.
-        // When bundling is on, a full group of ten contiguous orange pieces
-        // becomes a single cyan tenth; remaining hundredths stay orange.
+        // When bundling is on, a full group of ten contiguous orange rods
+        // becomes a single cyan tenth slab; remaining hundredths stack vertically as rods.
         let first = 0;
         if (state.bundle) {
           const groups = Math.floor(n / 10);
-          for (let i = 0; i < groups; i++) addPiece(i / 10, 0.1, tenth);
+          for (let i = 0; i < groups; i++) {
+            addDecimalPiece(tenthGeo, tenthPosition(i), tenth, 'tenth');
+            tenthCount++;
+          }
           first = groups * 10;
         }
-        for (let i = first; i < n; i++) addPiece(i / 100, 0.01, hundredth);
+        for (let i = first; i < n; i++) {
+          addDecimalPiece(hundredthGeo, hundredthPosition(Math.floor(i / 10), i % 10), hundredth, 'hundredth');
+          hundredthCount++;
+        }
       } else {
         for (let i = 0; i < n; i++) addPiece(i / d, 1 / d, partMaterial);
       }
@@ -326,19 +369,29 @@ export function mount(ctx) {
       if (remainder > 1e-8) addPiece(n / d, remainder, partMaterial);
     } else if (d === 10) {
       const n = Math.floor(p * 10 + 1e-8);
-      for (let i = 0; i < n; i++) addPiece(i / 10, 0.1, tenth);
+      for (let i = 0; i < n; i++) {
+        addDecimalPiece(tenthGeo, tenthPosition(i), tenth, 'tenth');
+        tenthCount++;
+      }
       if (p - n / 10 > 1e-8) addPiece(n / 10, p - n / 10, tenth);
     } else {
       const n = Math.floor(p * 100 + 1e-8);
       let start = 0;
       if (state.bundle) {
         const groups = Math.floor(n / 10);
-        for (let i = 0; i < groups; i++) addPiece(i / 10, 0.1, tenth);
+        for (let i = 0; i < groups; i++) {
+          addDecimalPiece(tenthGeo, tenthPosition(i), tenth, 'tenth');
+          tenthCount++;
+        }
         start = groups * 10;
       }
-      for (let i = start; i < n; i++) addPiece(i / 100, 0.01, hundredth);
+      for (let i = start; i < n; i++) {
+        addDecimalPiece(hundredthGeo, hundredthPosition(Math.floor(i / 10), i % 10), hundredth, 'hundredth');
+        hundredthCount++;
+      }
       if (p - n / 100 > 1e-8) addPiece(n / 100, p - n / 100, hundredth);
     }
+    setSummary();
   }
   // Text centred on its glyph box; shrinks to fit maxW (Volume Space's drawNumber).
   function drawText(g, text, cx, cy, weight, size, color, maxW) {

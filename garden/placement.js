@@ -12,12 +12,14 @@ function footprint(t, shape = t.api.bounds()) {
   const x = new Vector3(1, 0, 0).applyQuaternion(root.quaternion);
   const y = new Vector3(-x.y, x.x, 0);
   const radius = (axis) => Math.abs(axis.dot(x)) * half.x + Math.abs(axis.dot(y)) * half.y;
-  return { centre, x, y, radius };
+  // All roots rest at the same floor height. Use the resting span even if
+  // a neighbour is still emerging through the floor.
+  return { centre, x, y, radius, low: box.min.z, high: box.max.z };
 }
 
-function overlaps(a, b) {
+function overlaps(a, b, gap = 1.1) {
   const delta = a.centre.clone().sub(b.centre);
-  return [a.x, a.y, b.x, b.y].every((axis) => Math.abs(delta.dot(axis)) < a.radius(axis) + b.radius(axis) + 1.1);
+  return [a.x, a.y, b.x, b.y].every((axis) => Math.abs(delta.dot(axis)) < a.radius(axis) + b.radius(axis) + gap);
 }
 
 function overlapArea(a, b) {
@@ -34,6 +36,15 @@ function inside(target, size, limit) {
 
 function surfaces(t) {
   return t.api.surfaces ?? [t.api.bounds()];
+}
+
+// First placement reserves working space. Recall only needs actual clearance:
+// an upright board can stand over a ruler, and panning away does not free
+// a spot or move a parked tool.
+function canReturn(t, others) {
+  const bodies = (tool) => (tool.api.solids?.() ?? surfaces(tool)).map((s) => footprint(tool, s));
+  const neighbours = others.flatMap(bodies);
+  return bodies(t).every((a) => !neighbours.some((b) => a.low < b.high && b.low < a.high && overlaps(a, b, 0)));
 }
 
 // Find an unoccupied patch, preferring one that reads clearly from here.
@@ -59,14 +70,19 @@ export function place(t, others, { camera, controls, atFloor, rect, visible, spa
     root.updateWorldMatrix(false, false);
     t.group.updateWorldMatrix(false, false);
   }
-  root.position.z = floor;
-  updatePose();
-  if (t.placed && visible(rect(t)) && free()) return;
+  if (t.pose) {
+    root.position.set(t.pose.x, t.pose.y, floor);
+    root.rotation.z = t.pose.yaw;
+    updatePose();
+    if (canReturn(t, others)) return;
+  }
   const dir = camera.position.clone().sub(controls.target);
   const yaw = Math.atan2(dir.x, -dir.y);
   const right = new Vector3(Math.cos(yaw), Math.sin(yaw), 0);
   const far = new Vector3(-right.y, right.x, 0);
-  const angle = yaw + (['volume-space', 'exponent-understander'].includes(t.id) ? Math.PI / 6 + 0.13 : 0);
+  // A tool that has been out before keeps the heading it was left with.
+  const kept = t.pose?.yaw;
+  const angle = kept ?? yaw + (['volume-space', 'exponent-understander'].includes(t.id) ? Math.PI / 6 + 0.13 : 0);
   const centre = atFloor(W / 2, H / 2) || new Vector3(controls.target.x, controls.target.y, floor);
   const homes = stacked
     ? [
@@ -108,7 +124,7 @@ export function place(t, others, { camera, controls, atFloor, rect, visible, spa
   }
 
   function trySpot(u, v, facing, priority) {
-    root.rotation.z = facing - (u - 0.5) * 0.56 * camera.aspect;
+    root.rotation.z = kept ?? (t.board ? yaw : facing - (u - 0.5) * 0.56 * camera.aspect);
     let x = W * u,
       y = H * v;
     for (let n = 0; n < 5; n++) {
@@ -163,7 +179,7 @@ export function place(t, others, { camera, controls, atFloor, rect, visible, spa
   // A large sharing board can be longer than the visible floor. Start
   // at its bank, with the empty plates extending toward the teacher.
   if (best.score > 24 && t.api.bankAnchor) {
-    root.rotation.z = yaw;
+    root.rotation.z = kept ?? yaw;
     const anchor = t.api.bankAnchor().applyMatrix4(t.group.matrix).applyQuaternion(root.quaternion);
     const spot = atFloor(W * 0.5, Math.max(H * 0.19, space.above + 10), floor + anchor.z);
     if (spot) {
@@ -171,7 +187,7 @@ export function place(t, others, { camera, controls, atFloor, rect, visible, spa
       root.position.z = floor;
       updatePose();
       if (free()) {
-        best = { pos: root.position.clone(), angle: yaw };
+        best = { pos: root.position.clone(), angle: kept ?? yaw };
       }
     }
   }

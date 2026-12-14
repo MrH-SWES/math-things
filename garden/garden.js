@@ -47,6 +47,39 @@ function ray(x, y) {
 function atFloor(x, y, height = floor) {
   return ray(x, y).intersectPlane(new THREE.Plane(new V3(0, 0, 1), -height), new V3());
 }
+// The middle of a tool's footprint on the floor, in world space.
+function centreOf(t) {
+  t.root.updateMatrixWorld(true);
+  const c = t.api.bounds().getCenter(new V3()).applyMatrix4(t.group.matrixWorld);
+  c.z = floor;
+  return c;
+}
+// Yaw only: spin about world-up through the centre c. Position, scale, tilt,
+// the camera and every piece of math stay as they were.
+function turnBy(t, c, delta) {
+  const cos = Math.cos(delta),
+    sin = Math.sin(delta),
+    p = t.root.position;
+  const dx = p.x - c.x,
+    dy = p.y - c.y;
+  p.x = c.x + dx * cos - dy * sin;
+  p.y = c.y + dx * sin + dy * cos;
+  t.root.rotation.z += delta;
+  invalidate();
+}
+// A quiet ring on the floor shows the turn while the handle is held.
+function turnRing(t, c) {
+  const half = t.api.bounds().getSize(new V3());
+  const r = Math.max(2, 0.5 * Math.hypot(half.x, t.board ? half.z : half.y) + 1.5);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(r - 0.12, r, 96),
+    new THREE.MeshBasicMaterial({ color: 0x6f63d6, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }),
+  );
+  ring.position.set(c.x, c.y, floor + 0.03);
+  ring.renderOrder = 5;
+  scene.add(ring);
+  return ring;
+}
 function select(t) {
   if (active === t) return;
   if (active) {
@@ -83,7 +116,7 @@ function makeControls(t, markup, css) {
         return;
       }
       uiHands.add(e.pointerId);
-      settle();
+      controls.settle();
       select(t);
     },
     true,
@@ -110,16 +143,55 @@ function makeControls(t, markup, css) {
     const box = accessory.getBoundingClientRect();
     owner = {
       move: t,
+      mode: 'move',
       id: e.pointerId,
       offset: { x: centre.x - e.clientX, y: centre.y - e.clientY },
       floorOffset: t.root.position.clone().sub(anchor),
       gripOffset: { x: box.left - e.clientX, y: box.top - e.clientY },
       gripPosition: { x: box.left, y: box.top },
     };
-    host.setAttribute('moving', '');
+    host.setAttribute('moving', 'move');
     canvas.style.cursor = 'grabbing';
     canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
+  });
+  // The turn handle is a separate, round target. It spins the whole tool about
+  // world-up, around the middle of its footprint, and nothing else.
+  const turn = document.createElement('button');
+  turn.className = 'turn-grip';
+  turn.type = 'button';
+  turn.title = 'Turn ' + t.name;
+  turn.setAttribute('aria-label', turn.title);
+  turn.innerHTML =
+    '<svg aria-hidden="true" viewBox="0 0 26 26" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 13a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 2.5v5h-5"/></svg>';
+  turn.addEventListener('pointerdown', (e) => {
+    if (owner || e.button !== 0) return;
+    const c = centreOf(t);
+    const p = atFloor(e.clientX, e.clientY);
+    if (!p && !t.board) return;
+    const box = accessory.getBoundingClientRect();
+    owner = {
+      move: t,
+      mode: 'turn',
+      id: e.pointerId,
+      centre: c,
+      angle: p && Math.atan2(p.y - c.y, p.x - c.x),
+      turnX: e.clientX,
+      gripOffset: { x: box.left - e.clientX, y: box.top - e.clientY },
+      gripPosition: { x: box.left, y: box.top },
+      ring: turnRing(t, c),
+    };
+    host.setAttribute('moving', 'turn');
+    canvas.style.cursor = 'grabbing';
+    canvas.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    invalidate();
+  });
+  turn.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!owner) turnBy(t, centreOf(t), (e.key === 'ArrowLeft' ? 1 : -1) * (e.shiftKey ? Math.PI / 36 : Math.PI / 12));
   });
   const put = document.createElement('button');
   put.className = 'put-away';
@@ -131,7 +203,7 @@ function makeControls(t, markup, css) {
   strip.append(put);
   const toolbar = document.createElement('div');
   toolbar.className = 'toolbar';
-  toolbar.append(grip, strip);
+  toolbar.append(grip, turn, strip);
   accessory.append(toolbar);
   for (const el of ui.querySelectorAll('.record,.quantity,.problem,.estimate,.typer,.steppers,.dock,#equations')) {
     if (el.closest('.strip')) continue;
@@ -267,6 +339,14 @@ function groundTool(t, box) {
   group.rotation.x = t.tilt;
   group.position.copy(box.getCenter(new V3())).negate().applyQuaternion(group.quaternion);
   group.position.z = (t.lift || 0) - (box.min.z * Math.cos(t.tilt) + box.min.y * Math.sin(t.tilt));
+  if (t.board) {
+    // An upright board floats. Its working area sits at a fixed height, set
+    // once, and only grows upward if it would otherwise reach the floor.
+    const size = box.getSize(new V3());
+    const clearance = Math.max(2, size.y * 0.14);
+    t.eyeline ??= clearance + size.y / 2;
+    group.position.z = Math.max(t.eyeline - box.getCenter(new V3()).y, clearance - box.min.y);
+  }
   group.updateMatrix();
 }
 // Measure only at placement time. Leave a little working space for the selected
@@ -292,6 +372,34 @@ function sideSpace(a, w, h, used) {
     if (!used.some((b) => region.l < b.r + 12 && b.l < region.r + 12 && region.top < b.b + 12 && b.top < region.b + 12))
       return region;
   }
+}
+// The camera can put a second board directly under the usual toolbar.
+// Look just above, below or beside each visible work surface. Keep the
+// nearest clear location, falling back to the least covered area.
+function boardSpace(a, w, h, others) {
+  const left = (x) => clamp(x, 6, innerWidth - w - 6);
+  const top = (y) => clamp(y, 6, innerHeight - h - 6);
+  const preferred = { l: left(a.x - w / 2), top: top(a.top - h - 14) };
+  const regions = [a, ...others.filter(visible)];
+  let best;
+  function tryAt(x, y) {
+    const l = left(x),
+      t = top(y);
+    let covered = 0;
+    for (const b of regions) {
+      const dx = Math.max(0, Math.min(l + w, b.r + 5) - Math.max(l, b.l - 5));
+      const dy = Math.max(0, Math.min(t + h, b.b + 5) - Math.max(t, b.top - 5));
+      covered += dx * dy;
+    }
+    const score = covered + Math.hypot(l - preferred.l, t - preferred.top);
+    if (!best || score < best.score) best = { l, top: t, score };
+  }
+  tryAt(preferred.l, preferred.top);
+  if (best.score === 0) return best;
+  const xs = [preferred.l, ...regions.flatMap((b) => [b.l - w - 14, b.r + 14])];
+  const ys = [preferred.top, a.y - h / 2, ...regions.flatMap((b) => [b.top - h - 14, b.b + 14])];
+  for (const x of xs) for (const y of ys) tryAt(x, y);
+  return best;
 }
 async function summon(spec) {
   if (loading || owner) return;
@@ -321,7 +429,9 @@ async function summon(spec) {
 function animate(t) {
   t.begin = performance.now();
   t.from = t.progress;
-  t.height = t.api.bounds().getSize(new V3()).applyQuaternion(t.group.quaternion).z + (t.lift || 0) + 0.1;
+  t.height = t.board
+    ? t.group.position.z + t.api.bounds().max.y + 0.1
+    : t.api.bounds().getSize(new V3()).applyQuaternion(t.group.quaternion).z + (t.lift || 0) + 0.1;
   t.animating = true;
   invalidate();
 }
@@ -330,6 +440,7 @@ function dismiss(t) {
   if (hover === t) leaveHover();
   t.host.shadowRoot.activeElement?.blur();
   t.saved = structuredClone(t.api.save());
+  t.pose = { x: t.root.position.x, y: t.root.position.y, yaw: t.root.rotation.z };
   t.out = false;
   t.host.hidden = true;
   if (active === t) select(null);
@@ -365,17 +476,13 @@ function project(t) {
       el.style.top = owner.gripPosition.y + 'px';
       continue;
     }
-    const beside =
-      above &&
-      a.top < h * s + 20 &&
-      sideSpace(
-        a,
-        w * s,
-        h * s,
-        live()
-          .filter((o) => o !== t && o.out)
-          .map((o) => rect(o)),
-      );
+    let beside;
+    if (above && (t.board || a.top < h * s + 20)) {
+      const others = live()
+        .filter((o) => o !== t && o.out)
+        .map((o) => rect(o));
+      beside = (t.board ? boardSpace : sideSpace)(a, w * s, h * s, others);
+    }
     el.style.scale = s;
     el.style.left = (beside ? beside.l : clamp(a.x - (w * s) / 2, 5, innerWidth - w * s - 5)) + 'px';
     el.style.top =
@@ -400,7 +507,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000));
   last = now;
-  if (!owner && controls.update()) dirty = true;
+  if (!owner && controls.advance()) dirty = true;
   const all = live();
   for (const t of all) {
     if (t.animating) {
@@ -438,7 +545,7 @@ function closePicker() {
 }
 function openPicker(x = innerWidth / 2, y = innerHeight / 2) {
   if (owner || loading) return;
-  settle();
+  controls.settle();
   leaveHover();
   hint.hidden = true;
   for (const t of live()) t.host.inert = true;
@@ -546,7 +653,7 @@ function hit(e) {
     const local = r.clone().applyMatrix4(t.group.matrixWorld.clone().invert());
     if (t.api.includes && !t.api.includes(local, x, y)) continue;
     const p = local.intersectBox(t.api.bounds(), new V3());
-    if (p) candidates.push({ t, dist: local.origin.distanceTo(p) });
+    if (p) candidates.push({ t, local, dist: local.origin.distanceTo(p) });
     else if (t.bed) {
       // Test the actual rim. Expanding the box in all directions also
       // grabs empty floor, especially when the board is close to the eye.
@@ -557,17 +664,14 @@ function hit(e) {
       candidates.push({ t, dist: Infinity });
     }
   }
-  return candidates.sort((a, b) => a.dist - b.dist)[0]?.t;
+  const [front, behind] = candidates.sort((a, b) => a.dist - b.dist);
+  // Don't let the empty part of a frosted pane eat a visible cell tap.
+  if (behind && front.t.api.bareGlass?.(front.local, x, y) && behind.t.api.directTap?.(x, y)) return behind.t;
+  return front?.t;
 }
 function stop(e) {
   e.preventDefault();
   e.stopImmediatePropagation();
-}
-// The pinned OrbitControls release stores damping as pending deltas. Drop
-// residual momentum when a hand settles on a tool or calls up the picker.
-function settle() {
-  controls._sphericalDelta.set(0, 0, 0);
-  controls._panOffset.set(0, 0, 0);
 }
 // Defer touches until the gesture is unambiguous. A tap on an unselected
 // tool reveals its controls. A drag still goes straight to the math piece.
@@ -595,7 +699,7 @@ function down(e) {
   }
   if (owner?.pending?.pointerType === 'touch' && e.pointerType === 'touch') {
     // A large instrument can fill the view. Hand the untouched pair to
-    // the room's own dolly/pan gesture without sending either point to it.
+    // the room's own orbit/pinch gesture without sending either point to it.
     const first = owner.pending;
     owner = null;
     navigation.add(first.pointerId);
@@ -613,8 +717,11 @@ function down(e) {
   if (primary && !navigation.size) {
     const tool = hit(e);
     if (tool) {
-      settle();
-      owner = { tool, id: e.pointerId, ids: new Set([e.pointerId]), pending: e, reveal: active !== tool };
+      controls.settle();
+      // When menus are tucked away, a tap always just shows them. With
+      // another menu open, a direct hit on a cell is already an edit.
+      const direct = active && tool.api.directTap?.(e.clientX, e.clientY);
+      owner = { tool, id: e.pointerId, ids: new Set([e.pointerId]), pending: e, reveal: active !== tool && !direct };
       canvas.setPointerCapture(e.pointerId);
       if (e.pointerType !== 'touch' && !owner.reveal) startMath(owner);
       return stop(e);
@@ -633,7 +740,24 @@ function move(e) {
         startMath(owner);
       }
       if (owner.tool) owner.tool.fire('pointermove', e);
-      if (owner.move) {
+      if (owner.move?.board && owner.mode === 'turn') {
+        // The toolbar of a standing board may sit just above its floor
+        // pivot, or above the horizon. A horizontal swipe gives the same
+        // turn wherever the handle had room to appear.
+        turnBy(owner.move, owner.centre, ((owner.turnX - e.clientX) * Math.PI) / 640);
+        owner.turnX = e.clientX;
+      } else if (owner.move && owner.mode === 'turn') {
+        const pt = atFloor(e.clientX, e.clientY),
+          c = owner.centre;
+        if (pt && pt.distanceTo(camera.position) < controls.getDistance() * 5 && Math.hypot(pt.x - c.x, pt.y - c.y) > 0.5) {
+          const a = Math.atan2(pt.y - c.y, pt.x - c.x);
+          let d = a - owner.angle;
+          while (d > Math.PI) d -= 2 * Math.PI;
+          while (d < -Math.PI) d += 2 * Math.PI;
+          owner.angle = a;
+          turnBy(owner.move, c, d);
+        }
+      } else if (owner.move) {
         const pt = atFloor(e.clientX + owner.offset.x, e.clientY + owner.offset.y);
         if (pt && pt.distanceTo(camera.position) < controls.getDistance() * 5) {
           pt.add(owner.floorOffset);
@@ -666,6 +790,11 @@ function up(e) {
     const hand = owner;
     if (hand.move) {
       hand.move.host.removeAttribute('moving');
+      if (hand.ring) {
+        scene.remove(hand.ring);
+        hand.ring.geometry.dispose();
+        hand.ring.material.dispose();
+      }
       canvas.style.cursor = '';
       invalidate();
     }
@@ -683,7 +812,7 @@ function up(e) {
   navigation.delete(e.pointerId);
   if (e.type === 'pointerup' && tap?.id === e.pointerId && !navigation.size) {
     if (active) {
-      settle();
+      controls.settle();
       select(null);
     } else openPicker(e.clientX, e.clientY);
   }
@@ -759,7 +888,10 @@ if (location.search.includes('test')) {
       return corner.applyMatrix4(first).distanceTo(box.min.clone().applyMatrix4(first));
     });
     const pitch = mesh.count > 1 ? center.distanceTo(box.getCenter(new V3()).applyMatrix4(instance(1))) : null;
-    return { edges, pitch, center: center.toArray(), count: mesh.count };
+    const opaque = [mesh.material]
+      .flat()
+      .every((m) => !m.transparent && m.opacity === 1 && !m.transmission && m.depthWrite);
+    return { edges, pitch, opaque, center: center.toArray(), count: mesh.count };
   }
   window.garden = {
     unit: (id) => unitSample(store.get(id)),
@@ -774,6 +906,21 @@ if (location.search.includes('test')) {
         rect: rect(t),
         state: t.api.save(),
         position: t.root.position.toArray(),
+        yaw: t.root.rotation.z,
+        // World direction of the tool's own up and facing axes, and its world-space extent.
+        axes: {
+          up: new V3(0, 1, 0).transformDirection(t.group.matrixWorld).toArray(),
+          normal: new V3(0, 0, 1).transformDirection(t.group.matrixWorld).toArray(),
+        },
+        extent: (() => {
+          t.root.updateMatrixWorld(true);
+          const b = t.api.bounds().clone().applyMatrix4(t.group.matrixWorld);
+          return [...b.min.toArray(), ...b.max.toArray()];
+        })(),
+        handles: {
+          move: t.host.shadowRoot.querySelector('.move-grip')?.getBoundingClientRect().toJSON(),
+          turn: t.host.shadowRoot.querySelector('.turn-grip')?.getBoundingClientRect().toJSON(),
+        },
         scale: t.group.getWorldScale(new V3()).toArray(),
         targets: Object.fromEntries(Object.entries(t.api.targets?.() || {}).map(([k, v]) => [k, t.ctx.screen(v)])),
       })),

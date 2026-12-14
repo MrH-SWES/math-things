@@ -14,7 +14,8 @@ function plate(w, h, d, mat) {
 }
 
 export function support(t, box) {
-  if (!t.tilt || t.id === 'zooming-number-line') return;
+  // A Board brings its own glass and floats; it has no bed.
+  if (!t.tilt || t.board || t.id === 'zooming-number-line') return;
   // Cap the rim thickness on the wide sharing boards. Its size
   // is independent of the unit grid on the working surface.
   const { x: w, y: h } = box.getSize(new V3());

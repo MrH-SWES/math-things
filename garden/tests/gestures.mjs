@@ -1,0 +1,414 @@
+// Targeted checks for the gesture pass: pan vs orbit vs pinch, moving, turning
+// and recalling a tool, and the two upright Boards at the shared unit scale.
+// Real pointer/touch input over the Chrome DevTools protocol; no Playwright needed.
+//   node garden/tests/gestures.mjs [--offline]      (CHROME=/path/to/chrome, OUTPUT=dir for screenshots)
+import { strict as assert } from 'node:assert';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+const server = createServer((req, res) => {
+  const path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
+  if (!path.startsWith(root)) return res.writeHead(403).end();
+  try {
+    const file = path.endsWith('/') ? join(path, 'index.html') : path;
+    res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' }).end(readFileSync(file));
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+const offline = process.argv.includes('--offline');
+if (!offline) await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const url = offline
+  ? new URL('../Tool-Garden.html?test', import.meta.url).href
+  : 'http://127.0.0.1:' + server.address().port + '/index.html?test';
+const port = 9300 + Math.floor(Math.random() * 500);
+const chrome = spawn(
+  process.env.CHROME || '/usr/bin/chromium',
+  [
+    '--headless=new', '--no-sandbox', '--disable-gpu-sandbox', '--use-gl=angle', '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader', '--remote-debugging-port=' + port, '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'gg-')),
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+);
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+let targets;
+for (let i = 0; i < 60 && !targets; i++) {
+  try {
+    targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+  } catch {
+    await sleep(250);
+  }
+}
+const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+await new Promise((ok) => (ws.onopen = ok));
+let seq = 0;
+const waiting = new Map();
+const logs = [];
+ws.onmessage = ({ data }) => {
+  const m = JSON.parse(data);
+  if (m.id) waiting.get(m.id)?.(m);
+  else if (m.method === 'Runtime.exceptionThrown') logs.push(m.params.exceptionDetails.exception?.description || 'exception');
+};
+const send = (method, params = {}) =>
+  new Promise((ok, no) => {
+    const id = ++seq;
+    waiting.set(id, (m) => (m.error ? no(new Error(method + ': ' + m.error.message)) : ok(m.result)));
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+const ev = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'evaluate failed');
+  return r.result.value;
+};
+await send('Runtime.enable');
+await send('Page.enable');
+
+let failures = 0,
+  touch = false,
+  W = 0,
+  H = 0;
+const ids = {
+  volume: 'volume-space',
+  array: 'array-architect-3d',
+  division: 'division-architect-3d',
+};
+async function open(width, height, isTouch) {
+  touch = isTouch;
+  W = width;
+  H = height;
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: isTouch });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: isTouch });
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await send('Page.navigate', { url });
+  for (let i = 0; i < 80; i++) {
+    if (await ev('!!window.garden').catch(() => false)) break;
+    await sleep(250);
+  }
+  await sleep(300);
+}
+const view = () => ev('JSON.stringify(window.garden.inspect())').then(JSON.parse);
+const tool = async (id) => (await view()).tools.find((t) => t.id === id);
+const parked = (id) => ev(`JSON.stringify(window.garden.parked(${JSON.stringify(id)}))`).then(JSON.parse);
+// Spherical position of the camera about its target: the quantities orbit, pan and zoom change differently.
+function sphere(v) {
+  const [x, y, z, , , , , tx, ty, tz] = v.camera;
+  const d = [x - tx, y - ty, z - tz];
+  const r = Math.hypot(...d);
+  return { r, az: Math.atan2(d[1], d[0]), el: Math.asin(d[2] / r), target: [tx, ty, tz] };
+}
+const cameraOf = (v) => v.camera.slice(0, 3).concat(v.camera.slice(7));
+
+const mouse = (type, x, y, button = 'left', buttons = 0) =>
+  send('Input.dispatchMouseEvent', { type, x, y, button, buttons, clickCount: 1 });
+const fingers = (type, pts) =>
+  send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(({ x, y }, i) => ({ x, y, id: i + 1 })) });
+async function drag(a, b, button = 'left') {
+  const steps = 8;
+  if (touch) {
+    await fingers('touchStart', [a]);
+    for (let i = 1; i <= steps; i++)
+      await fingers('touchMove', [{ x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps }]);
+    await fingers('touchEnd', []);
+  } else {
+    const mask = button === 'right' ? 2 : 1;
+    await mouse('mouseMoved', a.x, a.y);
+    await mouse('mousePressed', a.x, a.y, button, mask);
+    for (let i = 1; i <= steps; i++)
+      await mouse('mouseMoved', a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, button, mask);
+    await mouse('mouseReleased', b.x, b.y, button, 0);
+  }
+  await sleep(700); // let damping settle
+}
+// Two fingers: path(i) gives both points at step i of 8.
+async function twoFingers(path) {
+  await fingers('touchStart', path(0));
+  for (let i = 1; i <= 8; i++) await fingers('touchMove', path(i / 8));
+  await fingers('touchEnd', []);
+  await sleep(700);
+}
+async function tap(x, y) {
+  if (touch) {
+    await fingers('touchStart', [{ x, y }]);
+    await fingers('touchEnd', []);
+  } else {
+    await mouse('mouseMoved', x, y);
+    await mouse('mousePressed', x, y, 'left', 1);
+    await mouse('mouseReleased', x, y, 'left', 0);
+  }
+  await sleep(250);
+}
+const centre = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+async function summon(id) {
+  const before = (await view()).tools.find((t) => t.id === id);
+  if (await ev(`document.querySelector('#picker').hidden`)) {
+    // One floor tap hides controls; the next opens the picker.
+    if ((await view()).active) await tap(5, H - 5);
+    await tap(5, H - 5);
+  }
+  assert.equal(await ev(`document.querySelector('#picker').hidden`), false, 'picker did not open');
+  const r = await ev(`JSON.stringify(document.querySelector('#picker button[data-id="${id}"]').getBoundingClientRect())`);
+  await tap(...Object.values(centre(JSON.parse(r))).slice(0, 2));
+  for (let i = 0; i < 40; i++) {
+    const t = await tool(id);
+    if (!before && t && !t.moving) break;
+    if (before && !t) break;
+    await sleep(100);
+  }
+  await sleep(150);
+}
+const shot = async (name) => {
+  if (!process.env.OUTPUT) return;
+  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(process.env.OUTPUT, (touch ? 'touch-' : 'mouse-') + name + '.png'), Buffer.from(data, 'base64'));
+};
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b} (±${tol})`);
+
+async function panVsOrbit() {
+  await summon(ids.volume);
+  const before = await view();
+  assert.equal(before.active, ids.volume);
+  const s0 = sphere(before);
+  // One finger / primary button on empty floor pans.
+  await drag({ x: W * 0.12, y: H * 0.8 }, { x: W * 0.3, y: H * 0.72 });
+  const panned = await view();
+  const s1 = sphere(panned);
+  assert.ok(Math.hypot(...s1.target.map((n, i) => n - s0.target[i])) > 0.5, 'drag did not pan');
+  near(s1.r, s0.r, s0.r * 0.01, 'pan distance');
+  near(s1.az, s0.az, 0.01, 'pan azimuth');
+  near(s1.el, s0.el, 0.01, 'pan elevation');
+  assert.equal(panned.active, ids.volume, 'a drag hid the controls');
+  assert.equal(await ev(`document.querySelector('#picker').hidden`), true, 'a drag opened the picker');
+  assert.deepEqual(panned.tools[0].state, before.tools[0].state);
+  if (touch) {
+    // Two fingers travelling together orbit.
+    const together = (f) => [
+      { x: W * 0.3 + f * W * 0.18, y: H * 0.8 },
+      { x: W * 0.3 + 70 + f * W * 0.18, y: H * 0.8 },
+    ];
+    await twoFingers(together);
+    const s2 = sphere(await view());
+    assert.ok(Math.abs(s2.az - s1.az) > 0.05, 'two fingers together did not orbit');
+    near(s2.r, s1.r, 1e-6, 'orbit keeps distance');
+    // Start slowly, then accelerate with a small span change. Individual
+    // pointer events for a single frame arrive at different times.
+    await twoFingers((f) => [
+      { x: W * 0.32 + (f === 0.125 ? 1.5 : f * 56), y: H * 0.86 - f * 16 },
+      { x: W * 0.32 + 70 + (f === 0.125 ? 1.5 : f * 63), y: H * 0.86 - f * 13 },
+    ]);
+    const orbited = sphere(await view());
+    assert.ok(Math.abs(orbited.az - s2.az) > 0.05, 'uneven orbit did not turn');
+    near(orbited.r, s2.r, 1e-6, 'uneven orbit keeps distance');
+    // A pinch zooms and does not orbit.
+    const pinch = (f) => [
+      { x: W / 2 - 40 - f * 60, y: H * 0.8 },
+      { x: W / 2 + 40 + f * 60, y: H * 0.8 },
+    ];
+    await twoFingers(pinch);
+    const s3 = sphere(await view());
+    assert.ok(s3.r < orbited.r * 0.9, `pinch did not zoom in (${orbited.r} → ${s3.r})`);
+    near(s3.az, orbited.az, 1e-6, 'pinch azimuth');
+    near(s3.el, orbited.el, 1e-6, 'pinch elevation');
+    await twoFingers((f) => [
+      { x: W / 2 - 95, y: H * 0.8 },
+      { x: W / 2 + 95 - f * 80, y: H * 0.8 },
+    ]);
+    const s4 = sphere(await view());
+    assert.ok(s4.r > s3.r * 1.1, 'pinch with a stationary finger did not zoom out');
+    near(s4.az, s3.az, 1e-6, 'anchored pinch azimuth');
+    near(s4.el, s3.el, 1e-6, 'anchored pinch elevation');
+  } else {
+    await drag({ x: W * 0.12, y: H * 0.8 }, { x: W * 0.3, y: H * 0.78 }, 'right');
+    const s2 = sphere(await view());
+    assert.ok(Math.abs(s2.az - s1.az) > 0.05, 'right-drag did not orbit');
+    near(s2.r, s1.r, 1e-6, 'right-drag distance');
+  }
+  // A real tap on bare floor still hides the controls.
+  await tap(5, H - 5);
+  assert.equal((await view()).active, null, 'floor tap did not hide controls');
+  await tap(5, H - 5);
+  assert.equal(await ev(`document.querySelector('#picker').hidden`), false, 'floor tap did not open picker');
+  await tap(5, 5);
+}
+
+async function moveTurnRecall() {
+  await summon(ids.volume);
+  await summon(ids.array);
+  let v = await view();
+  const cam = cameraOf(v);
+  const a0 = v.tools.find((t) => t.id === ids.array);
+  assert.equal(v.active, ids.array);
+  const mid = (t) => [(t.extent[0] + t.extent[3]) / 2, (t.extent[1] + t.extent[4]) / 2];
+  const c0 = mid(a0);
+  // Turn: drag the round handle sideways.
+  const h = centre(a0.handles.turn);
+  await drag(h, { x: h.x + Math.min(140, W * 0.25), y: h.y + 8 });
+  v = await view();
+  const turned = v.tools.find((t) => t.id === ids.array);
+  assert.ok(Math.abs(turned.yaw - a0.yaw) > 0.1, 'turn handle did not rotate the tool');
+  near(mid(turned)[0], c0[0], 0.2 + 0.1 * Math.hypot(...turned.extent.slice(3, 5).map((n, i) => n - turned.extent[i])), 'turn centre x');
+  near(turned.axes.up[2], 1, 1e-6, 'a turned board stays upright');
+  assert.deepEqual(turned.state, a0.state, 'turning changed the math');
+  assert.deepEqual(cameraOf(v), cam, 'turning moved the camera');
+  assert.equal(turned.scale.every((n) => Math.abs(n - 1) < 1e-9), true, 'turning rescaled');
+  // Hit tests follow the yaw: a cell found through the projected point still answers.
+  const spot = await ev(`JSON.stringify(window.garden.point(${JSON.stringify(ids.array)}, 2.5, -3.5, 0))`).then(JSON.parse);
+  await tap(spot.x, spot.y);
+  const hit = await tool(ids.array);
+  assert.equal(hit.state.x, 3, 'turned board ignored a tap on its own cell');
+  assert.equal(hit.state.y, 3);
+  // Move: drag the four-arrow grip.
+  const g = centre(hit.handles.move);
+  const yawBefore = hit.yaw;
+  await drag(g, { x: g.x - Math.min(110, W * 0.2), y: g.y + 10 });
+  v = await view();
+  const moved = v.tools.find((t) => t.id === ids.array);
+  assert.ok(Math.hypot(moved.position[0] - hit.position[0], moved.position[1] - hit.position[1]) > 1, 'grip did not move the tool');
+  near(moved.yaw, yawBefore, 1e-9, 'moving changed the heading');
+  assert.deepEqual(moved.state, hit.state);
+  assert.deepEqual(moved.scale, hit.scale, 'moving changed the scale');
+  assert.deepEqual(cameraOf(v), cam, 'moving moved the camera');
+  // Park and recall: heading, position and math come back.
+  const savedMath = (await tool(ids.array)).state;
+  const put = await ev(
+    `JSON.stringify(document.querySelector('[data-tool="${ids.array}"]').shadowRoot.querySelector('.put-away').getBoundingClientRect())`,
+  );
+  await tap(...Object.values(centre(JSON.parse(put))).slice(0, 2));
+  for (let i = 0; i < 30 && (await tool(ids.array)); i++) await sleep(100);
+  assert.equal(await tool(ids.array), undefined, 'tool was not parked');
+  assert.deepEqual(cameraOf(await view()), cam, 'parking moved the camera');
+  await summon(ids.array);
+  const back = await tool(ids.array);
+  near(back.yaw, moved.yaw, 1e-9, 'recall changed the heading');
+  near(back.position[0], moved.position[0], 1e-6, 'recall moved x');
+  near(back.position[1], moved.position[1], 1e-6, 'recall moved y');
+  near(back.position[2], moved.position[2], 1e-6, 'recall moved z');
+  assert.deepEqual(back.extent, moved.extent, 'recall changed the physical bounds');
+  assert.deepEqual(back.state, savedMath, 'recall changed the math');
+  assert.deepEqual(cameraOf(await view()), cam, 'recall moved the camera');
+  await shot('turned-board');
+
+  // Park both items and pan away. An empty spot stays valid even beyond
+  // the edge of the viewport. Calling the board back can't reset the view.
+  await summon(ids.array);
+  await summon(ids.volume);
+  assert.equal((await view()).tools.length, 0);
+  for (let i = 0; i < 2; i++)
+    await drag({ x: W * 0.06, y: H * 0.9 }, { x: W * 0.94, y: H * 0.9 });
+  await tap(5, H - 5);
+  const panned = cameraOf(await view());
+  await summon(ids.array);
+  const away = await tool(ids.array);
+  assert.deepEqual(away.position, moved.position, 'recall relocated an offscreen tool');
+  assert.equal(away.yaw, moved.yaw);
+  assert.deepEqual(away.state, savedMath);
+  assert.ok(away.rect.l > W, 'the board should now be offscreen');
+  assert.deepEqual(cameraOf(await view()), panned);
+}
+
+async function boards() {
+  await summon(ids.volume);
+  const prism = await tool(ids.volume);
+  await summon(ids.array);
+  const nextTo = await tool(ids.array);
+  // Check the outside cells with both tools out. They are closest to
+  // the touch targets around the sliders and can be small on a phone.
+  const still = cameraOf(await view());
+  for (const [x, y] of [[1, 1], [12, 1], [1, 12], [12, 12], [5, 5]]) {
+    const cell = await ev(`window.garden.point("${ids.array}", ${x - 0.5}, ${-y - 0.5}, 0.012)`);
+    await tap(cell.x, cell.y);
+    const { state } = await tool(ids.array);
+    assert.deepEqual([state.x, state.y], [x, y], 'outside cell tap');
+    assert.deepEqual(cameraOf(await view()), still, 'editing the board moved the camera');
+  }
+  await summon(ids.division);
+  const v = await view();
+  const cam = sphere(v);
+  const vol = v.tools.find((t) => t.id === ids.volume);
+  assert.deepEqual(vol.extent, prism.extent, 'summoning a board moved or scaled the prism');
+  assert.deepEqual(v.tools.find((t) => t.id === ids.array).extent, nextTo.extent, 'a second board moved the first');
+  const eye = v.camera.slice(0, 2).map((n, i) => n - cam.target[i]);
+  for (const id of [ids.array, ids.division]) {
+    const b = v.tools.find((t) => t.id === id);
+    near(b.axes.up[2], 1, 1e-6, id + ' is upright');
+    near(b.axes.normal[2], 0, 1e-6, id + ' faces horizontally');
+    const toViewer = Math.hypot(...eye);
+    const facing = (b.axes.normal[0] * eye[0] + b.axes.normal[1] * eye[1]) / toViewer;
+    assert.ok(facing > 0.9, id + ' did not summon facing the viewer (' + facing.toFixed(2) + ')');
+    assert.ok(b.extent[2] > 0.5, id + ' sits on the floor instead of floating');
+    assert.ok(b.scale.every((n) => Math.abs(n - 1) < 1e-9), id + ' is scaled');
+  }
+  // The same solid blocks at the same unit as the Volume Space prism.
+  const units = await Promise.all(
+    Object.values(ids).map((id) => ev(`JSON.stringify(window.garden.unit(${JSON.stringify(id)}))`).then(JSON.parse)),
+  );
+  for (const u of units) {
+    assert.ok(u && u.count > 1, 'missing unit meshes');
+    for (const e of u.edges) near(e, 0.9, 1e-6, 'block edge');
+    near(u.pitch, 1, 1e-6, 'block pitch');
+    assert.ok(u.opaque, 'the blocks must stay opaque');
+  }
+  // World-anchored: orbiting and zooming do not carry a board along.
+  const before = v.tools.map((t) => [t.position, t.yaw, t.extent]);
+  if (touch) {
+    await twoFingers((f) => [
+      { x: W * 0.3 + f * 60, y: H * 0.9 },
+      { x: W * 0.3 + 70 + f * 60, y: H * 0.9 },
+    ]);
+  } else await drag({ x: W * 0.1, y: H * 0.9 }, { x: W * 0.2, y: H * 0.88 }, 'right');
+  const after = await view();
+  assert.notEqual(sphere(after).az, cam.az, 'camera did not orbit');
+  assert.deepEqual(after.tools.map((t) => [t.position, t.yaw, t.extent]), before, 'a board tracked the camera');
+  // Direct manipulation works on the upright board: a table cell, then a rail slider.
+  const spot = await ev(`JSON.stringify(window.garden.point(${JSON.stringify(ids.array)}, 6.5, -4.5, 0))`).then(JSON.parse);
+  await tap(spot.x, spot.y);
+  const s = (await tool(ids.array)).state;
+  assert.equal(s.x, 7);
+  assert.equal(s.y, 4);
+  const sx = await tool(ids.array).then((t) => t.targets.x);
+  // The rail is above the grid. After orbiting, the X coordinate at
+  // row four can be a whole cell away from the same column on the rail.
+  const toRail = await ev(`JSON.stringify(window.garden.point(${JSON.stringify(ids.array)}, 8.5, 1.95, 0.35))`).then(JSON.parse);
+  await drag(sx, toRail);
+  assert.equal((await tool(ids.array)).state.x, 9, 'rail slider did not drag');
+  await shot('boards');
+}
+
+const suites = [
+  ['pan-orbit-pinch', panVsOrbit],
+  ['move-turn-recall', moveTurnRecall],
+  ['boards', boards],
+];
+const only = process.argv.slice(2).filter((arg) => arg !== '--offline');
+const layouts = [
+  ['landscape', 1366, 768, false],
+  ['portrait', 390, 844, true],
+  ['landscape-touch', 844, 390, true],
+];
+for (const [layout, w, h, isTouch] of layouts) {
+  for (const [name, fn] of suites) {
+    if (only.length && !only.includes(name) && !only.includes(layout)) continue;
+    await open(w, h, isTouch);
+    try {
+      await fn();
+      console.log('PASS', layout, name);
+    } catch (e) {
+      failures++;
+      console.log('FAIL', layout, name, String(e.stack || e).slice(0, 600));
+      await shot('failed-' + name).catch(() => {});
+    }
+  }
+}
+if (logs.length) {
+  failures += logs.length;
+  console.log('PAGE ERRORS', logs.slice(0, 3).join('\n'));
+}
+chrome.kill();
+if (server.listening) server.close();
+process.exitCode = failures ? 1 : 0;

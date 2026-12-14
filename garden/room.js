@@ -7,6 +7,65 @@ const V3 = THREE.Vector3;
 const normalReach = 1800;
 export const floor = -0.14;
 export const home = new V3(-0.4045, -0.7006, 0.5878).normalize();
+
+// The pinned OrbitControls normally applies dolly *and* rotation to each
+// pointermove. A browser delivers the two fingers one at a time. Decide once
+// from the pair, then call only the relevant handler for this gesture.
+class RoomControls extends OrbitControls {
+  settle() {
+    this._sphericalDelta.set(0, 0, 0);
+    this._panOffset.set(0, 0, 0);
+  }
+
+  advance() {
+    // OrbitControls also updates on input. Don't convert a stationary camera
+    // back and forth through spherical coordinates on every rendered frame.
+    const { theta, phi } = this._sphericalDelta;
+    if (Math.abs(theta) + Math.abs(phi) < 1e-10 && this._panOffset.lengthSq() < 1e-18) return false;
+    return this.update();
+  }
+
+  update(deltaTime) {
+    if (this._pointers.length !== 2) return super.update(deltaTime);
+    // Follow the pair directly. A residual turn after lifting the fingers
+    // would change the heading of the next pinch on a slow device.
+    const damping = this.enableDamping;
+    this.enableDamping = false;
+    try {
+      return super.update(deltaTime);
+    } finally {
+      this.enableDamping = damping;
+    }
+  }
+
+  _handleTouchStartDollyRotate(event) {
+    this.settle();
+    super._handleTouchStartDollyRotate(event);
+    this.pair = { samples: new Set(), mode: null };
+  }
+
+  _handleTouchMoveDollyRotate(event) {
+    const [a, b] = this._pointers.map((id) => this._pointerPositions[id]);
+    const pair = this.pair;
+    if (!pair.mode) {
+      // Use complete pairs until we cross the threshold, even after a slow
+      // start. If only one finger keeps moving, allow an anchored pinch.
+      pair.since ??= event.timeStamp;
+      pair.samples.add(event.pointerId);
+      if (pair.samples.size < 2 && event.timeStamp - pair.since < 48) return;
+      pair.samples.clear();
+      pair.since = null;
+      const travel = Math.hypot((a.x + b.x) / 2 - this._rotateStart.x, (a.y + b.y) / 2 - this._rotateStart.y);
+      const spread = Math.abs(a.distanceTo(b) - this._dollyStart.y);
+      if (spread > Math.max(6, travel * 1.25)) pair.mode = 'pinch';
+      else if (travel > 4) pair.mode = 'orbit';
+      else return;
+    }
+    if (pair.mode === 'orbit') this._handleTouchMoveRotate(event);
+    else if (a.distanceTo(b) >= 2 && this._dollyStart.y >= 2) this._handleTouchMoveDolly(event);
+  }
+}
+
 export function createRoom(canvas) {
   THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
   const renderer = new THREE.WebGLRenderer({
@@ -46,19 +105,21 @@ export function createRoom(canvas) {
   scene.add(hemi, sun, sun.target, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 6000);
   camera.position.copy(home).multiplyScalar(Math.max(59, (camera.aspect < 1.14 ? 68 : 119) / camera.aspect));
-  const controls = new OrbitControls(camera, canvas);
+  const controls = new RoomControls(camera, canvas);
   Object.assign(controls, {
     enableDamping: true,
     dampingFactor: 0.12,
     zoomToCursor: true,
-    screenSpacePanning: true,
+    // Dragging the floor slides the floor: the view pans over the ground plane.
+    screenSpacePanning: false,
     rotateSpeed: 0.75,
     zoomSpeed: 1.1,
     minDistance: 1.5,
     maxDistance: normalReach,
     maxPolarAngle: Math.PI / 2 - 0.02,
-    mouseButtons: { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN },
-    touches: { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN },
+    // RoomControls splits the two-finger gesture into orbit or pinch.
+    mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
+    touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
   });
   function resize() {
     renderer.setSize(innerWidth, innerHeight);

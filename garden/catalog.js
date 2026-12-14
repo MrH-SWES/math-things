@@ -1,8 +1,10 @@
 // The first two fields double as the original apps/ slug and the accessible name.
+// A board stands upright (a quarter turn about the floor's X axis) and floats above the floor.
+const upright = Math.PI / 2;
 export const catalog = [
   ['volume-space', 'Volume Space', 0],
-  ['array-architect-3d', 'Array Architect 3D', 0.49],
-  ['division-architect-3d', 'Division Architect 3D', 0.49],
+  ['array-architect-3d', 'Array Board', upright, true],
+  ['division-architect-3d', 'Division Board', upright, true],
   ['bar-model-3d', 'Bar Model 3D', 0.49],
   ['multiple-stacks', 'Multiple Stacks', 0],
   ['exponent-understander', 'Exponent Understander', 0],
@@ -12,4 +14,4 @@ export const catalog = [
   ['fair-share', 'Fair Share', 0.12],
   ['fair-share-estimate', 'Fair Share Estimate', 0.12],
   ['zooming-number-line', 'Zooming Number Line', 0.68],
-].map(([id, name, tilt]) => ({ id, name, tilt }));
+].map(([id, name, tilt, board = false]) => ({ id, name, tilt, board }));

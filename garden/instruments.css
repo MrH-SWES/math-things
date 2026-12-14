@@ -415,7 +415,8 @@ select {
   align-items: center;
   gap: 9px;
 }
-.move-grip {
+.move-grip,
+.turn-grip {
   pointer-events: auto;
   touch-action: none;
   user-select: none;
@@ -432,11 +433,31 @@ select {
     0 2px 4px #4137291c,
     0 7px 17px #4938230f;
 }
-.move-grip:hover {
+/* The turn handle is round, where the move grip is square: a different shape for a different gesture. */
+.turn-grip {
+  border-radius: 50%;
+  color: #4a3fb0;
+  border-color: #d8d4f6;
+  background: linear-gradient(#fff, #ebe9fa);
+}
+.move-grip:hover,
+.turn-grip:hover {
   color: #172736;
   background: linear-gradient(#fff, #e3ebf4);
 }
-:host([moving]) .move-grip {
+.turn-grip:hover {
+  color: #3a2f9a;
+  background: linear-gradient(#fff, #dedaf7);
+}
+:host([moving=turn]) .turn-grip {
+  background: #4a3fb0;
+  color: white;
+  box-shadow:
+    0 0 0 6px #6f63d62e,
+    0 6px 15px #2f2a6a33;
+  cursor: grabbing;
+}
+:host([moving=move]) .move-grip {
   background: #3d5267;
   color: white;
   box-shadow:
@@ -464,10 +485,14 @@ select {
   display: none;
 }
 @media (pointer: coarse) {
-  .move-grip {
+  .move-grip,
+  .turn-grip {
     width: 56px;
     height: 56px;
     border-radius: 18px;
+  }
+  .turn-grip {
+    border-radius: 50%;
   }
   .put-away {
     min-width: 40px;

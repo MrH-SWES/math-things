@@ -1452,6 +1452,17 @@ export function mount(ctx) {
   return {
     bounds: contentBox,
     unitMesh: () => slots[0].mesh,
+    // A low tray and a narrow standing rail are not a solid wall the
+    // height of the ruler. Keep the space above the empty track usable.
+    solids() {
+      const { a, b, c } = eff();
+      const { min, max } = contentBox();
+      const boxes = [new THREE.Box3(min, new V3(max.x, b + 0.15, 0.5))];
+      if (canY()) boxes.push(new THREE.Box3(min, new V3(0, max.y, 0.5)));
+      if (a) boxes.push(new THREE.Box3(new V3(), new V3(a, b, c + (c - 1) * (state.separate ? SEP_MAX : 0))));
+      if (canZ()) boxes.push(new THREE.Box3(new V3(a, -1, 0), new V3(a + 1.4, 0, max.z)));
+      return boxes;
+    },
     // The ruler, solid and carriage occupy only parts of the enclosing
     // box. The open floor past a short stack still belongs to the room.
     includes(ray, x, y) {

@@ -1,6 +1,7 @@
 import { CUBE_EDGE as CUBE, INSET as G } from '../units.js';
 // Adapted from apps/division-architect-3d/index.html @ d93c4eb. Coordinates are local to group.
 import * as THREE from 'three';
+import { makePane } from '../glass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export function mount(ctx) {
@@ -141,28 +142,9 @@ export function mount(ctx) {
   }
 
   // ── THE GLASS FIELD (the 2D grid workspace, as a floating pane) ──
-  const glass = new THREE.Group();
+  const pane = makePane();
+  const glass = pane.group;
   group.add(glass);
-  const glassSlab = new THREE.Mesh(
-    new RoundedBoxGeometry(1, 1, 0.12, 2, 0.04),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xdceffc,
-      roughness: 0.06,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
-      transparent: true,
-      opacity: 0.26,
-      depthWrite: false,
-    }),
-  );
-  glassSlab.renderOrder = 1;
-  glass.add(glassSlab);
-  const glassEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 0.12)),
-    new THREE.LineBasicMaterial({ color: 0x5aa9e6, transparent: true, opacity: 0.7, toneMapped: false }),
-  );
-  glassEdges.renderOrder = 2;
-  glass.add(glassEdges);
   let field = { w: 0, h: 0 };
   function setField(w, h) {
     field = { w, h };
@@ -172,7 +154,7 @@ export function mount(ctx) {
       y1 = AXIS_TOP + 1.3,
       y0 = -h - 0.6;
     glass.position.set((x0 + x1) / 2, (y0 + y1) / 2, -0.4);
-    glass.scale.set(x1 - x0, y1 - y0, 1);
+    pane.resize(x1 - x0, y1 - y0);
   }
 
   // ── HARMONY GLOW (an even share lights up; a square glows gold) ──
@@ -736,6 +718,14 @@ export function mount(ctx) {
   }
   return {
     bounds: () => contentBox(fieldNow()),
+    // Another board's printed cells can be visible through unused glass.
+    // Keep the row grip and all the solid blocks in front of those cells.
+    bareGlass(ray, x, y) {
+      if (onSlider(x, y)) return false;
+      const blocks = new THREE.Box3(new V3(0, -state.rows, 0), new V3(colsUsed(), 0, CUBE));
+      return !ray.intersectsBox(blocks);
+    },
+    unitMesh: () => cubes,
     save: () => ({ ...state, pv: pv.on, quotient: quotient(), remainder: remainder() }),
     targets: () => ({ slider: slider.group.position }),
     tick(now, dt, dirty) {

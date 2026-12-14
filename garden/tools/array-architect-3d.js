@@ -1,4 +1,5 @@
 import { CUBE_EDGE } from '../units.js';
+import { makePane } from '../glass.js';
 // Adapted from apps/array-architect-3d/index.html @ d93c4eb. Coordinates are local to group.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -58,7 +59,7 @@ export function mount(ctx) {
   const ARR = { x: 14.1, y: -1.85, z: -0.46 };
   const DIAL = { x: ARR.x + COLS / 2, y: 0.45, z: 0.25, r: 1.75 };
   const DIAL_STEP = 22; // degrees per product step
-  const CONTENT = new THREE.Box3(new V3(-3.5, ARR.y - COLS - 0.25, -0.5), new V3(ARR.x + COLS + 0.25, 2.65, 1.2));
+  const CONTENT = new THREE.Box3(new V3(-3.5, ARR.y - COLS - 0.75, -1.2), new V3(ARR.x + COLS + 1.3, 2.95, 1.2));
 
   // ── STATE ── (the same model as the 2D Array Architect)
   let currentX = 5,
@@ -159,48 +160,38 @@ export function mount(ctx) {
     g.fillText(text, cx, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   }
 
-  // ── THE GLASS TABLE (the times table, as is, on a floating pane of glass) ──
+  // ── THE ARRAY BOARD (the times table on an upright, floating pane of frosted glass) ──
   const PW = P.x1 - P.x0,
     PH = P.y1 - P.y0;
   const PC = new V3((P.x0 + P.x1) / 2, (P.y0 + P.y1) / 2, 0);
   {
-    const slab = new THREE.Mesh(
-      new RoundedBoxGeometry(PW, PH, 0.14, 3, 0.07),
-      new THREE.MeshPhysicalMaterial({
-        color: 0xdceffc,
-        roughness: 0.06,
-        metalness: 0,
-        clearcoat: 1,
-        clearcoatRoughness: 0.05,
-        transparent: true,
-        opacity: 0.34,
-        depthWrite: false,
-      }),
-    );
-    slab.position.set(PC.x, PC.y, -0.07);
-    slab.renderOrder = 1;
-    group.add(slab);
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(PW, PH, 0.14)),
-      new THREE.LineBasicMaterial({ color: 0x5aa9e6, transparent: true, opacity: 0.8, toneMapped: false }),
-    );
-    edges.position.copy(slab.position);
-    edges.renderOrder = 2;
-    group.add(edges);
+    const pane = makePane();
+    pane.resize(PW, PH);
+    pane.group.position.set(PC.x, PC.y, -0.07);
+    group.add(pane.group);
+    // A second pane stands behind the cubes and the dial, so no block is seen through frost.
+    const back = makePane();
+    const bx0 = ARR.x - 1.2,
+      bx1 = ARR.x + COLS + 1.2,
+      by0 = ARR.y - COLS - 0.7,
+      by1 = DIAL.y + DIAL.r + 0.7;
+    back.resize(bx1 - bx0, by1 - by0);
+    back.group.position.set((bx0 + bx1) / 2, (by0 + by1) / 2, ARR.z - 0.62);
+    group.add(back.group);
   }
 
   // Crosshair strips (sky blue, as in 2D), sliding with the sliders
   const stripMat = new THREE.MeshBasicMaterial({
-    color: 0x87ceeb,
+    color: 0x8f86e6,
     transparent: true,
-    opacity: 0.38,
+    opacity: 0.2,
     depthWrite: false,
     toneMapped: false,
   });
   const stripEdgeMat = new THREE.MeshBasicMaterial({
-    color: 0x4196e1,
+    color: 0x5d54c8,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.6,
     depthWrite: false,
     toneMapped: false,
   });
@@ -263,16 +254,16 @@ export function mount(ctx) {
         const zero = r === 0 || c === 0;
         const ink = c <= currentX && r <= currentY;
         if (zero) {
-          g.fillStyle = 'rgba(17,17,19,0.88)';
+          g.fillStyle = ink ? 'rgba(92,84,200,0.2)' : 'rgba(92,84,200,0.09)';
           g.fillRect(x, y, C, C);
         } else if (r === c) {
-          g.fillStyle = 'rgba(30,70,110,0.06)';
+          g.fillStyle = 'rgba(70,64,160,0.06)';
           g.fillRect(x, y, C, C);
         }
-        g.fillStyle = zero ? 'rgba(255,255,255,0.08)' : 'rgba(30,70,110,0.12)';
+        g.fillStyle = 'rgba(70,64,160,0.2)';
         g.fillRect(x + C - 1.5, y, 1.5, C);
         g.fillRect(x, y + C - 1.5, C, 1.5);
-        const color = zero ? (ink ? '#FFFFFF' : 'rgba(255,255,255,0.42)') : ink ? '#1D1D1F' : 'rgba(29,29,31,0.26)';
+        const color = zero ? (ink ? '#1E1A5C' : 'rgba(30,26,92,0.5)') : ink ? '#111114' : 'rgba(17,17,20,0.42)';
         drawNumber(g, String(r * c), x + C / 2, y + C / 2, ink ? 800 : 400, 0.38 * C, color, 0.86 * C);
       }
     }
@@ -557,9 +548,10 @@ export function mount(ctx) {
     }
     return best;
   }
-  function cellAt(ray) {
-    const p = pointAtDepth(ray, 0);
+  function cellAt(ray, interior = false) {
+    const p = pointAtDepth(ray, tablePlane.position.z);
     if (!p || p.x < -1 || p.x > COLS || p.y < -(COLS + 1) || p.y > 0) return null; // only the table itself
+    if (interior && (p.x < 0 || p.y > -1)) return null;
     return { c: clamp(Math.floor(p.x) + 1, 1, COLS), r: clamp(Math.floor(-p.y), 1, COLS) };
   }
   function onRail(ray, axis) {
@@ -681,7 +673,9 @@ export function mount(ctx) {
   function onPointerDown(e) {
     if (!e.isPrimary || e.button !== 0 || isPivoting) return;
     const ray = rayAt(e.clientX, e.clientY);
-    let kind = pickHandle(e.clientX, e.clientY);
+    // Hit the printed cell in the board's own plane before applying the
+    // sliders' screen-space finger tolerance, which can span several cells.
+    let kind = cellAt(ray, true) ? 'cell' : pickHandle(e.clientX, e.clientY);
     if (!kind && onRail(ray, 'x')) kind = 'x';
     if (!kind && onRail(ray, 'y')) kind = 'y';
     if (!kind && dialHit(ray)) kind = activeLock === 'total' ? null : 'dial';
@@ -753,7 +747,7 @@ export function mount(ctx) {
   }
   function updateHover(cx, cy) {
     const ray = rayAt(cx, cy);
-    const kind = pickHandle(cx, cy);
+    const kind = cellAt(ray, true) ? 'cell' : pickHandle(cx, cy);
     const hov =
       !!kind || onRail(ray, 'x') || onRail(ray, 'y') || !!cellAt(ray) || (activeLock !== 'total' && dialHit(ray));
     for (const ax of ['x', 'y']) {
@@ -946,7 +940,7 @@ export function mount(ctx) {
         c = 2 * Math.sqrt(k) * 0.7;
       S.vel += (k * (target - S.pos) - c * S.vel) * dt;
       S.pos += S.vel * dt;
-      if (Math.abs(target - S.pos) < 0.0005 && Math.abs(S.vel) < 0.005) {
+      if (REDUCED || (Math.abs(target - S.pos) < 0.0005 && Math.abs(S.vel) < 0.005)) {
         S.pos = target;
         S.vel = 0;
       } else moving = true;
@@ -961,7 +955,7 @@ export function mount(ctx) {
       cd = 2 * Math.sqrt(kd) * 0.7;
     dialVel += (kd * (dt2 - dialShown) - cd * dialVel) * dt;
     dialShown += dialVel * dt;
-    if (Math.abs(dt2 - dialShown) < 0.0005 && Math.abs(dialVel) < 0.005) {
+    if (REDUCED || (Math.abs(dt2 - dialShown) < 0.0005 && Math.abs(dialVel) < 0.005)) {
       dialShown = dt2;
       dialVel = 0;
     } else moving = true;
@@ -984,6 +978,7 @@ export function mount(ctx) {
 
   return {
     bounds: () => CONTENT,
+    directTap: (x, y) => !!cellAt(rayAt(x, y), true),
     unitMesh: () => cubes,
     save: () => ({ x: currentX, y: currentY, lock: activeLock, notation: notationMode }),
     targets: () => ({ x: sliders.x.group.position, y: sliders.y.group.position, marble: marble.position }),

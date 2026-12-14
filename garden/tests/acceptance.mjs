@@ -219,6 +219,7 @@ async function run(touch) {
     assert.deepEqual(await state(1), built);
     assert.deepEqual(await state(0), prism);
     assert.deepEqual((await tool(0)).position, pos);
+    assert.equal((await tool(0)).yaw, a.yaw);
     await shot('restored');
     await toggle(1);
     await tap(await target(0, 'x'));
@@ -257,9 +258,11 @@ async function run(touch) {
     assert.notEqual(initialPrism.n, resized.n);
     checkUnits(await unit(0));
     await stable();
+    // With menus hidden the first tap only reveals the board's controls.
+    await hideControls();
     await tap(await point(1, 3.5, -4.5, 0));
     assert.deepEqual(await state(1), before);
-    const grip = page.getByRole('button', { name: 'Move Array Architect 3D' });
+    const grip = page.getByRole('button', { name: 'Move Array Board' });
     const box = await grip.boundingBox();
     assert.ok(box.width >= 44 && box.height >= 44, 'move grip has a generous hit area');
     const origin = (await tool(1)).position;
@@ -295,7 +298,7 @@ async function run(touch) {
     await page.waitForFunction(() => garden.inspect().tools.length === 1);
     await tap(await point(1, 1.5, -2.5, 0));
     assert.deepEqual(await state(1), before);
-    await press(page.getByRole('button', { name: 'Put away Array Architect 3D' }));
+    await press(page.getByRole('button', { name: 'Put away Array Board' }));
     await page.waitForFunction(() => garden.inspect().tools.length === 0);
     await sameRoom();
     await stable();
@@ -460,8 +463,16 @@ async function run(touch) {
     const size = before.rect;
     const amount = Math.max(1.6, Math.min(4.8, 1.28 * Math.max(size.w / width, size.h / height)));
     const oldPose = (await inspect()).camera;
-    const spread = width * 0.2;
     if (touch) {
+      // The written record can occupy the middle of a portrait screen.
+      // Start both fingers on the canvas and keep the pinch centered.
+      const spread = await page.evaluate(() => {
+        const canvas = document.querySelector('canvas');
+        const onCanvas = (x) => document.elementFromPoint(x, innerHeight / 2) === canvas;
+        return [0.2, 0.3, 0.4].map((f) => innerWidth * f)
+          .find((s) => onCanvas(innerWidth / 2 - s) && onCanvas(innerWidth / 2 + s));
+      });
+      assert.ok(spread, 'no clear canvas for the room pinch');
       const pair = (s) => [
         { x: width * 0.5 - s, y: height * 0.5 },
         { x: width * 0.5 + s, y: height * 0.5 },
@@ -494,12 +505,15 @@ async function run(touch) {
     await stationary();
     await wait(430);
     await shot(slug[i]);
-    const after = await state(i);
+    const { state: after, position, yaw } = await tool(i);
     await toggle(i);
     await stationary();
     assert.deepEqual(await parked(i), after);
     await toggle(i);
-    assert.deepEqual(await state(i), after);
+    const back = await tool(i);
+    assert.deepEqual(back.state, after);
+    assert.deepEqual(back.position, position);
+    assert.equal(back.yaw, yaw);
     await toggle(i);
     await stationary();
     await sameRoom();
@@ -604,29 +618,38 @@ async function run(touch) {
     await toggle(1);
     const before = await inspect();
     const math = before.tools.map((t) => t.state);
-    await drag({ x: width * 0.5, y: 50 }, { x: width * 0.57, y: 75 });
+    const distance = ({ camera: c }) => Math.hypot(c[0] - c[7], c[1] - c[8], c[2] - c[9]);
+    const floor = { x: width * 0.09, y: height * 0.93 };
+    await drag(floor, { x: floor.x + width * 0.05, y: floor.y - height * 0.025 });
     await wait(420);
-    const orb = await inspect();
-    assert.notDeepEqual(orb.camera, before.camera);
-    assert.deepEqual(
-      orb.tools.map((t) => t.state),
-      math,
-    );
-    if (touch) {
-      const pts = (d) => [
-        { x: 210 + d, y: 33 + d / 2 },
-        { x: 360 + d, y: 33 + d / 2 },
-      ];
-      await fingers('touchStart', pts(0));
-      await fingers('touchMove', pts(28));
-      await fingers('touchMove', pts(65));
-      await fingers('touchEnd', []);
-    } else await drag({ x: 375, y: 34 }, { x: 425, y: 80 }, 'right');
-    await wait(400);
+    await page.keyboard.press('g');
+    await page.keyboard.press('Escape');
     const pan = await inspect();
-    assert.notDeepEqual(pan.camera.slice(-3), orb.camera.slice(-3));
+    assert.notDeepEqual(pan.camera.slice(-3), before.camera.slice(-3));
+    checkCamera(before.camera.slice(3, 7), pan.camera.slice(3, 7), 'pan changed angle');
+    assert.ok(Math.abs(distance(pan) - distance(before)) < 1e-7);
     assert.deepEqual(
       pan.tools.map((t) => t.state),
+      math,
+    );
+    const shift = Math.min(50, height * 0.075);
+    if (touch) {
+      const pts = (d) => [
+        { x: floor.x + d, y: floor.y - d / 3 },
+        { x: floor.x + 72 + d, y: floor.y - d / 3 },
+      ];
+      await fingers('touchStart', pts(0));
+      await fingers('touchMove', pts(shift / 2));
+      await fingers('touchMove', pts(shift));
+      await fingers('touchEnd', []);
+    } else await drag(floor, { x: floor.x + shift, y: floor.y - shift / 3 }, 'right');
+    await wait(400);
+    const orb = await inspect();
+    assert.notDeepEqual(orb.camera.slice(3, 7), pan.camera.slice(3, 7));
+    checkCamera(pan.camera.slice(-3), orb.camera.slice(-3), 'orbit moved target');
+    assert.ok(Math.abs(distance(pan) - distance(orb)) < 1e-7, 'orbit changed distance');
+    assert.deepEqual(
+      orb.tools.map((t) => t.state),
       math,
     );
     await shot('navigation');
