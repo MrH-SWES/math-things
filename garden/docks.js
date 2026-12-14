@@ -1,9 +1,7 @@
 // Optional floor docks: a private prototype.
 //
-// The docks are adjacent positions on one possible octagonal ring, all facing
-// the ring's centre like a wraparound set of monitors. Only three are offered
-// now (centre, plus one angled inward on each side) but a slot is just an
-// integer step of 45 degrees, so the ring itself has no eight-tool limit in it.
+// Eight inward-facing stations on one octagonal ring. A station is one 45°
+// step; the navigation follows the ring rather than stopping at either end.
 //
 // A dock moves a tool by translation and yaw only, exactly like the grip and
 // the turn handle do. It never scales a tool, touches its math or changes the
@@ -18,7 +16,7 @@ import { footprint } from './placement.js';
 
 const V3 = THREE.Vector3;
 export const STEP = Math.PI / 4; // one side of an octagon
-export const SLOTS = [1, 0, -1]; // left, centre, right as seen from the ring's anchor heading
+export const SLOTS = Array.from({ length: Math.round(2 * Math.PI / STEP) }, (_, i) => i);
 const DEFAULT = [16, 11]; // an empty dock, in Garden units
 const MARGIN = 1.6; // pad beyond a tool's footprint
 const GAP = 1; // clear floor between neighbouring pads
@@ -67,7 +65,6 @@ export function createDocks(env) {
     const pos = centre.add(new V3(-Math.sin(psi), Math.cos(psi), 0).multiplyScalar(R));
     return { psi, pos };
   }
-  const slotsByLeft = () => [...SLOTS].sort((a, b) => b - a);
   function dimsFor(k) {
     const t = state.seats.get(k);
     if (!t) return DEFAULT;
@@ -223,11 +220,11 @@ export function createDocks(env) {
   }
   function toggleSeat(t) {
     if (t.seat !== undefined) release(t);
-    else if (eligible(t) && !seat(t)) env.notice?.('All three docks are taken');
+    else if (eligible(t) && !seat(t)) env.notice?.('All eight docks are taken');
   }
 
   // --- turning the shared camera -------------------------------------------------
-  const occupiedSlots = () => slotsByLeft().reverse().filter((k) => state.seats.has(k)); // right to left: ascending k
+  const occupiedSlots = () => SLOTS.filter((k) => state.seats.has(k));
   // The occupied dock the camera is looking along now, by heading.
   function current() {
     const h = heading(camera.position.clone().sub(controls.target));
@@ -237,12 +234,15 @@ export function createDocks(env) {
   // dir +1 turns toward the dock on the left of the screen, -1 toward the right.
   function neighbour(dir) {
     const here = current();
-    if (here === undefined) return undefined;
-    const list = occupiedSlots();
-    return dir > 0 ? list.find((k) => k > here) : [...list].reverse().find((k) => k < here);
+    if (here === undefined || state.seats.size < 2) return undefined;
+    for (let step = 1; step < SLOTS.length; step++) {
+      const k = (here + dir * step + SLOTS.length) % SLOTS.length;
+      if (state.seats.has(k)) return k;
+    }
+    return undefined;
   }
   function go(dir) {
-    if (busy() || !state.on) return false;
+    if (busy() || controls.flight || !state.on) return false;
     const k = neighbour(dir);
     if (k === undefined) return false;
     const t = state.seats.get(k);
@@ -305,8 +305,8 @@ export function createDocks(env) {
       }
       if (moved) layout();
     }
-    left.disabled = !state.on || busy() || neighbour(1) === undefined;
-    right.disabled = !state.on || busy() || neighbour(-1) === undefined;
+    left.disabled = !state.on || busy() || !!controls.flight || neighbour(1) === undefined;
+    right.disabled = !state.on || busy() || !!controls.flight || neighbour(-1) === undefined;
   }
 
   function inspect() {
