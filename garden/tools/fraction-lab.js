@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makePane } from '../glass.js';
 import { DISK_DEPTH, ONE_VOLUME } from '../units.js';
-import { fractionColor, FRACTION_DENOMINATORS } from '../math-things-fractions.js';
+import { fractionColor, FRACTION_COLORS } from '../math-things-fractions.js';
 import { newFractionBars, QUICK_DENOMINATORS, MAX_BARS, MAX_DENOMINATOR } from '../fraction-bar-model.js';
 
 export function mount(ctx) {
@@ -19,17 +19,21 @@ export function mount(ctx) {
   const ui = ctx.controls(
     `<div class="strip fraction-bars-tools">
       <button type="button" id="sync-bars" aria-label="Sync equivalent fractions" title="Sync equivalent fractions" aria-pressed="true">Sync</button>
-      <input type="number" id="bar-denominator" min="1" max="100" step="1" inputmode="numeric" placeholder="1–100" aria-label="Custom denominator (1 to 100)">
-      <button type="button" id="add-bar" aria-label="Add denominator bar" title="Add bar">+</button>
-      <button type="button" id="remove-bar" aria-label="Remove selected bar" title="Remove selected bar">−</button>
+      <button type="button" id="add-piece" aria-label="Add one piece to the selected bar" title="Add one piece">+</button>
+      <button type="button" id="remove-bar" aria-label="Remove selected bar" title="Remove selected bar">Remove bar</button>
       <button type="button" id="reset-bars" aria-label="Reset to a single whole bar" title="Reset to one whole">↺</button>
     </div>
     <div class="quantity unit-fraction-buttons" role="group" aria-label="Add a unit fraction bar">
       ${QUICK_DENOMINATORS.map(d=>`<button type="button" data-denominator="${d}" aria-label="Add 1/${d} bar">1/${d}</button>`).join('')}
+      <div class="custom-denominator">
+        <input type="number" id="bar-denominator" min="1" max="100" step="1" inputmode="numeric" placeholder="1–100" aria-label="Custom denominator (1 to 100)">
+        <button type="button" id="add-bar" aria-label="Add custom denominator bar">Add bar</button>
+      </div>
     </div>
     <div class="sr-only" id="bar-status" role="status" aria-live="polite"></div>`,
-    `.fraction-bars-tools input {width:3.3em;font-size:15px}
-      .fraction-bars-tools #sync-bars {font-size:13px;font-weight:700}
+    `.custom-denominator {grid-column:1 / -1;display:flex;justify-content:center;gap:5px}
+      .custom-denominator input {width:4.1em;font-size:14px;background:#fff9}
+      .fraction-bars-tools :is(#sync-bars,#remove-bar) {font-size:13px;font-weight:700}
       .unit-fraction-buttons {display:grid;grid-template-columns:repeat(6, minmax(36px, 1fr));gap:3px;padding:5px 7px}
       .unit-fraction-buttons button {font-size:13px;font-weight:650;padding:0 4px;background:#fff9;color:#26393b}`,
   );
@@ -44,7 +48,7 @@ export function mount(ctx) {
   const colorMap = new Map();
   function colors(d) {
     if (!colorMap.has(d)) {
-      const c = FRACTION_DENOMINATORS.includes(d)
+      const c = Object.hasOwn(FRACTION_COLORS,d)
         ? new THREE.Color(fractionColor(d))
         : new THREE.Color().setHSL((d * .381966) % 1, .29, .56);
       colorMap.set(d, {
@@ -121,6 +125,10 @@ export function mount(ctx) {
     }
     ui.getElementById('sync-bars').setAttribute('aria-pressed',String(state.linked));
     ui.getElementById('remove-bar').disabled=!state.rows.length;
+    const active = state.rows.find(r=>r.d===state.selected);
+    const plus = ui.getElementById('add-piece');
+    plus.disabled=!active || active.n>=active.d;
+    plus.title=active ? 'Add 1/'+active.d+' to the selected bar' : 'Add one piece';
     ui.getElementById('add-bar').disabled=state.rows.length>=MAX_BARS;
     const present = new Set(state.rows.map(r=>r.d));
     for (const button of ui.querySelectorAll('[data-denominator]')) button.disabled=present.has(Number(button.dataset.denominator));
@@ -140,6 +148,7 @@ export function mount(ctx) {
     button.onclick=()=>{if (model.add(Number(button.dataset.denominator))) rebuild();};
   }
   ui.getElementById('add-bar').onclick=addCustom;
+  ui.getElementById('add-piece').onclick=()=>{if(model.addPiece()) rebuild();};
   number.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCustom();}});
   ui.getElementById('sync-bars').onclick=()=>{model.setLinked(!model.view().linked);rebuild();};
   ui.getElementById('remove-bar').onclick=()=>{model.remove(model.view().selected);rebuild();};

@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { newFractionBars, projection, QUICK_DENOMINATORS } from '../fraction-bar-model.js';
 
 const start = newFractionBars();
-assert.deepEqual(start.view().rows,[{n:0,d:1,exact:true}]);
+assert.deepEqual(start.view().rows,[{n:1,d:1,exact:true}]);
 assert.deepEqual(QUICK_DENOMINATORS,[2,3,4,5,6,8,9,10,12,16,20,100]);
 for (const d of QUICK_DENOMINATORS) assert.equal(start.add(d),true);
 assert.equal(start.add(7),true);
@@ -12,7 +12,7 @@ assert.equal(start.add(101),false);
 assert.equal(start.add(2.5),false);
 assert.equal(start.view().rows.length,14);
 start.reset();
-assert.deepEqual(start.view().rows,[{n:0,d:1,exact:true}]);
+assert.deepEqual(start.view().rows,[{n:1,d:1,exact:true}]);
 const bars = newFractionBars([1,5,6,10,15]);
 assert.equal(bars.choose(5,1),true);
 let v = bars.view();
@@ -29,7 +29,18 @@ bars.choose(6,2);
 assert.equal(bars.view().rows.find(r=>r.d===6).n,3);
 assert.equal(bars.view().rows.find(r=>r.d===15).n,6);
 bars.reset();
-assert.deepEqual(bars.view().rows,[{n:0,d:1,exact:true}]);
+assert.deepEqual(bars.view().rows,[{n:1,d:1,exact:true}]);
+const step = newFractionBars([1,5,10]);
+assert.equal(step.addPiece(),false);
+step.choose(5,1);
+assert.equal(step.addPiece(),true);
+assert.deepEqual(step.view().ratio,{n:3,d:5});
+assert.deepEqual(step.view().rows,[{n:1,d:1,exact:true},{n:3,d:5,exact:true},{n:6,d:10,exact:true}]);
+step.setLinked(false);
+assert.equal(step.addPiece(),true);
+assert.equal(step.addPiece(),true);
+assert.equal(step.addPiece(),false);
+assert.equal(step.view().rows.find(r=>r.d===10).n,6);
 console.log('PASS: exact and approximate fractions, adding denominators, independent mode and reset.');
 if(process.argv.includes('--model-only')) process.exit(0);
 
@@ -80,6 +91,7 @@ try{
   await denominator.fill('15');
   await press(button(BAR,'#add-bar'));
   assert.deepEqual((await read(BAR)).state.rows.map(r=>r.d),[1,5,6,10,15]);
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const t=await read(BAR);
   const p=t.targets['5:2'];
   assert.ok(p&&!p.behind&&p.x>0&&p.x<width&&p.y>0&&p.y<height);
@@ -90,9 +102,15 @@ try{
   assert.deepEqual(marked.rows.filter(x=>[5,6,10,15].includes(x.d)),[
     {n:2,d:5,exact:true},{n:2,d:6,exact:false},{n:4,d:10,exact:true},{n:6,d:15,exact:true},
   ]);
+  await press(button(BAR,'#add-piece'));
+  const advanced=(await read(BAR)).state;
+  assert.deepEqual(advanced.ratio,{n:3,d:5});
+  assert.equal(advanced.rows.find(r=>r.d===1).n,1);
+  assert.equal(advanced.rows.find(r=>r.d===10).n,6);
+  assert.equal(advanced.rows.length,5);
   await button(BAR,'#bar-denominator').fill('20');
   await press(button(BAR,'#add-bar'));
-  assert.deepEqual((await read(BAR)).state.rows.at(-1),{n:8,d:20,exact:true});
+  assert.deepEqual((await read(BAR)).state.rows.at(-1),{n:12,d:20,exact:true});
   console.log('PASS: real segment tap fills 2/5, 4/10, 6/15 and marks 2/6 approximate.');
   await summon(ARRAY);
   const original=(await read(ARRAY)).state;
@@ -116,7 +134,7 @@ try{
   assert.deepEqual(masked.visibleColumns,[2,5]);
   assert.equal(masked.visibleRows.length,12);
   assert.deepEqual({x:masked.x,y:masked.y,lock:masked.lock,notation:masked.notation},original);
-  assert.deepEqual((await read(BAR)).state.rows.at(-1),{n:8,d:20,exact:true});
+  assert.deepEqual((await read(BAR)).state.rows.at(-1),{n:12,d:20,exact:true});
   assert.deepEqual((await inspect()).camera,cam);
   if(process.env.OUTPUT) await page.screenshot({path:resolve(process.env.OUTPUT,'equivalent-'+(touch?'touch':'desktop')+'.png')});
   await summon(ARRAY,false);

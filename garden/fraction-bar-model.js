@@ -14,7 +14,7 @@ export function newFractionBars(initial = DEFAULT_DENOMINATORS) {
   let linked = true;
   function add(d) {
     if (!Number.isInteger(d) || d < 1 || d > MAX_DENOMINATOR || rows.length >= MAX_BARS) return false;
-    if (!rows.some(row => row.d === d)) rows.push({ d, n: ratio && linked ? projection(ratio.n, ratio.d, d).n : 0 });
+    if (!rows.some(row => row.d === d)) rows.push({ d, n: d === 1 ? 1 : ratio && linked ? projection(ratio.n, ratio.d, d).n : 0 });
     rows.sort((a, b) => a.d - b.d);
     selected = d;
     return true;
@@ -36,13 +36,21 @@ export function newFractionBars(initial = DEFAULT_DENOMINATORS) {
   function choose(d, index) {
     const row = rows.find(r => r.d === d);
     if (!row || !Number.isInteger(index) || index < 0 || index >= d) return false;
-    row.n = index < row.n ? index : index + 1;
-    selected = d;
+    return setFill(row, index < row.n ? index : index + 1);
+  }
+  function setFill(row, n) {
+    row.n = n;
+    selected = row.d;
     if (linked) {
-      ratio = { n: row.n, d };
-      for (const r of rows) r.n = projection(ratio.n, d, r.d).n;
+      ratio = { n, d: row.d };
+      // Keep the whole visible as the measuring reference, not a rounded match.
+      for (const r of rows) if (r.d !== 1) r.n = projection(n, row.d, r.d).n;
     }
     return true;
+  }
+  function addPiece() {
+    const row = rows.find(r => r.d === selected);
+    return !!row && row.n < row.d && setFill(row, row.n + 1);
   }
   function setLinked(on) {
     linked = !!on;
@@ -51,9 +59,9 @@ export function newFractionBars(initial = DEFAULT_DENOMINATORS) {
   function view() {
     return {
       selected, linked, ratio: ratio && { ...ratio },
-      rows: rows.map(row => ({ ...row, exact: !linked || !ratio || projection(ratio.n, ratio.d, row.d).exact })),
+      rows: rows.map(row => ({ ...row, exact: row.d === 1 || !linked || !ratio || projection(ratio.n, ratio.d, row.d).exact })),
     };
   }
   reset(initial);
-  return { add, remove, reset, choose, setLinked, view, select(d) { if (rows.some(r => r.d === d)) selected = d; } };
+  return { add, addPiece, remove, reset, choose, setLinked, view, select(d) { if (rows.some(r => r.d === d)) selected = d; } };
 }
