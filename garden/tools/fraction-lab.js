@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makePane } from '../glass.js';
 import { DISK_DEPTH, ONE_VOLUME } from '../units.js';
 import { fractionColor, FRACTION_DENOMINATORS } from '../math-things-fractions.js';
-import { newFractionBars, MAX_BARS, MAX_DENOMINATOR } from '../fraction-bar-model.js';
+import { newFractionBars, QUICK_DENOMINATORS, MAX_BARS, MAX_DENOMINATOR } from '../fraction-bar-model.js';
 
 export function mount(ctx) {
   const { group, canvas, on, requestRender } = ctx;
@@ -19,13 +19,19 @@ export function mount(ctx) {
   const ui = ctx.controls(
     `<div class="strip fraction-bars-tools">
       <button type="button" id="sync-bars" aria-label="Sync equivalent fractions" title="Sync equivalent fractions" aria-pressed="true">Sync</button>
-      <input type="number" id="bar-denominator" min="1" max="100" value="5" aria-label="Bar denominator">
+      <input type="number" id="bar-denominator" min="1" max="100" step="1" inputmode="numeric" placeholder="1–100" aria-label="Custom denominator (1 to 100)">
       <button type="button" id="add-bar" aria-label="Add denominator bar" title="Add bar">+</button>
       <button type="button" id="remove-bar" aria-label="Remove selected bar" title="Remove selected bar">−</button>
       <button type="button" id="reset-bars" aria-label="Reset to a single whole bar" title="Reset to one whole">↺</button>
-    </div><div class="sr-only" id="bar-status" role="status" aria-live="polite"></div>`,
+    </div>
+    <div class="quantity unit-fraction-buttons" role="group" aria-label="Add a unit fraction bar">
+      ${QUICK_DENOMINATORS.map(d=>`<button type="button" data-denominator="${d}" aria-label="Add 1/${d} bar">1/${d}</button>`).join('')}
+    </div>
+    <div class="sr-only" id="bar-status" role="status" aria-live="polite"></div>`,
     `.fraction-bars-tools input {width:3.3em;font-size:15px}
-      .fraction-bars-tools #sync-bars {font-size:13px;font-weight:700}`,
+      .fraction-bars-tools #sync-bars {font-size:13px;font-weight:700}
+      .unit-fraction-buttons {display:grid;grid-template-columns:repeat(6, minmax(36px, 1fr));gap:3px;padding:5px 7px}
+      .unit-fraction-buttons button {font-size:13px;font-weight:650;padding:0 4px;background:#fff9;color:#26393b}`,
   );
   const pane = makePane();
   group.add(pane.group);
@@ -116,20 +122,25 @@ export function mount(ctx) {
     ui.getElementById('sync-bars').setAttribute('aria-pressed',String(state.linked));
     ui.getElementById('remove-bar').disabled=!state.rows.length;
     ui.getElementById('add-bar').disabled=state.rows.length>=MAX_BARS;
+    const present = new Set(state.rows.map(r=>r.d));
+    for (const button of ui.querySelectorAll('[data-denominator]')) button.disabled=present.has(Number(button.dataset.denominator));
     if (tell) ui.getElementById('bar-status').textContent=state.rows.map(r=>(r.exact?'':'Approximately ')+r.n+' over '+r.d).join(', ');
     requestRender();
   }
   const number = ui.getElementById('bar-denominator');
-  const add = () => {
+  const addCustom = () => {
     const d = Number(number.value);
     if (!Number.isInteger(d) || d<1 || d>MAX_DENOMINATOR) {
       ui.getElementById('bar-status').textContent='Choose a whole-number denominator from 1 to 100.';
       return;
     }
-    if (model.add(d)) rebuild();
+    if (model.add(d)) {number.value='';rebuild();}
   };
-  ui.getElementById('add-bar').onclick=add;
-  number.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add();}});
+  for (const button of ui.querySelectorAll('[data-denominator]')) {
+    button.onclick=()=>{if (model.add(Number(button.dataset.denominator))) rebuild();};
+  }
+  ui.getElementById('add-bar').onclick=addCustom;
+  number.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCustom();}});
   ui.getElementById('sync-bars').onclick=()=>{model.setLinked(!model.view().linked);rebuild();};
   ui.getElementById('remove-bar').onclick=()=>{model.remove(model.view().selected);rebuild();};
   ui.getElementById('reset-bars').onclick=()=>{model.reset();rebuild();};

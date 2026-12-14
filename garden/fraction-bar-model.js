@@ -1,7 +1,8 @@
 // The Sync Equivalents behavior from Fraction Lab, using integer arithmetic.
-export const DEFAULT_DENOMINATORS = [1, 5, 6, 10, 15];
+export const DEFAULT_DENOMINATORS = [1];
+export const QUICK_DENOMINATORS = [2, 3, 4, 5, 6, 8, 9, 10, 12, 16, 20, 100];
 export const MAX_DENOMINATOR = 100;
-export const MAX_BARS = 12;
+export const MAX_BARS = MAX_DENOMINATOR;
 export function projection(n, d, target) {
   const scaled = n * target;
   return { n: Math.floor((2 * scaled + d) / (2 * d)), exact: scaled % d === 0 };
@@ -30,7 +31,7 @@ export function newFractionBars(initial = DEFAULT_DENOMINATORS) {
     ratio = null;
     selected = null;
     for (const d of denominators) add(d);
-    selected = rows.find(r => r.d === 5)?.d ?? rows[0]?.d ?? null;
+    selected = rows[0]?.d ?? null;
   }
   function choose(d, index) {
     const row = rows.find(r => r.d === d);
