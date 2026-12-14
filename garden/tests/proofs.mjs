@@ -4,6 +4,8 @@ import { strict as assert } from 'node:assert';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { Box3, BoxGeometry, Mesh } from '../vendor/build/three.module.min.js';
+import { UNIT } from '../units.js';
 const args = Object.fromEntries(process.argv.slice(2).map((s) => s.split('=')));
 const { chromium } = await import(args.playwright || process.env.PLAYWRIGHT || 'playwright');
 const root = new URL('../', import.meta.url);
@@ -20,6 +22,7 @@ const layouts = {
   wide: [844, 390, true],
   tablet: [1024, 768, true],
 };
+if (args.size) layouts.custom = [...args.size.split('x').map(Number), true];
 const LINE = 'zooming-number-line';
 const near = (n, v, eps = 1e-6) => assert.ok(Math.abs(n - v) <= eps, n + ' vs ' + v);
 const dist = (c) => Math.hypot(c[0] - c[7], c[1] - c[8], c[2] - c[9]);
@@ -27,14 +30,34 @@ const same = (a, b, eps) => {
   assert.equal(a.length, b.length);
   a.forEach((v, i) => near(v, b[i], eps));
 };
+// Full cell envelopes, separate from the inset enamel. No calibration
+// pieces are added to the live scene. Compare to measured mesh edges.
+function checkLengths({ floor, bands }) {
+  const boundary = (place) => bands.find((b) => b.place === place).low;
+  function fixture(x, y, z, bottom) {
+    const piece = new Mesh(new BoxGeometry(x * UNIT, y * UNIT, z * UNIT));
+    piece.position.z = bottom + (z * UNIT) / 2;
+    const box = new Box3().setFromObject(piece, true);
+    near(box.min.z, bottom);
+    return box.max.z;
+  }
+  near(fixture(1, 1, 1, floor), boundary(0));
+  const ten = fixture(1, 1, 10, floor);
+  near(ten, boundary(1));
+  let stack = ten;
+  for (let i = 1; i < 10; i++) stack = fixture(1, 1, 10, stack);
+  near(stack, boundary(2));
+  near(fixture(10, 10, 1, floor), boundary(0), 1e-6);
+  near(fixture(10, 1, 10, floor), boundary(1), 1e-6);
+}
 let failed = 0;
-async function run(name, which) {
-  const browser = await launch();
+async function run(browser, name, which) {
   const [W, H, touch] = layouts[name];
   const page = await browser.newPage({
     viewport: { width: W, height: H },
     hasTouch: touch,
     isMobile: touch,
+    offline: !!args.offline,
     reducedMotion: args.motion ? 'no-preference' : 'reduce',
     deviceScaleFactor: +args.dpr || 1,
   });
@@ -53,6 +76,23 @@ async function run(name, which) {
   const tool = async (id) => (await get()).tools.find((t) => t.id === id);
   const point = async (id, ...pos) => page.evaluate(([id, pos]) => window.garden.point(id, ...pos), [id, pos]);
   const shot = async (s) => out && page.screenshot({ path: join(out, which + '-' + name + '-' + s + '.png') });
+  // Read a rendered pixel in the interior of the band, well away from
+  // the boundary. A colourful hairline on clear glass must fail this test.
+  async function checkPaint(y, hex) {
+    const data = await page.screenshot({ clip: { x: Math.floor(W * 0.6), y: Math.round(y), width: 2, height: 2 } });
+    const rgb = await page.evaluate(async (png) => {
+      const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(1, 1).getContext('2d');
+      canvas.drawImage(bitmap, 0, 0, 1, 1);
+      bitmap.close();
+      return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    }, data.toString('base64'));
+    const centre = (v) => v.map((n) => n - (v[0] + v[1] + v[2]) / 3);
+    const a = centre(rgb), b = centre(hex.match(/../g).map((n) => parseInt(n, 16)));
+    const cosine = a.reduce((sum, v, i) => sum + v * b[i], 0) / (Math.hypot(...a) * Math.hypot(...b));
+    assert.ok(Math.max(...rgb) - Math.min(...rgb) > 30 && cosine > 0.9, rgb + ' expected a visible tint of #' + hex);
+  }
   const press = async (l) => {
     await (touch ? l.tap() : l.click());
     await wait(130);
@@ -162,9 +202,7 @@ async function run(name, which) {
         'line',
         JSON.stringify({
           floor: g.floor,
-          levels: g.levels,
-          cube: g.cube,
-          ten: g.ten,
+          heights: g.bands.map((b) => b.low - g.floor),
           step: g.step,
           bead: t.targets.bead,
           position: t.position,
@@ -176,16 +214,13 @@ async function run(name, which) {
         'bead out of reach',
       );
       near(g.floor, -0.14);
-      same(g.cube, [g.floor, g.floor + 1]);
-      same(g.ten, [g.floor, g.floor + 10]);
-      same(
-        g.levels.map((l) => l[0] - g.floor),
-        [1, 10, 100],
-      );
-      assert.deepEqual(
-        g.levels.map((l) => l[1]),
-        ['dc143c', '4169e1', 'ffd700'],
-      );
+      const expected = [0.001, 0.01, 0.1, 1, 10, 100, 1000, 10000, 100000, 1000000];
+      same(g.bands.map((b) => b.low - g.floor), expected);
+      same(g.bands.map((b) => b.high - g.floor), expected.map((n) => n * 10));
+      assert.deepEqual(g.bands.map((b) => b.color),
+        ['7b00ff', 'ff9f0a', '64d2ff', 'dc143c', '4169e1', 'ffd700', '4cbb17', 'ff7f00', '6b3fa0', 'ff00ff']);
+      assert.ok(g.bands.every((b) => b.opacity > 0 && !b.shadow));
+      checkLengths(g);
       const one = g.marks.find(([n]) => n === 1);
       assert.ok(one && g.step === 1);
       if (touch) {
@@ -355,6 +390,229 @@ async function run(name, which) {
       assert.equal((await read()).state.value, next);
       near((await read()).targets.bead.x, W / 2, 1);
       await toggle(LINE);
+      assert.equal((await get()).tools.length, 0);
+    } else if (which === 'wall') {
+      const volume = 'volume-space';
+      const read = () => tool(LINE);
+      const room = () => page.evaluate(() => window.garden.room());
+      const unit = () => page.evaluate((id) => window.garden.unit(id), volume);
+      const ruler = (n) => point(LINE, n, -0.27, 0.17);
+      const home = await room();
+      await toggle(volume);
+      const prism = await tool(volume);
+      const sample = await unit();
+      await toggle(LINE);
+      const nearView = await read();
+      const local = await room();
+      const canvas = await page.locator('canvas').elementHandle();
+      assert.equal(local.camera, home.camera);
+      assert.ok(local.shadow[4] < 100, 'unexpectedly wide shadow frustum');
+      assert.deepEqual(local.floor, [1, 1, 1]);
+      same((await get()).camera, initial.camera);
+      near(nearView.extent[5] - nearView.extent[2], 10.55);
+      checkLengths(nearView.geometry);
+      await shot('near');
+      const unchanged = async () => {
+        assert.ok(await canvas.evaluate((el) => el === document.querySelector('canvas')));
+        const now = await tool(volume);
+        for (const key of ['state', 'scale', 'position', 'yaw', 'extent']) assert.deepEqual(now[key], prism[key], key);
+        assert.deepEqual(await unit(), sample);
+        assert.deepEqual(await room(), local);
+        const line = await read();
+        for (const key of ['scale', 'position', 'yaw', 'extent']) assert.deepEqual(line[key], nearView[key], key);
+      };
+      const choose = async (p) => {
+        const button = page.locator('[data-tool="' + LINE + '"] [data-power="' + p + '"]');
+        await press(button);
+        await viewReady();
+        assert.equal(await button.getAttribute('aria-pressed'), 'true');
+      };
+      const view = async (id) => {
+        await press(btn(LINE, id));
+        await viewReady();
+      };
+      await view('overview');
+      let lastD = 0;
+      for (const p of [0, 1, 2, 3, 4, 5, 6]) {
+        await choose(p);
+        const line = await read();
+        const { bead } = line.targets;
+        await shot('height-' + p);
+        const edge = line.geometry.bands.find((b) => b.place === p);
+        const ref = await point(LINE, 1, 0, 10 ** p);
+        const cam = (await get()).camera;
+        console.log(name, 'wall height', 10 ** p, 'radius', dist(cam), 'step', line.geometry.step);
+        assert.ok(dist(cam) > lastD * 7, 'camera did not move back by a decade');
+        lastD = dist(cam);
+        near(cam[9], line.geometry.floor);
+        assert.ok(edge.label && !ref.behind && ref.y > 64 && ref.y < H / 2, 'missing height ' + 10 ** p);
+        near(edge.label.y, ref.y);
+        const mid = await point(LINE, 1, 0, 0.55 * 10 ** p);
+        await checkPaint(mid.y, line.geometry.bands.find((b) => b.place === p - 1).color);
+        await checkPaint(ref.y - 18, edge.color);
+        assert.ok(!bead.behind && bead.x > 24 && bead.x < W - 24 && bead.y > H / 2 && bead.y < H - 80);
+        assert.equal(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).tagName, bead), 'CANVAS');
+        assert.ok(line.geometry.flag && line.geometry.marks.length >= 3 && line.geometry.marks.length <= 420);
+        assert.deepEqual(line.state, nearView.state);
+        same(line.geometry.bead, nearView.geometry.bead);
+        checkLengths(line.geometry);
+        await unchanged();
+      }
+      if (touch && W !== H) {
+        for (const [width, height] of [[H, W], [W, H]]) {
+          await page.setViewportSize({ width, height });
+          await viewReady();
+          const line = await read();
+          const bead = line.targets.bead;
+          assert.ok(bead.x > 24 && bead.x < width - 24 && bead.y < height - 80,
+            'rotating the screen lost the bead at ' + JSON.stringify(bead));
+          assert.ok(line.geometry.bands.find((b) => b.place === 6).label, 'lost the height on rotation');
+          assert.deepEqual(line.state, nearView.state);
+          await unchanged();
+        }
+      }
+      // The same room must still take a real pinch or wheel input up here.
+      const middle = { x: W * 0.55, y: H * 0.43 };
+      if (touch) {
+        const around = (s) => [{ x: middle.x - s, y: middle.y }, { x: middle.x + s, y: middle.y }];
+        await pair(around(42), around(96));
+      } else {
+        await page.mouse.move(middle.x, middle.y);
+        await page.mouse.wheel(0, -1270);
+        await wait(240);
+      }
+      assert.ok(dist((await get()).camera) < lastD * 0.75);
+      same((await read()).geometry.bead, nearView.geometry.bead);
+      assert.equal(await page.locator('#heights button[aria-pressed=true]').count(), 0, 'manual zoom keeps a stale preset');
+      if (touch) {
+        const manual = (await get()).camera;
+        await page.setViewportSize({ width: H, height: W });
+        await viewReady();
+        same((await get()).camera, manual);
+        await page.setViewportSize({ width: W, height: H });
+        await viewReady();
+        same((await get()).camera, manual);
+      }
+      await unchanged();
+      await view('overview');
+      same((await get()).camera, initial.camera);
+      await unchanged();
+      await shot('returned');
+      // Both instruments must still work on the exact floor we left.
+      await drag((await tool(volume)).targets.x, await point(volume, 7, -0.22, 0.25));
+      await wait(450);
+      assert.equal((await tool(volume)).state.n, 7, 'Volume Space drag after high band');
+      assert.deepEqual((await read()).state, nearView.state);
+      await drag((await tool(volume)).targets.x, await point(volume, 4, -0.22, 0.25));
+      await wait(450);
+      await unchanged();
+      await drag((await read()).targets.bead, await ruler(4));
+      assert.equal((await read()).state.value, 4, 'drag after returning from a million');
+      const before = await read();
+      await view('overview');
+      await choose(6);
+      await tap({ x: W * 0.5, y: H * 0.45 });
+      assert.equal((await get()).active, null);
+      assert.ok(await btn(LINE, 'heights').isHidden());
+      await tap((await read()).targets.bead);
+      assert.equal((await get()).active, LINE);
+      assert.ok(await btn(LINE, 'heights').isVisible());
+      await view('findBtn');
+      const found = await read();
+      same(found.geometry.bead, before.geometry.bead);
+      assert.deepEqual(found.state, before.state);
+      near(found.targets.bead.x, W / 2, 1);
+      near(found.targets.bead.y, H / 2, 1);
+      assert.equal(found.geometry.step, 1);
+      await unchanged();
+      await shot('found');
+      const field = btn(LINE, 'numberInput');
+      await field.fill('123');
+      await view('findBtn');
+      assert.equal((await read()).state.value, 4, 'Find committed an unfinished input');
+      assert.equal(await field.inputValue(), '4');
+      for (const invalid of ['-1', '10000000', '1.1234', '1,23', '1e3']) {
+        await field.fill(invalid);
+        assert.ok(await btn(LINE, 'apply').isDisabled());
+        await field.press('Enter');
+        assert.equal((await read()).state.value, 4);
+      }
+      await field.fill('9,999,998.125');
+      await view('apply');
+      const large = await read();
+      assert.equal(large.state.value, 9999998.125);
+      near(large.targets.bead.x, W / 2, 1);
+      near(large.targets.bead.y, H / 2, 1);
+      await shot('large');
+      await view('overview');
+      await choose(6);
+      await shot('far-end');
+      await view('findBtn');
+      assert.deepEqual((await read()).state, large.state);
+      await unchanged();
+      // The GPU's float precision at ten million would merge tenths
+      // without a local origin for the visible instanced ticks.
+      const at = large.targets.bead;
+      if (touch) {
+        const around = (s) => [{ x: at.x - s, y: at.y }, { x: at.x + s, y: at.y }];
+        await pair(around(32), around(119));
+      } else {
+        await page.mouse.move(at.x, at.y);
+        await page.mouse.wheel(0, -2260);
+        await wait(250);
+      }
+      const far = await read();
+      const farMark = (n) => far.geometry.marks.find(([v]) => v === n)[1];
+      near(Math.hypot(...farMark(9999998.2).map((v, i) => v - farMark(9999998.1)[i])), 0.1);
+      await drag(far.targets.bead, await ruler(9999998.4));
+      assert.equal((await read()).state.value, 9999998.4);
+      await shot('far-tenths');
+      const leftMark = await page.evaluate((id) => {
+        const line = garden.inspect().tools.find((tool) => tool.id === id);
+        return line.geometry.marks
+          .map(([n]) => ({ n, ...garden.point(id, n, -0.27, 0.17) }))
+          .find((mark) => mark.x >= 9 && mark.x < 50);
+      }, LINE);
+      assert.ok(leftMark);
+      await drag((await read()).targets.bead, leftMark);
+      const edge = await read();
+      assert.equal(edge.state.value, leftMark.n);
+      assert.ok(edge.geometry.flag.left >= 0 && edge.geometry.flag.right < W, 'clipped bead numeral');
+      await shot('edge');
+      await field.fill('1');
+      await field.press('Enter');
+      await viewReady();
+      assert.equal((await read()).state.value, 1);
+      await unchanged();
+      await view('overview');
+      await choose(6);
+      const high = await read();
+      const highCamera = (await get()).camera;
+      const flag = high.geometry.flag;
+      const from = { x: high.targets.bead.x, y: flag.top + 14 };
+      const to = await ruler(high.geometry.step * 3);
+      await drag(from, { x: to.x, y: from.y });
+      assert.equal((await read()).state.value, high.geometry.step * 3, 'use the rail directly at a million');
+      same((await get()).camera, highCamera);
+      await view('findBtn');
+      assert.equal((await read()).state.value, high.geometry.step * 3);
+      await unchanged();
+      if (!touch) {
+        await page.locator('canvas').focus();
+        await page.keyboard.press('PageUp');
+        await viewReady();
+        assert.ok((await read()).geometry.bands.find((b) => b.place === 2).label);
+        await page.keyboard.press('PageDown');
+        await viewReady();
+        assert.ok((await read()).geometry.bands.find((b) => b.place === 1).label);
+        await page.keyboard.press('0');
+        await viewReady();
+        near((await read()).targets.bead.x, W / 2, 1);
+        assert.equal((await read()).state.value, high.geometry.step * 3);
+      }
+      await toggle(LINE);
+      assert.equal((await room()).camera, home.camera);
+      await toggle(volume);
       assert.equal((await get()).tools.length, 0);
     } else if (which === 'prime') {
       const id = 'prime-altar',
@@ -592,9 +850,16 @@ async function run(name, which) {
     console.error('FAIL', which, name, err.stack?.slice(0, 640), errors);
     await shot('failed').catch(() => {});
   } finally {
-    await browser.close();
+    await page.close();
   }
 }
-for (const which of (args.test || 'line').split(','))
-  for (const name of (args.layout || Object.keys(layouts).join(',')).split(',')) await run(name, which);
+// Each browser.newPage creates an isolated context. Share the Chromium
+// process across layouts to avoid repeatedly starting its GPU process.
+const browser = await launch();
+try {
+  for (const which of (args.test || (args.thumbnail ? 'line' : 'line,wall')).split(','))
+    for (const name of (args.layout || Object.keys(layouts).join(',')).split(',')) await run(browser, name, which);
+} finally {
+  await browser.close();
+}
 process.exitCode = failed ? 1 : 0;

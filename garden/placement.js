@@ -54,7 +54,11 @@ export function place(t, others, { camera, controls, atFloor, rect, visible, spa
     H = innerHeight,
     stacked = W / H < 1.14;
   const screen = { l: 0, r: W, top: 0, b: H };
-  const used = others.flatMap((o) => surfaces(o).map((s) => rect(o, s))).filter(visible);
+  // Prefer a view where other instruments keep their own colours. A
+  // translucent wall can cover an instrument well above its working end.
+  // Only score the overlap on screen. Its floor footprint stays local.
+  const projected = (tool, a) => tool.api.wall && a.top > 0 ? { ...a, top: 0, h: a.b } : a;
+  const used = others.flatMap((o) => surfaces(o).map((s) => projected(o, rect(o, s)))).filter(visible);
   const occupied = others.flatMap((o) => surfaces(o).map((s) => footprint(o, s)));
   const shapes = surfaces(t);
   const { root } = t;
@@ -107,7 +111,7 @@ export function place(t, others, { camera, controls, atFloor, rect, visible, spa
     const fraction = visible(a) && Number.isFinite(area) && area > 0 ? overlapArea(a, screen) / area : 0;
     const above = { ...a, top: a.top - space.above, b: a.b + space.below };
     const spill = fraction ? Math.max(0, 12 - a.l, a.r - W + 12, 6 - above.top, above.b - H + 6) : 0;
-    const parts = t.api.surfaces ? shapes.map((shape) => rect(t, shape)) : [a];
+    const parts = t.api.surfaces ? shapes.map((shape) => rect(t, shape)) : [projected(t, a)];
     let collision = 0;
     for (const part of parts)
       for (const b of used) collision += overlapArea(part, b) / Math.max(1, Math.min(part.w * part.h, b.w * b.h));

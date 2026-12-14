@@ -1,8 +1,10 @@
 # Math Things. Tool Garden
 
+This is a private build of the [reconciled Garden](RECONCILIATION.md). Review the Zooming Number Line on an actual phone before considering publication.
+
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
-For the editable version, run this from the Altar proof worktree root and visit [the local Garden](http://127.0.0.1:4193/).
+For the editable version, run this from the worktree root and visit [the local Garden](http://127.0.0.1:4193/).
 
 ```sh
 python3 -m http.server 4193 --bind 127.0.0.1 --directory garden
@@ -16,14 +18,13 @@ python3 -m http.server 4193 --bind 127.0.0.1 --directory garden
 - **Change the math** by dragging a bead, rail or piece. With controls visible, you can tap a printed Array Board cell directly, even when another tool is selected.
 - **Put a tool away** with its **×** or choose its thumbnail marked **−**. Bring it back from the picker. It keeps its work and heading, and returns to its spot if clear.
 - **Pan** by dragging empty floor with one finger or the left mouse button. **Orbit** by sliding two fingers together or dragging with the right button. **Zoom** with a pinch or the wheel. Lift your fingers to switch between orbit and zoom.
-- **Zooming Number Line** starts at 1. The target button finds the bead. The three bars show the whole wall. Drag the bead to edit its value. Spread two fingers over 1 or use the wheel to reveal tenths. You can also enter a value and press Enter. If the bead is out of sight, use **Find bead** in the floor picker.
-- **Prime Altar** opens in Build with a target of 10. Drag the silver 2 and then 5 up onto the plinth. Change the target to 50, drag the steel 10 from the right pocket and then the silver 5. Use the frame icon for the full pillar. Press it again to return to the tray.
+- **Zooming Number Line** starts at 1. Drag the metal bead or its flag. Spread two fingers over 1 or use the wheel to reveal tenths. The three colored bars open **Wall heights** at 100. Choose a height along the bottom, then use the curved arrow to return to the view you left. The target button and **Find bead** in the floor picker bring the current bead into close view.
 
 Every fresh load begins empty. Tools keep their state for the life of this tab. Reloading starts a new room. Nothing is saved remotely or written to browser storage.
 
 ## Roster and provenance
 
-The room-scale proof starts from the committed combined Garden `a7c25a450d27869d27b576a14d77d9a2d7b4a27e`, which includes the gesture and board work at `1577d42`. The [Number Line checkpoint](http://127.0.0.1:4192/Tool-Garden.html) at `fa1c29611cf29e078f5e28bc81211a91bbfb34ed` is the parent of this separate Altar proof. Uncommitted One Is One preview changes remain separate. The source apps come from [MrH-SWES/math-things main at d93c4eb](https://github.com/MrH-SWES/math-things/commit/d93c4eb1234f1041ffba7c920329efa934e5151c). All prototype files live under `garden/`. The original apps, homepage and deployment setup are unchanged.
+The [reconciliation notes](RECONCILIATION.md) describe the base Garden at `c8b94dd`, the warm floor and the Plates & Bags adaptation. All wall changes live under `garden/`. The standalone apps, homepage and deployment setup are unchanged.
 
 | Tool | Original source | Representative browser check |
 | --- | --- | --- |
@@ -38,11 +39,11 @@ The room-scale proof starts from the committed combined Garden `a7c25a450d27869d
 | Partial Quotients | [apps/partial-quotients/index.html](../apps/partial-quotients/index.html) | For 156 ÷ 6, take 20, 5 and 1 groups, undo and type the last chunk |
 | Fair Share | [apps/fair-share/index.html](../apps/fair-share/index.html) | Deal and regroup 457 ÷ 3 to 152 remainder 1 |
 | Fair Share Estimate | [apps/fair-share-estimate/index.html](../apps/fair-share-estimate/index.html) | Regroup and deal 832 ÷ 26 as 3 tens and 2 ones per plate |
-| Zooming Number Line | [apps/zooming-number-line/index.html](../apps/zooming-number-line/index.html) | Match 1 and 10 to the floor references, use room zoom for tenths, drag and find the bead, enter 1,844 |
+| Zooming Number Line | [apps/zooming-number-line/index.html](../apps/zooming-number-line/index.html) | Visit 1 through 1,000,000, return to both tools, find the bead, drag by tenths near the end of the rail |
 | Number Line | [apps/number-line/index.html](../apps/number-line/index.html) | Separate whole-number bead and ticks |
 | Ten Frame | [apps/ten-frame/index.html](../apps/ten-frame/index.html) | Fill and clear the frame |
 | Rekenrek | [apps/rekenrek/index.html](../apps/rekenrek/index.html) | Slide the beads |
-| Prime Altar | [apps/prime-altar/index.html](../apps/prime-altar/index.html) | Fold 10 by 2 and 5, unspool, build 10, reuse it in 50, undo, reject an overshoot, recall the result |
+| Plates & Bags | [apps/plates-and-bags/index.html](../apps/plates-and-bags/index.html) | Drag a cube into a holder, switch modes and summon Volume Space |
 
 ### How the set was chosen
 
@@ -53,19 +54,23 @@ For this snapshot the evidence is the Volume Space lineage in source, warm three
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek and Prime Altar are native Garden adaptations added separately to those twelve. The other flat apps are outside this set.
+- Number Line, Ten Frame, Rekenrek and Plates & Bags are native Garden adaptations added separately to those twelve. Prime Altar is parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 
 ## Room-scale Zooming Number Line
 
-The ruler follows the local X axis. The height above the same floor is local Z. At 1, 10 and 100 the nearly clear wall carries red, blue and yellow boundaries. The reference cube and ten-stick have full measurement faces so their tops meet 1 and 10 exactly. The thin seam clearance on the counting cubes elsewhere in the room remains unchanged.
+The horizontal rail measures distance along local X. The wall measures height along local Z from the same floor. Both use the Garden unit. Each color starts at the number printed on its lower edge. Red runs from 1 to 10, blue from 10 to 100 and yellow from 100 to 1,000. The full set of bands starts at 0.001. The highest labeled boundary is 1,000,000, with magenta above it to 10,000,000.
 
-The camera controls the density of printed marks. The bead, the marks that remain visible, and the floor references keep their world positions. When a second finger joins an active drag the bead stops at its last value and the pair goes to the room. Use the target button or the 0 key to face the line at whole-unit spacing. The three-bar overview fits all heights. These explicit actions move the shared camera. Summoning and dismissal leave it alone.
+The seven camera stops show heights of **1, 10, 100, 1,000, 10,000, 100,000 and 1,000,000**. The arrow returns to the camera view that preceded the first stop. **Find bead** centers the bead at whole-unit spacing. Both actions preserve any edits made on the rail. With the canvas focused, **Page Up** and **Page Down** choose heights, **0** finds the bead and the left and right arrows move it by one tick. Room gestures still work at every height. A second finger joining a bead drag hands the gesture to the room at the last edited value.
 
-This proof draws the working end first and grows the rail for larger entries. Placement and lighting use the first 20 units. An extended line may cross other tools. Input accepts 0 through 9,999,999 to three decimal places. Visible precision depends on viewport and room zoom.
+To enter a number, type **0 through 9,999,999** with up to three decimal places, then press Enter or the checkmark. Leaving the field cancels a draft. The camera determines which ticks and numerals fit. The first 20 units of the rail and the lower 10.55 units of the wall define the working area for placement and shadows. A longer section may cross other tools. The glass lets gestures through.
 
-## Prime Altar proof
+The length checks live in [the browser tests](tests/proofs.mjs). A full upright ten-stick ends at 10. Ten sticks end to end reach 100. A 10 × 10 × 1 flat has volume 100 and rests one unit high. These fixtures stay out of the room.
+
+For phone review, put Volume Space beside the wall. Visit 1,000,000, rotate the phone, pinch, use the return arrow, then drag both tools' beads. Check the target button with a partially typed value, the checkmark below the number field and the floor picker's **Find bead** after a pan. Repeat in landscape.
+
+## Parked Prime Altar proof
 
 **Build** accepts the 34 prime mirrors in the source Dex. The chevrons page through the rack. The first mirror counts in unity cubes. Each successive mirror hinges copies of the current pillar up into a new product. Crossing the red ceiling shatters that attempt and restores the previous product. A non-divisor below the ceiling is allowed. Tap the seam under the top copy or pull the last chip in the upper tray down to undo.
 
@@ -106,21 +111,25 @@ Run the suite from the worktree root with Node 22+, Playwright and Chromium avai
 python3 garden/tests/audit.py
 node garden/tests/gestures.mjs
 node garden/tests/native.mjs
+node garden/tests/plates-bags.mjs
 node garden/tests/altar.mjs
-node garden/tests/proofs.mjs test=line,prime
+node garden/tests/proofs.mjs test=line,wall
 node garden/tests/acceptance.mjs
 ONLY=touch WIDTH=390 HEIGHT=844 node garden/tests/acceptance.mjs
 ONLY=touch WIDTH=844 HEIGHT=390 node garden/tests/acceptance.mjs
 python3 garden/pack.py
 node garden/tests/gestures.mjs --offline
-node garden/tests/proofs.mjs test=line,prime offline=1 motion=1
+node garden/tests/reconciled-preview.mjs
+node garden/tests/decimal-geometry.mjs
+TOUCH=1 WIDTH=390 HEIGHT=844 node garden/tests/number-line.mjs
+node garden/tests/proofs.mjs test=line,wall offline=1 motion=1
 GARDEN_URL="file://$PWD/garden/Tool-Garden.html" node garden/tests/acceptance.mjs shared-scale
 GARDEN_URL="file://$PWD/garden/Tool-Garden.html" MOTION=1 node garden/tests/acceptance.mjs
 ```
 
 The gesture checks use Chromium directly at 1366 × 768 with a mouse and at 390 × 844 and 844 × 390 with emulated touch. They check separate pan, orbit and pinch gestures, board picking, moving and turning, pose and math recall, and the scale and opacity of the units. Use `--offline` to check the rebuilt file.
 
-The two proof sequences add 1024 × 768 touch. The Altar model test checks all targets and the source CSS hash. To refresh the materials after an intentional style change, run `node garden/tests/bake-altar.mjs` before packing. With the same browser and platform, add `check=1` to compare the original CSS bake byte for byte without writing.
+The line and wall checks add 1024 × 768 touch. Use `test=wall layout=custom size=320x568` for a smaller touch viewport. The wall sequence samples rendered colors, checks full-size measuring fixtures against the world-space band edges, and verifies camera identity, floor scale, shadow bounds and the nearby prism through the return trip. The parked Altar model test checks all targets and the source CSS hash.
 
 The acceptance suite serves source files through local Playwright responses and disables motion by default. Set `PLAYWRIGHT` to the absolute path of a Playwright entry module or `CHROME` to a Chromium executable if needed. Set `OUTPUT` to a screenshot directory. Test names include `core`, `shared-scale`, `2` through `11` in roster order after the first two tools, `details`, `together` and `navigation`.
 

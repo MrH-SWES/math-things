@@ -434,9 +434,11 @@ async function run(touch) {
       await drag(before.targets.bead, await point(11, 4, -0.27, 0.17));
       const line = await tool(11);
       assert.equal(line.state.value, 4);
-      const { cube, ten, levels } = line.geometry;
-      assert.ok(Math.abs(cube[1] - levels[0][0]) < 1e-6);
-      assert.ok(Math.abs(ten[1] - levels[1][0]) < 1e-6);
+      const { floor, bands } = line.geometry;
+      for (const band of bands) {
+        assert.ok(Math.abs(band.low - floor - 10 ** band.place) < 1e-6);
+        assert.ok(Math.abs(band.high - floor - 10 ** (band.place + 1)) < 1e-6);
+      }
       assert.deepEqual(line.position, before.position);
       assert.equal(line.yaw, before.yaw);
     },

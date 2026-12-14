@@ -32,6 +32,7 @@ canvas.addEventListener('webglcontextrestored', invalidate);
 controls.addEventListener('change', invalidate);
 window.addEventListener('resize', () => {
   room.resize();
+  active?.fire('resize');
   invalidate();
 });
 const screen = (p) => ({
@@ -246,11 +247,23 @@ async function mount(spec) {
     controls: (html, css) => makeControls(t, html, css),
     // Tools can request a view in response to an explicit user action.
     // World geometry, selection and camera ownership stay with the room.
-    frame(point, distance, elevation = Math.PI / 6) {
+    frame(point, distance, elevation = Math.PI / 6, { heading = 0, immediate = false } = {}) {
       if (t.out && !owner && !navigation.size) {
-        controls.frame(group.localToWorld(point.clone()), root.rotation.z, elevation, distance, reduced.matches);
+        controls.frame(
+          group.localToWorld(point.clone()),
+          root.rotation.z + heading,
+          elevation,
+          distance,
+          immediate || reduced.matches,
+        );
         invalidate();
       }
+    },
+    get framing() {
+      return !!controls.flight;
+    },
+    get progress() {
+      return t.progress;
     },
     requestRender() {
       t.changed = true;
@@ -488,11 +501,14 @@ function project(t) {
       continue;
     }
     let beside;
-    if (above && (t.board || a.top < h * s + 20)) {
+    // A neighbour's controls can otherwise land directly on the bead
+    // when a wall is standing at the back of a narrow room.
+    const avoidRail = above && live().some((o) => o !== t && o.out && o.api.wall && visible(rect(o)));
+    if (above && (t.board || avoidRail || a.top < h * s + 20)) {
       const others = live()
         .filter((o) => o !== t && o.out)
         .map((o) => rect(o));
-      beside = (t.board ? boardSpace : sideSpace)(a, w * s, h * s, others);
+      beside = (t.board || avoidRail ? boardSpace : sideSpace)(a, w * s, h * s, others);
     }
     el.style.scale = s;
     el.style.left = (beside ? beside.l : clamp(a.x - (w * s) / 2, 5, innerWidth - w * s - 5)) + 'px';
@@ -532,14 +548,17 @@ function loop(now) {
   }
   if (!dirty) return;
   dirty = false;
-  camera.updateMatrixWorld();
+  room.updateProjection();
   const bounds = new THREE.Box3();
+  let reach = 0;
   for (const t of all) {
     t.root.updateMatrixWorld();
     t.api.prepare?.();
+    // Extra camera travel needn't enlarge the floor or soften nearby shadows.
+    reach = Math.max(reach, t.api.cameraReach || 0);
     bounds.union((t.api.workArea || t.api.bounds()).clone().applyMatrix4(t.group.matrixWorld));
   }
-  room.render(bounds);
+  room.render(bounds, reach);
   for (const t of all) if (t.out && !t.animating) project(t);
 }
 
@@ -931,6 +950,16 @@ if (location.search.includes('test')) {
   window.garden = {
     unit: (id) => unitSample(store.get(id)),
     parked: (id) => structuredClone(store.get(id)?.saved),
+    room: () => {
+      const sun = scene.children.find((o) => o.isDirectionalLight);
+      const { left, right, top, bottom, near, far } = sun.shadow.camera;
+      const ground = scene.children.find((o) => o.material?.isShadowMaterial);
+      return {
+        camera: camera.uuid,
+        shadow: [...sun.target.position, left, right, top, bottom, near, far, sun.shadow.normalBias],
+        floor: ground.scale.toArray(),
+      };
+    },
     inspect: () => ({
       active: active?.id || null,
       framing: !!controls.flight,

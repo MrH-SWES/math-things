@@ -48,7 +48,11 @@ class RoomControls extends OrbitControls {
       const yaw = f.yaw + f.turn * t;
       const angle = THREE.MathUtils.lerp(f.pitch, f.elevation, t);
       const radius = f.radius * (f.distance / f.radius) ** t;
-      this.target.lerpVectors(f.from, f.target, t);
+      // On a long dolly, travel toward the new floor target in proportion
+      // to the change in radius. Otherwise the target races out of sight
+      // while the camera is still close to the original point.
+      const travel = Math.abs(f.distance - f.radius) > 1e-6 ? (radius - f.radius) / (f.distance - f.radius) : t;
+      this.target.lerpVectors(f.from, f.target, p === 1 ? 1 : travel);
       this.object.position
         .set(Math.sin(yaw) * Math.cos(angle), -Math.cos(yaw) * Math.cos(angle), Math.sin(angle))
         .multiplyScalar(radius)
@@ -145,8 +149,8 @@ export function createRoom(canvas) {
   const floorGeo = new THREE.PlaneGeometry(floorWidth, floorWidth);
   const groundUniforms = {
     uColor: { value: new THREE.Color(0xd2cbc0) },
-    uTarget: { value: new THREE.Vector2() },
     uRadius: { value: 60 },
+    uWash: { value: 1 },
   };
   const groundSurface = new THREE.Mesh(
     floorGeo,
@@ -155,22 +159,20 @@ export function createRoom(canvas) {
       transparent: true,
       depthWrite: false,
       vertexShader: `
-        varying vec2 vWorldXY;
+        varying vec2 vOffset;
         void main() {
-          vec4 worldPos = modelMatrix * vec4(position, 1.0);
-          vWorldXY = worldPos.xy;
-          gl_Position = projectionMatrix * viewMatrix * worldPos;
+          vOffset = position.xy;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: `
         uniform vec3 uColor;
-        uniform vec2 uTarget;
-        uniform float uRadius;
-        varying vec2 vWorldXY;
+        uniform float uRadius, uWash;
+        varying vec2 vOffset;
         void main() {
-          float dist = length(vWorldXY - uTarget);
+          float dist = length(vOffset);
           float wash = 1.0 - smoothstep(uRadius * 0.15, uRadius * 1.35, dist);
-          gl_FragColor = vec4(uColor, 0.52 * wash);
+          gl_FragColor = vec4(uColor, 0.52 * wash * uWash);
           #include <colorspace_fragment>
         }
       `,
@@ -212,22 +214,30 @@ export function createRoom(canvas) {
     camera.updateProjectionMatrix();
   }
   resize();
-  function render(box) {
+  // Projection must be current before a tool clips its print to the
+  // frustum, including the first frame after a reduced-motion jump.
+  function updateProjection() {
     const d = camera.position.distanceTo(controls.target);
-    camera.near = THREE.MathUtils.clamp(d / 300, 0.01, 2);
+    camera.near = Math.max(0.01, Math.min(d / 300, 2), d / 3000);
     camera.far = Math.max(300, d * 30);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+  function render(box, reach) {
+    const d = camera.position.distanceTo(controls.target);
     const { radius, center } = box.getBoundingSphere(new THREE.Sphere());
     const r = Math.max(1, radius + 1);
     // High powers can span thousands of cells. Extend the wheel/pinch
     // range without fitting the view, even when the last large tool leaves.
-    controls.maxDistance = Math.max(normalReach, d, (4 * r) / Math.min(1, camera.aspect));
+    controls.maxDistance = Math.max(normalReach, reach, d, (4 * r) / Math.min(1, camera.aspect));
     const extent = Math.max(Math.abs(center.x), Math.abs(center.y)) + 2 * r;
     const span = Math.max(1, (2 * extent) / floorWidth);
     ground.scale.set(span, span, 1);
-    groundSurface.scale.set(span, span, 1);
-    groundUniforms.uTarget.value.set(controls.target.x, controls.target.y);
-    groundUniforms.uRadius.value = Math.max(24, d * 0.95);
+    // Keep the matte wash local to the view, including at large X. Fade
+    // out before its finite edges are visible from a high wall band.
+    groundSurface.position.set(controls.target.x, controls.target.y, floor);
+    groundUniforms.uRadius.value = Math.min(floorWidth / 2.7, Math.max(24, d * 0.95));
+    groundUniforms.uWash.value = 1 - THREE.MathUtils.smoothstep(d, floorWidth / 4, floorWidth);
     sun.target.position.copy(center);
     sun.position.copy(center).addScaledVector(sunDir, r * 2);
     Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: r * 4 });
@@ -236,5 +246,5 @@ export function createRoom(canvas) {
     sun.target.updateMatrixWorld();
     renderer.render(scene, camera);
   }
-  return { camera, controls, scene, render, resize, aniso: renderer.capabilities.getMaxAnisotropy() };
+  return { camera, controls, scene, render, resize, updateProjection, aniso: renderer.capabilities.getMaxAnisotropy() };
 }
