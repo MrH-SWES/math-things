@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { createRoom, floor } from './room.js';
 import { support } from './support.js';
-import { place } from './placement.js';
+import { place, footprint } from './placement.js';
 import { catalog } from './catalog.js';
+import { createDocks } from './docks.js';
 
 const V3 = THREE.Vector3,
   clamp = THREE.MathUtils.clamp;
@@ -132,6 +133,7 @@ function makeControls(t, markup, css) {
     '<svg aria-hidden="true" viewBox="0 0 26 26" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2v22M2 13h22M9 6l4-4 4 4M9 20l4 4 4-4M6 9l-4 4 4 4M20 9l4 4-4 4"/></svg>';
   grip.addEventListener('pointerdown', (e) => {
     if (owner || e.button !== 0) return;
+    docks.release(t);
     const centre = screen(t.root.position.clone().project(camera));
     // With a very wide board the centre may lie past a screen edge.
     // Anchor to visible floor, preserving the offset from the tool.
@@ -170,6 +172,7 @@ function makeControls(t, markup, css) {
     const c = centreOf(t);
     const p = atFloor(e.clientX, e.clientY);
     if (!p && !t.board) return;
+    docks.release(t);
     const box = accessory.getBoundingClientRect();
     owner = {
       move: t,
@@ -192,6 +195,7 @@ function makeControls(t, markup, css) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
     e.stopPropagation();
+    if (!owner) docks.release(t);
     if (!owner) turnBy(t, centreOf(t), (e.key === 'ArrowLeft' ? 1 : -1) * (e.shiftKey ? Math.PI / 36 : Math.PI / 12));
   });
   const put = document.createElement('button');
@@ -201,7 +205,18 @@ function makeControls(t, markup, css) {
   put.innerHTML =
     '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>';
   put.onclick = () => dismiss(t);
-  strip.append(put);
+  // Optional floor dock. Only shown while docks are on.
+  const seat = (t.seatButton = document.createElement('button'));
+  seat.className = 'seat-dock';
+  seat.type = 'button';
+  seat.hidden = true;
+  seat.innerHTML =
+    '<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="11" width="15" height="5.5" rx="1.6"/><path d="M10 3v7M6.8 7l3.2 3.2L13.2 7"/></svg>';
+  seat.onclick = () => {
+    if (!owner) docks.toggleSeat(t);
+    docks.sync();
+  };
+  strip.append(seat, put);
   const toolbar = document.createElement('div');
   toolbar.className = 'toolbar';
   toolbar.append(grip, turn, strip);
@@ -460,6 +475,7 @@ function dismiss(t) {
   if (owner || !t.out) return;
   if (hover === t) leaveHover();
   t.host.shadowRoot.activeElement?.blur();
+  docks.release(t);
   t.saved = structuredClone(t.api.save());
   t.pose = { x: t.root.position.x, y: t.root.position.y, yaw: t.root.rotation.z };
   t.out = false;
@@ -549,6 +565,7 @@ function loop(now) {
   if (!dirty) return;
   dirty = false;
   room.updateProjection();
+  docks.sync();
   const bounds = new THREE.Box3();
   let reach = 0;
   for (const t of all) {
@@ -634,6 +651,24 @@ let owner, tap, hover;
 const navigation = new Set(),
   blocked = new Set(),
   uiHands = new Set();
+// Optional floor docks. They only seat, turn and show pads; the room keeps its camera and input.
+const docks = createDocks({
+  scene,
+  controls,
+  camera,
+  live: () => [...store.values()].filter((t) => t.root.parent),
+  invalidate,
+  reduced,
+  atFloor,
+  busy: () => !!owner || navigation.size > 0 || !picker.hidden || loading,
+  occupied: () => live().filter((t) => t.out).map((t) => footprint(t)),
+  notice(text) {
+    const el = document.querySelector('#notice');
+    el.textContent = text;
+    clearTimeout(docks.noticeTimer);
+    docks.noticeTimer = setTimeout(() => (el.textContent = ''), 2500);
+  },
+});
 // A browser can drop the click of a quick tap following a drag, or send it
 // to a control that moved into place under a lifted finger. Resolve a button
 // tap once on release. Text fields, checkboxes and selects keep native input.
@@ -991,6 +1026,8 @@ if (location.search.includes('test')) {
         targets: Object.fromEntries(Object.entries(t.api.targets?.() || {}).map(([k, v]) => [k, t.ctx.screen(v)])),
       })),
     }),
+    docks: () => docks.inspect(),
+    world: (x, y, z) => screen(new V3(x, y, z).project(camera)),
     redraw: invalidate,
     point: (id, ...p) => store.get(id).ctx.screen(new V3(...p)),
   };

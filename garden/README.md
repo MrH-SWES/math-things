@@ -84,6 +84,17 @@ The [material bake](tests/bake-altar.mjs) renders isolated samples of the origin
 
 This is a workflow proof. A numeric target and a paged rack replace the standalone 12 × 12 selection screen and scrolling Dex. The heat, sheen, hinge timing, haptics and shatter effects are adaptations to the room tick and perspective. The original full-screen transitions and idle tutorial sequence are outside this proof. Very tall or wide constructions can extend beyond the current view or over a nearby tool. Use room zoom or the frame button. Check fine picking, haptics, text entry and sustained rendering on a real touchscreen.
 
+## Three-dock prototype (private)
+
+Press **Docks** at the bottom of the screen to lay out three optional floor docks in front of the current view. They are adjacent sides of a possible octagonal ring: a centre station and one on each side, turned 45° inward, all facing the ring's centre like a wraparound monitor set. Each is a solid, outlined pad with a violet bar along its front edge. The ring is not limited to eight tools; a dock is one 45° step and only three are offered now.
+
+- **Seat** a tool with the dock button in its toolbar (the first button in its strip, visible only while docks are on). It goes to the nearest free dock by translation and yaw. Press it again to leave. Dragging the move grip, turning, or putting a tool away also frees its seat. Unseated tools are unchanged, and docks can stay hidden.
+- **Width sets spacing.** The ring widens until neighbouring pads clear each other. Tools are never scaled; one Garden unit is one. Spacing only grows while tools stay seated and resets once no tool is seated.
+- **Turn the shared camera** with the **‹** and **›** buttons beside **Docks**. They go to the previous or next occupied dock and skip empty ones. The camera keeps its distance and elevation. No tool moves and no math changes. Pan, pinch, orbit, wheel and tool motion work as before.
+- The Zooming Number Line keeps its own wall and **Find bead** and is not offered a dock.
+
+`garden/docks.js` holds the prototype. It uses the room's existing `controls.frame` command and does not change camera logic. `node garden/tests/docks.mjs` covers it; see the commands below.
+
 ## Structure and scope
 
 [room.js](room.js) owns the scene, 35° perspective camera, OrbitControls, lighting, floor and renderer. The Z-up orientation, home direction, neutral backdrop, shadow-only floor at −0.14 and materials come from Volume Space. The starting distance leaves space for the full-size prism and array. Summoning, moving and parking tools leave the camera alone.
@@ -114,6 +125,9 @@ node garden/tests/native.mjs
 node garden/tests/plates-bags.mjs
 node garden/tests/altar.mjs
 node garden/tests/proofs.mjs test=line,wall
+node garden/tests/docks.mjs
+TOUCH=1 node garden/tests/docks.mjs
+TOUCH=1 WIDTH=844 HEIGHT=390 node garden/tests/docks.mjs
 node garden/tests/acceptance.mjs
 ONLY=touch WIDTH=390 HEIGHT=844 node garden/tests/acceptance.mjs
 ONLY=touch WIDTH=844 HEIGHT=390 node garden/tests/acceptance.mjs

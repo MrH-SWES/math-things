@@ -165,3 +165,50 @@ canvas {
     animation-timing-function: steps(1, end);
   }
 }
+#docks {
+  position: fixed;
+  z-index: 15;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #ffffffeb;
+  border-radius: 999px;
+  background: #faf9f6e6;
+  box-shadow: 0 6px 18px #342d2422, 0 1px 3px #45372412;
+  backdrop-filter: blur(12px);
+}
+#docks button {
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: 500 13px/1 Lexend, sans-serif;
+  color: #303034;
+}
+#docks button:hover:not(:disabled),
+#docks button:focus-visible {
+  background: #e9e7e2;
+}
+#docks button[aria-pressed='true'] {
+  background: #6f63d6;
+  color: #fff;
+}
+#docks button:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+@media (pointer: coarse) {
+  #docks button {
+    min-width: 44px;
+    height: 44px;
+  }
+}

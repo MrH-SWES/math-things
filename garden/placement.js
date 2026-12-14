@@ -3,7 +3,7 @@
 import { Vector3 } from 'three';
 import { floor } from './room.js';
 
-function footprint(t, shape = t.api.bounds()) {
+export function footprint(t, shape = t.api.bounds()) {
   const { root, group } = t;
   const box = shape.clone().applyMatrix4(group.matrix);
   const centre = box.getCenter(new Vector3()).applyMatrix4(root.matrixWorld);
