@@ -88,6 +88,7 @@ This is a workflow proof. A numeric target and a paged rack replace the standalo
 
 Press **Docks** at the bottom of the screen to show eight optional floor docks. The stations are 45° apart and face inward like a wraparound monitor setup. Each dock is an outlined pad with a violet bar on its front edge. You can still use other tools undocked.
 
+- **Launch from a dock:** tap an empty pad, then choose a tool. It rises already snapped to that pad. Tapping normal floor still opens the usual picker.
 - **Seat** a tool with the dock button in its toolbar (the first button in its strip, visible only while docks are on). It goes to the nearest free dock by translation and yaw. Press it again to leave. Dragging the move grip, turning, or putting a tool away also frees its seat. Hiding docks leaves seated and unseated tools where they are. Showing the docks again restores the same ring and seat assignments.
 - **Width sets spacing.** The ring widens until neighbouring pads clear each other. Tools are never scaled; one Garden unit is one. Spacing only grows while tools stay seated and resets once no tool is seated.
 - **Turn the shared camera** with the **‹** and **›** buttons beside **Docks**. They go around the full circle in either direction, skipping empty docks. The camera keeps its distance and elevation. No tool moves and no math changes. Pan, pinch, orbit, wheel and tool motion work as before.

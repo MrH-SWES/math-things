@@ -47,22 +47,9 @@ const tool = async (id) => (await inspect()).tools.find((t) => t.id === id);
 const wait = (ms) => page.waitForTimeout(ms);
 const tap = ({ x, y }) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 const press = (loc) => (touch ? loc.tap() : loc.click());
-async function floorTap() {
-  const view = await inspect();
-  const spot = await page.evaluate(({ tools }) => {
-    for (const y of [innerHeight - 9, 9, innerHeight * 0.32, innerHeight * 0.68])
-      for (const x of [innerWidth - 9, 9, innerWidth * 0.5, innerWidth * 0.25, innerWidth * 0.75]) {
-        if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') continue;
-        if (!tools.some(({ rect: r }) => x > r.l - 10 && x < r.r + 10 && y > r.top - 10 && y < r.b + 10)) return { x, y };
-      }
-  }, view);
-  assert.ok(spot, 'exposed floor');
-  await tap(spot);
-}
 async function summon(id) {
   if (await page.locator('#picker').isHidden()) {
-    if ((await inspect()).active) await floorTap();
-    await floorTap();
+    await page.keyboard.press('g');
     await page.locator('#picker').waitFor({ state: 'visible' });
   }
   await press(page.locator('#picker button[data-id="' + id + '"]'));
@@ -136,8 +123,32 @@ try {
   assert.deepEqual((await inspect()).camera, initial);
   ok('eight separated inward-facing docks without camera movement');
 
+  const chosen = empty.slots.find(s => s.k === 0);
+  const point = await page.evaluate(([x, y]) => window.garden.world(x, y, -0.12), chosen.pos);
+  assert.ok(!point.behind && point.x > 0 && point.x < width && point.y > 0 && point.y < height);
+  await tap(point);
+  const picker = page.locator('#picker');
+  await picker.waitFor({state:'visible'});
+  assert.equal(await picker.getAttribute('aria-label'), 'Choose a tool for this dock');
+  assert.ok(await picker.locator('button[data-id="zooming-number-line"]').isHidden());
+  assert.equal((await inspect()).tools.length, 0, 'the opening tap did not activate a thumbnail');
+  await page.keyboard.press('Escape');
+  assert.ok(await picker.isHidden());
+  await tap({x: width - 10, y: 8});
+  await picker.waitFor({state:'visible'});
+  assert.equal(await picker.getAttribute('aria-label'), 'Math Things');
+  assert.ok(await picker.locator('button[data-id="zooming-number-line"]').isVisible());
+  await page.keyboard.press('Escape');
+  await tap(point);
+  await summon(VOL);
+  assert.equal((await dockOf(VOL)).k, 0);
+  assert.deepEqual((await inspect()).camera, initial);
+  await checkPads('direct launch');
+  ok('tapping the pad opens its own picker and Volume Space launches directly into that dock');
+
+
   const ids = [VOL, LINE, REK, 'ten-frame', 'plates-and-bags', 'fraction-pieces', 'multiple-stacks', 'array-architect-3d'];
-  for (const id of ids) {
+  for (const id of ids.slice(1)) {
     await summon(id);
     const before = await tool(id);
     await press(seatButton(id));
@@ -196,8 +207,7 @@ try {
   const parked = layout.slots.find(s => s.k === k).tool.id;
   const pickerOpen = await page.locator('#picker').isVisible();
   if (!pickerOpen) {
-    if ((await inspect()).active) await floorTap();
-    await floorTap();
+    await page.keyboard.press('g');
     await page.locator('#picker').waitFor({state:'visible'});
   }
   await press(page.locator('#picker button[data-id="' + parked + '"]'));

@@ -437,22 +437,35 @@ function boardSpace(a, w, h, others) {
   for (const x of xs) for (const y of ys) tryAt(x, y);
   return best;
 }
-async function summon(spec) {
+async function summon(spec, dock) {
   if (loading || owner) return;
   loading = true;
   try {
     const t = store.get(spec.id) ?? (await mount(spec));
     if (t.out) {
-      dismiss(t);
+      if (dock === undefined) dismiss(t);
       return;
     }
+    if (dock !== undefined && (!docks.available(dock) || t.api.wall || t.api.find)) return;
     groundTool(t, t.api.bounds());
-    place(
-      t,
-      live().filter((o) => o !== t && o.out),
-      { camera, controls, rect, visible, atFloor, space: clearances(t) },
-    );
-    t.out = true;
+    if (dock === undefined) {
+      place(
+        t,
+        live().filter((o) => o !== t && o.out),
+        { camera, controls, rect, visible, atFloor, space: clearances(t) },
+      );
+      t.out = true;
+    } else {
+      // Seat before the first visible rise; never flash the tool at a
+      // separate default position, and don't move the camera.
+      t.root.position.z = floor;
+      t.out = true;
+      if (!docks.seat(t, dock)) {
+        t.out = false;
+        return;
+      }
+      t.placed = true;
+    }
     t.changed = true;
     t.host.hidden = true;
     scene.add(t.root);
@@ -581,29 +594,39 @@ function loop(now) {
 
 // Some browsers deliver a compatibility click to the element newly under
 // a finger after touchend. A floor tap must never select a new thumbnail.
-let pressedChoice;
+let pressedChoice, pickerDock;
+const pickerTitle = document.createElement('div');
+pickerTitle.className = 'picker-title';
+pickerTitle.hidden = true;
 picker.addEventListener('pointerdown', (e) => {
   pressedChoice = e.target.closest('button');
 });
 function closePicker() {
   pressedChoice = null;
+  pickerDock = undefined;
   picker.hidden = true;
   for (const t of live()) t.host.inert = t !== active;
   canvas.focus({ preventScroll: true });
 }
-function openPicker(x = innerWidth / 2, y = innerHeight / 2) {
-  if (owner || loading) return;
+function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
+  if (owner || loading || (dock !== undefined && !docks.available(dock))) return;
+  pickerDock = dock;
   controls.settle();
   leaveHover();
   hint.hidden = true;
   for (const t of live()) t.host.inert = true;
-  for (const button of picker.children) {
-    if (button === locate) continue;
+  let choices = 0;
+  for (const button of picker.querySelectorAll('button[data-id]')) {
     const out = !!store.get(button.dataset.id)?.out;
+    button.hidden = dock !== undefined && (out || button.dataset.id === 'zooming-number-line');
+    if (!button.hidden) choices++;
     button.setAttribute('aria-pressed', out);
     button.title = (out ? 'Put away ' : '') + button.textContent;
   }
-  locate.hidden = !live().some((t) => t.out && t.api.find);
+  pickerTitle.hidden = dock === undefined;
+  pickerTitle.textContent = choices ? 'Choose a tool for this dock' : 'No more tools available for this dock';
+  picker.setAttribute('aria-label', dock === undefined ? 'Math Things' : 'Choose a tool for this dock');
+  locate.hidden = dock !== undefined || !live().some((t) => t.out && t.api.find);
   picker.hidden = false;
   picker.scrollTop = 0;
   const w = picker.offsetWidth,
@@ -622,8 +645,9 @@ for (const entry of catalog) {
   button.prepend(img);
   button.onclick = (event) => {
     if (event.detail && pressedChoice !== button) return;
+    const dock = pickerDock;
     closePicker();
-    summon(entry).catch((e) => {
+    summon(entry, dock).catch((e) => {
       console.error(e);
       document.querySelector('#notice').textContent = 'Could not open ' + entry.name;
     });
@@ -643,7 +667,7 @@ locate.onclick = () => {
     t.api.find();
   }
 };
-picker.prepend(locate);
+picker.prepend(pickerTitle, locate);
 
 // Capture phase runs before OrbitControls. Ownership lasts through pointerup,
 // even if a finger leaves a rail, passes over a different tool or is cancelled.
@@ -811,7 +835,7 @@ function down(e) {
       if (e.pointerType !== 'touch' && !owner.reveal) startMath(owner);
       return stop(e);
     }
-    tap = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    tap = { x: e.clientX, y: e.clientY, id: e.pointerId, dock: docks.emptyAt(e.clientX, e.clientY) };
   } else tap = null;
   navigation.add(e.pointerId);
 }
@@ -900,7 +924,9 @@ function up(e) {
   }
   navigation.delete(e.pointerId);
   if (e.type === 'pointerup' && tap?.id === e.pointerId && !navigation.size) {
-    if (active) {
+    if (tap.dock !== undefined && docks.available(tap.dock)) {
+      openPicker(e.clientX, e.clientY, tap.dock);
+    } else if (active) {
       controls.settle();
       select(null);
     } else openPicker(e.clientX, e.clientY);

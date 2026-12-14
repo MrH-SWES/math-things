@@ -126,6 +126,16 @@ canvas {
   color: inherit;
   transition: background 0.18s;
 }
+#picker [hidden] {
+  display: none;
+}
+#picker .picker-title {
+  grid-column: 1 / -1;
+  padding: 7px 8px 4px;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: center;
+}
 #picker button:hover,
 #picker button:focus-visible {
   background: #e9e7e280;

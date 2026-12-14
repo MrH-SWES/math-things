@@ -197,16 +197,34 @@ export function createDocks(env) {
     invalidate();
   }
   const eligible = (t) => !!t.out && !t.animating && !t.api.wall && !t.api.find;
+  const available = (k) => state.on && SLOTS.includes(k) && !state.seats.has(k);
+  function emptyAt(x, y) {
+    if (!state.on) return undefined;
+    const point = atFloor(x, y, floor + LIFT);
+    if (!point || point.distanceTo(camera.position) >= camera.far) return undefined;
+    return SLOTS.find((k) => {
+      if (!available(k)) return false;
+      const { pos, psi } = frameAt(k);
+      const [w, d] = state.dims.get(k) ?? DEFAULT;
+      const dx = point.x - pos.x, dy = point.y - pos.y;
+      const u = Math.abs(Math.cos(psi) * dx + Math.sin(psi) * dy);
+      const v = Math.abs(-Math.sin(psi) * dx + Math.cos(psi) * dy);
+      const r = Math.min(1.6, w / 6, d / 6);
+      if (u > w / 2 || v > d / 2) return false;
+      return Math.hypot(Math.max(0, u - w / 2 + r), Math.max(0, v - d / 2 + r)) <= r;
+    });
+  }
+
   function nearestFree(t) {
     const c = centreOf(t);
     return SLOTS.filter((k) => !state.seats.has(k)).sort(
       (a, b) => frameAt(a).pos.distanceToSquared(c) - frameAt(b).pos.distanceToSquared(c),
     )[0];
   }
-  function seat(t) {
+  function seat(t, requested) {
     if (!state.on || !eligible(t) || state.seats.has(t.seat)) return false;
-    const k = nearestFree(t);
-    if (k === undefined) return false;
+    const k = requested ?? nearestFree(t);
+    if (!available(k)) return false;
     state.seats.set(k, t);
     t.seat = k;
     layout();
@@ -337,5 +355,5 @@ export function createDocks(env) {
     };
   }
 
-  return { enable, disable, seat, release, toggleSeat, go, sync, inspect, get on() { return state.on; }, eligible, bar };
+  return { enable, disable, seat, release, toggleSeat, go, sync, inspect, available, emptyAt, get on() { return state.on; }, eligible, bar };
 }
