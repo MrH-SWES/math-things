@@ -86,7 +86,7 @@ This is a workflow proof. A numeric target and a paged rack replace the standalo
 
 ## Eight floor docks
 
-Press **Docks** at the bottom of the screen to show eight optional floor docks. The stations are 45° apart and face inward like a wraparound monitor setup. Each dock is an outlined pad with a violet bar on its front edge. You can still use other tools undocked.
+Press **Docks** at the bottom of the screen to show eight optional floor docks. The stations are 45° apart and face inward like a wraparound monitor setup. Each dock is an outlined pad with a brushed-silver trim made from the Number Line bead material. You can still use other tools undocked.
 
 - **Launch from a dock:** tap an empty pad, then choose a tool. It rises already snapped to that pad. Tapping normal floor still opens the usual picker.
 - **Seat** a tool with the dock button in its toolbar (the first button in its strip, visible only while docks are on). It goes to the nearest free dock by translation and yaw. Press it again to leave. Dragging the move grip, turning, or putting a tool away also frees its seat. Hiding docks leaves seated and unseated tools where they are. Showing the docks again restores the same ring and seat assignments.

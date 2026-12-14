@@ -16,7 +16,7 @@ export const catalog = [
   ['zooming-number-line', 'Zooming Number Line', 0],
   ['number-line', 'Number Line', 0],
   ['ten-frame', 'Ten Frame', 0],
-  ['rekenrek', 'Rekenrek', 0],
+  ['rekenrek', 'Rekenrek', upright, true],
   ['plates-and-bags', 'Plates & Bags', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.

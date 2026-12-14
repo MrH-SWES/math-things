@@ -150,6 +150,14 @@ try {
   const ids = [VOL, LINE, REK, 'ten-frame', 'plates-and-bags', 'fraction-pieces', 'multiple-stacks', 'array-architect-3d'];
   for (const id of ids.slice(1)) {
     await summon(id);
+    if (id === REK) {
+      const upright = await tool(id);
+      close(upright.axes.up[2], 1, 1e-8, 'the Rekenrek is upright in world space');
+      assert.ok(upright.targets['0.0'].y < upright.targets['1.0'].y, 'the first rail is above the second');
+      await tap(upright.targets['0.0']);
+      await page.waitForFunction(() => window.garden.inspect().tools.find(t => t.id === 'rekenrek').state.left[0] === 1);
+      assert.equal((await tool(id)).state.left[1], 0);
+    }
     const before = await tool(id);
     await press(seatButton(id));
     await wait(200);
@@ -161,7 +169,8 @@ try {
   const full = await checkPads('eight seated');
   assert.equal(full.slots.filter(s => s.tool).length, 8);
   if (process.env.OUTPUT) await page.screenshot({path: resolve(process.env.OUTPUT, (touch ? 'touch' : 'mouse') + '-eight-docks.png')});
-  ok('all eight tools seated without scaling or changing their math');
+  close((await tool(REK)).axes.up[2], 1, 1e-8, 'the dock does not make Rekenrek flat');
+  ok('all eight tools seated without scaling or changing their math; upright Rekenrek beads respond');
 
   // Hide/show with a full ring. Only the visibility controls may change.
   const seatedBeforeHide = await snapshot();

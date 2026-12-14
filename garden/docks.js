@@ -109,7 +109,15 @@ export function createDocks(env) {
   // --- the pads -----------------------------------------------------------
   const fill = new THREE.MeshBasicMaterial({ color: 0xb9ad9b, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
   const rim = new THREE.MeshBasicMaterial({ color: 0x5b5347, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false });
-  const front = new THREE.MeshBasicMaterial({ color: 0x6f63d6, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
+  // Brushed silver, matching the Number Line and Volume Space control beads.
+  const front = new THREE.MeshPhysicalMaterial({
+    color: 0xd8d9dd,
+    metalness: 1,
+    roughness: 0.24,
+    anisotropy: 0.8,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.2,
+  });
   const root = new THREE.Group();
   root.name = 'Docks';
   root.visible = false;
