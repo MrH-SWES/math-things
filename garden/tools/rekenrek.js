@@ -44,7 +44,16 @@ export function mount(ctx) {
   // Every bead is a whole sphere of volume UNIT**3: radius cbrt(3/(4π))·UNIT, never squashed.
   // Beads sit one diameter plus a small clearance apart along the rod, and rods one diameter
   // plus clearance apart in the tray, so neither neighbours nor rows can touch.
-  const R = Math.cbrt(3 / (4 * Math.PI)) * UNIT;
+  const SPHERE_LON = 64, SPHERE_LAT = 48;
+  // Match the actual triangulated bead volume. Sum frusta between latitude rings.
+  let unitMeshVolume = 0;
+  const ringAreaFactor = (SPHERE_LON / 2) * Math.sin(2 * Math.PI / SPHERE_LON);
+  for (let i = 0; i < SPHERE_LAT; i++) {
+    const a = Math.PI * i / SPHERE_LAT, b = Math.PI * (i + 1) / SPHERE_LAT;
+    const r1 = Math.sin(a), r2 = Math.sin(b);
+    unitMeshVolume += ringAreaFactor * (Math.cos(a) - Math.cos(b)) * (r1*r1 + r1*r2 + r2*r2) / 3;
+  }
+  const R = UNIT / Math.cbrt(unitMeshVolume);
   const BEAD_PITCH = 2 * R + 0.04,
     PITCH = 2 * R + 0.3,
     L = 14 * BEAD_PITCH, // ten beads and a four-bead gap
@@ -68,7 +77,7 @@ export function mount(ctx) {
   };
   const shadeMat = new THREE.MeshStandardMaterial({ color: 0xe5e5ea, roughness: 0.6 });
   const gripMat = new THREE.MeshStandardMaterial({ color: 0x8e8e93, roughness: 0.7 });
-  const beadGeo = new THREE.SphereGeometry(R, 64, 48);
+  const beadGeo = new THREE.SphereGeometry(R, SPHERE_LON, SPHERE_LAT);
   const rodGeo = new THREE.CylinderGeometry(0.06, 0.06, L + 0.5, 16).rotateZ(Math.PI / 2);
   const capGeo = new RoundedBoxGeometry(0.3, 2 * R * 0.7, ROD_Z * 2, 2, 0.06);
   const shadeGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.12);

@@ -204,7 +204,7 @@ export function createDocks(env) {
     paint();
     invalidate();
   }
-  const eligible = (t) => !!t.out && !t.animating && !t.api.wall && !t.api.find;
+  const eligible = (t) => !!t.out && !t.animating && t.dockable !== false && !t.api.wall && !t.api.find;
   const available = (k) => state.on && SLOTS.includes(k) && !state.seats.has(k);
   function emptyAt(x, y) {
     if (!state.on) return undefined;
@@ -319,7 +319,7 @@ export function createDocks(env) {
     for (const t of live()) {
       const b = t.seatButton;
       if (!b) continue;
-      const can = state.on && !t.api.wall && !t.api.find;
+      const can = state.on && t.dockable !== false && !t.api.wall && !t.api.find;
       b.hidden = !can;
       b.setAttribute('aria-pressed', t.seat !== undefined);
       b.title = (t.seat !== undefined ? 'Leave dock: ' : 'Seat in a dock: ') + t.name;

@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-This is a private build of the [reconciled Garden](RECONCILIATION.md). Review the Zooming Number Line on an actual phone before considering publication.
+This build combines the [reconciled Garden](RECONCILIATION.md), the room-scale wall, eight docks, and the tools restored from the earlier 17-tool preview. The docked and undocked instruments use the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -43,6 +43,8 @@ The [reconciliation notes](RECONCILIATION.md) describe the base Garden at `c8b94
 | Number Line | [apps/number-line/index.html](../apps/number-line/index.html) | Separate whole-number bead and ticks |
 | Ten Frame | [apps/ten-frame/index.html](../apps/ten-frame/index.html) | Fill and clear the frame |
 | Rekenrek | [apps/rekenrek/index.html](../apps/rekenrek/index.html) | Slide the beads |
+| Place Value Blocks | [apps/place-value-blocks-original/index.html](../apps/place-value-blocks-original/index.html) | Place, remove or tip blocks without leaving the shared room |
+| Quadrilateral Jig | [apps/quadrilateral-jig/index.html](../apps/quadrilateral-jig/index.html) | Drag a locked shape, test triangle constraints and use the labels-off quiz |
 | Plates & Bags | [apps/plates-and-bags/index.html](../apps/plates-and-bags/index.html) | Drag a cube into a holder, switch modes and summon Volume Space |
 
 ### How the set was chosen
@@ -54,7 +56,7 @@ For this snapshot the evidence is the Volume Space lineage in source, warm three
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek and Plates & Bags are native Garden adaptations added separately to those twelve. Prime Altar is parked outside the active catalog.
+- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks and Quadrilateral Jig are native Garden adaptations added separately to those twelve. Prime Altar is parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 
@@ -92,7 +94,7 @@ Press **Docks** at the bottom of the screen to show eight optional floor docks. 
 - **Seat** a tool with the dock button in its toolbar (the first button in its strip, visible only while docks are on). It goes to the nearest free dock by translation and yaw. Press it again to leave. Dragging the move grip, turning, or putting a tool away also frees its seat. Hiding docks leaves seated and unseated tools where they are. Showing the docks again restores the same ring and seat assignments.
 - **Width sets spacing.** The ring widens until neighbouring pads clear each other. Tools are never scaled; one Garden unit is one. Spacing only grows while tools stay seated and resets once no tool is seated.
 - **Turn the shared camera** with the **‹** and **›** buttons beside **Docks**. They go around the full circle in either direction, skipping empty docks. The camera keeps its distance and elevation. No tool moves and no math changes. Pan, pinch, orbit, wheel and tool motion work as before.
-- The Zooming Number Line keeps its own wall and **Find bead** and is not offered a dock.
+- The Zooming Number Line keeps its own wall and **Find bead** and is not offered a dock. Free-play Place Value Blocks is also undocked so loose blocks can sit anywhere.
 
 `garden/docks.js` holds the prototype. It uses the room's existing `controls.frame` command and does not change camera logic. `node garden/tests/docks.mjs` covers it; see the commands below.
 
@@ -124,6 +126,7 @@ python3 garden/tests/audit.py
 node garden/tests/gestures.mjs
 node garden/tests/native.mjs
 node garden/tests/plates-bags.mjs
+node garden/tests/recovered-preview.mjs
 node garden/tests/altar.mjs
 node garden/tests/proofs.mjs test=line,wall
 node garden/tests/docks.mjs

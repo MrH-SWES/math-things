@@ -114,7 +114,7 @@ sameCamera(start, await cam(), 'summon');
 assert.equal((await tool(ID)).out, true);
 assert.equal(await page.locator('iframe').count(), 0);
 assert.equal(await page.locator('canvas').count(), 1);
-assert.deepEqual(await state(), { n: 3, rows: 1, mode: 'line', pv: false, labels: true });
+assert.deepEqual(await state(), { n: 3, rows: 1, pv: false });
 ok('summoned natively into the shared canvas, camera untouched');
 
 // ── geometry: unit edge and pitch come from the shared units ──
@@ -238,36 +238,13 @@ assert.equal(await unitCount(), 14);
 checkUnit(await unit(), 'recalled');
 ok('park and recall return the same 14 cubes');
 
-// ── grid mode: rows, the y bead and n × rows ──
-await press(button('modeGrid'));
-assert.equal((await state()).mode, 'grid');
-await live().locator('#fx').fill('5');
-await wait(400);
-const y1 = await target('y');
-const yEnd = await point(ID, -0.22, 3, 0.25);
-await drag(y1, yEnd);
-await wait(300);
-assert.equal((await state()).rows, 3);
-assert.equal(await unitCount(), 15);
-assert.equal((await live().locator('#recRes').textContent()).trim(), '15');
-checkUnit(await unit(), 'grid');
-await page.locator('canvas').focus();
-await page.keyboard.press('ArrowUp');
-assert.equal((await state()).rows, 4);
-await page.keyboard.press('ArrowDown');
-await page.keyboard.press('ArrowDown');
-assert.equal((await state()).rows, 2);
-ok('grid: y bead and arrows set rows, record reads 5 × 3 = 15');
-await press(live().locator('.pv-pill'));
-await live().locator('#fx').fill('23');
-await live().locator('#fy').fill('12');
-// 2 flats, 3 columns × 2-flat stack of vertical sticks, rows 10-11 hold 2 h-bars and 3 cubes each
-assert.equal(await unitCount(), 6);
-ok('grid + grouping: flats, ten-sticks and loose cubes (6 loose red cubes at 23 × 12)');
-await press(live().locator('.pv-pill'));
-await press(button('modeLine'));
-assert.equal((await state()).mode, 'line');
-assert.equal(await unitCount(), 23);
+// The Number Line now has a single 1-D view; arrays are separate tools.
+assert.equal(await button('modeGrid').count(), 0);
+assert.equal(await button('modeLine').count(), 0);
+assert.equal(await live().locator('#fy:visible').count(), 0);
+assert.equal(await live().locator('#labels').count(), 0);
+assert.equal((await state()).rows, 1);
+ok('whole-number rail only; array mode is no longer available');
 
 // ── side by side with Volume Space ──
 await toggle(ID); // park

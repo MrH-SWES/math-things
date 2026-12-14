@@ -18,6 +18,12 @@ export const catalog = [
   ['ten-frame', 'Ten Frame', 0],
   ['rekenrek', 'Rekenrek', upright, true],
   ['plates-and-bags', 'Plates & Bags', 0],
+  ['place-value-blocks-original', 'Place Value Blocks', 0],
+  ['quadrilateral-jig', 'Quadrilateral Jig', upright, true],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
-].map(([id, name, tilt, board = false]) => ({ id, name, tilt, board }));
+].map(([id, name, tilt, board = false]) => ({
+  id, name, tilt, board,
+  // A room-scale wall and loose blocks already use the whole room.
+  dockable: !['zooming-number-line', 'place-value-blocks-original'].includes(id),
+}));

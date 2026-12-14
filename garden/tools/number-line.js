@@ -2,7 +2,7 @@ import { UNIT, INSET, CUBE_EDGE } from '../units.js';
 // Native port of the regular whole-number Number Line, apps/number-line/index.html @ 1577d42.
 // Ported: the pull bead and its one-cube notches, the red unit-cube rail, alternating
 // ten-zones, numbered labels, the place-value toggle (ten-sticks and hundred-flats), the
-// quantity entry, and Grid mode with the y bead, rows and the "n × rows = total" record.
+// quantity entry. Array building belongs to the separate Array Board.
 // Not ported: pinch/ctrl-wheel zoom of the cell size (the Garden camera zooms instead, and
 // a cell is always one world UNIT), the second row of ones-digit labels beneath the line
 // (a ones row is printed in the band), numeral stamps on the blocks, and the cube pop on
@@ -15,26 +15,6 @@ export function mount(ctx) {
   const ui = ctx.controls(
     `<div class="strip">
 <div class="header-controls">
-<div class="seg" role="group" aria-label="Builder mode">
-<button class="seg-btn active" id="modeLine" type="button" aria-label="Line mode" title="Line mode" aria-pressed="true">
-<svg width="20" height="14" viewBox="0 0 20 14" fill="none" aria-hidden="true" focusable="false">
-<line x1="1" y1="7" x2="19" y2="7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-<line x1="1" y1="4" x2="1" y2="10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-<line x1="19" y1="4" x2="19" y2="10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-<circle cx="13" cy="7" r="2.5" fill="currentColor"/>
-</svg>
-</button>
-<button class="seg-btn" id="modeGrid" type="button" aria-label="Grid mode" title="Grid mode" aria-pressed="false">
-<svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden="true" focusable="false">
-<rect x="1" y="1" width="5" height="6" rx="1" stroke="currentColor" stroke-width="1.5"/>
-<rect x="8" y="1" width="5" height="6" rx="1" stroke="currentColor" stroke-width="1.5"/>
-<rect x="14" y="1" width="5" height="6" rx="1" stroke="currentColor" stroke-width="1.5"/>
-<rect x="1" y="9" width="5" height="6" rx="1" stroke="currentColor" stroke-width="1.5"/>
-<rect x="8" y="9" width="5" height="6" rx="1" stroke="currentColor" stroke-width="1.5"/>
-<rect x="14" y="9" width="5" height="6" rx="1" stroke="currentColor" stroke-width="1.5"/>
-</svg>
-</button>
-</div>
 <div class="pv-toggle-wrap">
 <svg class="pv-icon" width="38" height="18" viewBox="0 0 38 18" fill="none" aria-hidden="true" focusable="false">
 <rect x="0" y="4" width="7" height="10" rx="1.5" fill="#DC143C"/>
@@ -51,7 +31,6 @@ export function mount(ctx) {
 </label>
 </div>
 <div class="tools" role="group" aria-label="View">
-<button class="tool" id="labelsBtn" type="button" aria-label="Numbers on the line" title="Numbers on the line" aria-pressed="true"><span class="digits" aria-hidden="true">123</span></button>
 <button class="tool" id="resetBtn" type="button" aria-label="Clear" title="Clear">
 <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
 <path d="M4.6 10.4a5.6 5.6 0 1 0 1.7-4.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -64,19 +43,11 @@ export function mount(ctx) {
 <div class="record" id="record">
 <div class="rec-expr">
 <input class="f" id="fx" type="text" inputmode="numeric" pattern="[0-9]*" value="3" aria-label="Quantity. Type a number to jump there." autocomplete="off" spellcheck="false">
-<span class="op" id="opY" aria-hidden="true" hidden>×</span>
-<input class="f" id="fy" type="text" inputmode="numeric" pattern="[0-9]*" value="1" aria-label="Rows" autocomplete="off" spellcheck="false" hidden>
-<span class="op" id="opEq" aria-hidden="true" hidden>=</span>
-<span class="res" id="recRes" hidden>3</span>
 </div>
 </div>
 <div class="tools steppers" role="group" aria-label="One cube at a time">
 <button class="tool" type="button" id="lessX" aria-label="Take one cube away" title="Take one cube away">−</button>
 <button class="tool" type="button" id="moreX" aria-label="Add one cube" title="Add one cube">+</button>
-<span id="yStep" class="tools" hidden>
-<button class="tool" type="button" id="lessY" aria-label="Take one row away" title="Take one row away">↓</button>
-<button class="tool" type="button" id="moreY" aria-label="Add one row" title="Add one row">↑</button>
-</span>
 </div>
 <div class="sr-only" id="live" aria-live="polite" role="status" aria-atomic="true"></div>`,
     ``,
@@ -103,8 +74,8 @@ export function mount(ctx) {
   const DEFAULT_N = 3;
 
   // ── STATE ──
-  const state = { n: DEFAULT_N, rows: 1, mode: 'line', pv: false, labels: true };
-  const inGrid = () => state.mode === 'grid';
+  const state = { n: DEFAULT_N, rows: 1, pv: false };
+  const inGrid = () => false;
   const rowsNow = () => (inGrid() ? state.rows : 1);
   const visX = () => Math.min(MAX, Math.max(20, Math.ceil(state.n / 10) * 10 + 10));
 
@@ -259,7 +230,7 @@ export function mount(ctx) {
     const vx = visX(),
       R = rowsNow(),
       grid = inGrid();
-    const sig = `${vx}|${R}|${grid}|${state.labels}`;
+    const sig = `${vx}|${R}|${grid}|${true}`;
     if (sig === infraSig) return;
     infraSig = sig;
     disposeInfra();
@@ -267,7 +238,7 @@ export function mount(ctx) {
     infra.add(slab(left, vx + 0.15, -BAND, R + 0.15));
     for (let d = 0; d < vx / 10; d++) {
       infra.add(plate(10, R, 10 * d + 5, R / 2, zoneMats[d % 2]));
-      const mat = new THREE.MeshStandardMaterial({ map: bandTex(d, state.labels), roughness: 0.62, ...decal });
+      const mat = new THREE.MeshStandardMaterial({ map: bandTex(d, true), roughness: 0.62, ...decal });
       const band = plate(10, BAND - 0.035, 10 * d + 5, -(BAND - 0.035) / 2, mat);
       band.userData.own = [mat];
       infra.add(band);
@@ -276,7 +247,7 @@ export function mount(ctx) {
     if (grid) {
       for (let e = 0; e * 10 < R; e++) {
         const count = Math.min(10, R - e * 10);
-        const mat = new THREE.MeshStandardMaterial({ map: yTex(e, count, state.labels), roughness: 0.62, ...decal });
+        const mat = new THREE.MeshStandardMaterial({ map: yTex(e, count, true), roughness: 0.62, ...decal });
         const p = plate(Y_PLATE_W, count, -0.02 - Y_PLATE_W / 2, 10 * e + count / 2, mat);
         p.userData.own = [mat];
         infra.add(p);
@@ -483,25 +454,10 @@ export function mount(ctx) {
     live.textContent = inGrid() ? `${state.n} by ${state.rows}, ${state.n * state.rows}` : String(state.n);
   }
   function syncControls() {
-    const grid = inGrid();
-    $('modeLine').classList.toggle('active', !grid);
-    $('modeGrid').classList.toggle('active', grid);
-    $('modeLine').setAttribute('aria-pressed', String(!grid));
-    $('modeGrid').setAttribute('aria-pressed', String(grid));
     $('pvToggle').checked = state.pv;
-    $('labelsBtn').classList.toggle('active', state.labels);
-    $('labelsBtn').setAttribute('aria-pressed', String(state.labels));
     if (ui.activeElement !== $('fx')) $('fx').value = state.n;
-    if (ui.activeElement !== $('fy')) $('fy').value = state.rows;
-    const showRows = grid && state.n > 0;
-    for (const id of ['opY', 'fy', 'opEq', 'recRes']) $(id).hidden = !showRows;
-    $('yStep').hidden = !grid;
-    $('recRes').textContent = state.n * state.rows;
-    $('fx').setAttribute('aria-label', grid ? 'Length, in cubes' : 'Quantity. Type a number to jump there.');
     $('lessX').disabled = state.n <= 0;
     $('moreX').disabled = state.n >= MAX;
-    $('lessY').disabled = state.rows <= 1;
-    $('moreY').disabled = state.rows >= MAX;
   }
   function apply(prev) {
     updateInfra();
@@ -616,16 +572,11 @@ export function mount(ctx) {
   });
 
   // ── CONTROLS ──
-  $('modeLine').addEventListener('click', () => state.mode !== 'line' && setState({ mode: 'line' }));
-  $('modeGrid').addEventListener('click', () => state.mode !== 'grid' && setState({ mode: 'grid' }));
   $('pvToggle').addEventListener('change', (e) => setState({ pv: e.target.checked }));
-  $('labelsBtn').addEventListener('click', () => setState({ labels: !state.labels }));
   $('resetBtn').addEventListener('click', () => setState({ n: 0, rows: 1 }));
   $('lessX').addEventListener('click', () => setValue('x', state.n - 1));
   $('moreX').addEventListener('click', () => setValue('x', state.n + 1));
-  $('lessY').addEventListener('click', () => setValue('y', state.rows - 1));
-  $('moreY').addEventListener('click', () => setValue('y', state.rows + 1));
-  for (const [id, ax] of [['fx', 'x'], ['fy', 'y']]) {
+  for (const [id, ax] of [['fx', 'x']]) {
     const el = $(id);
     el.addEventListener('focus', () => el.select());
     el.addEventListener('input', () => {

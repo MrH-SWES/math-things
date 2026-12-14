@@ -1,3 +1,4 @@
+import { ONE_VOLUME, DISK_DEPTH as T, DISK_ARC as ARC, DISK_RADIUS as R, WELL_CLEARANCE as CLEAR, WELL_RADIUS, WELL_SEGMENTS } from '../units.js';
 import { FRACTION_DENOMINATORS, fractionColor } from '../math-things-fractions.js';
 // Adapted from apps/fraction-pieces/index.html @ d93c4eb. Coordinates are local to group.
 import * as THREE from 'three';
@@ -47,12 +48,12 @@ export function mount(ctx) {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   // Hundredths stay with the number line and decimal grids: a 1/100 wedge is a sliver.
   const DENS = FRACTION_DENOMINATORS.filter((d) => d !== 100);
-  const R = 2.4; // radius of the whole circle
-  const BAR_L = 8,
-    BAR_H = 1.2; // length and width of the whole bar
-  const T = 0.28; // piece thickness = cavity depth, so a filled whole sits flush
-  const GAP = 0.022; // half the seam between neighbouring pieces
-  const CLEAR = 0.05; // cavity clearance around a whole
+  // Common thickness: equal volume means equal face area. Match the actual
+  // polygon used by all the wedge meshes, not just the ideal circle formula.
+  const BAR_ASPECT = 8 / 1.2;
+  const wholeArea = ONE_VOLUME / T;
+  const BAR_L = Math.sqrt(wholeArea * BAR_ASPECT);
+  const BAR_H = wholeArea / BAR_L;
   const LIFT = 0.9; // height of a piece in the hand
   const MINI_WEDGE = 0.4,
     MINI_BAR = 0.45; // dispenser pieces are shown smaller
@@ -97,7 +98,7 @@ export function mount(ctx) {
       wide,
       n,
       circles: Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * PITCH, y: 8.15 + up })),
-      bars: Array.from({ length: n }, (_, j) => ({ x0: -4, y: 4.6 + up - j * ROW })),
+      bars: Array.from({ length: n }, (_, j) => ({ x0: -BAR_L / 2, y: 4.6 + up - j * ROW })),
       wedgeSlots: DENS.map((d, i) => ({ x: -3.7 + (i % 5) * 1.85, y: 2.35 - Math.floor(i / 5) * 1.95 })),
       barSlots: DENS.map((d, i) => ({ x: -4.25 + Math.floor(i / 5) * 4.4, y: -1.15 - (i % 5) * 0.74 })),
       shelf: { x0: -half + 0.45, x1: half - 0.45, y0: -4.5, y1: 3.3 },
@@ -107,42 +108,31 @@ export function mount(ctx) {
   let L = makeLayout(isWide(), state.wholes);
 
   // ── GEOMETRY ──
-  // A wedge is built around the circle's centre, pointing straight up, so placing it
-  // is only a rotation. Its edges are inset by GAP so neighbours show a seam.
-  const BEVEL = 0.03;
-  const wedgeGeos = new Map(),
-    barGeos = new Map();
-  function wedgeGeometry(d) {
-    if (wedgeGeos.has(d)) return wedgeGeos.get(d);
-    const half = Math.PI / d,
-      inset = GAP + BEVEL,
-      r = R - inset;
-    const apex = inset / Math.sin(Math.min(half, Math.PI / 2));
-    const trim = inset / r;
-    const s = new THREE.Shape();
-    s.moveTo(0, apex);
-    s.absarc(0, 0, r, Math.PI / 2 + half - trim, Math.PI / 2 - half + trim, true);
-    s.lineTo(0, apex);
-    const g = new THREE.ExtrudeGeometry(s, {
-      depth: T - 2 * BEVEL,
-      bevelEnabled: true,
-      bevelThickness: BEVEL,
-      bevelSize: BEVEL,
-      bevelSegments: 3,
-      curveSegments: Math.max(6, Math.ceil(96 / d)),
-    });
-    g.translate(0, 0, BEVEL);
-    wedgeGeos.set(d, g);
-    return g;
-  }
-  // A bar's origin is its left end, so a slot is only an x offset.
-  function barGeometry(d) {
-    if (barGeos.has(d)) return barGeos.get(d);
-    const w = BAR_L / d;
-    const g = new RoundedBoxGeometry(w - 2 * GAP, BAR_H - 2 * GAP, T, 3, 0.05);
-    g.translate(w / 2, 0, T / 2);
-    barGeos.set(d, g);
-    return g;
+  // All sections have their exact share of the solid, including the thinnest
+  // fractions. A dark hairline draws each seam without subtracting material.
+  const shapeGeos = new Map();
+  const seamMat = new THREE.LineBasicMaterial({color: 0x402f40, transparent: true, opacity: 0.38, depthWrite: false});
+  function fractionGeometry(kind, d) {
+    const key = kind + d;
+    if (shapeGeos.has(key)) return shapeGeos.get(key);
+    let points;
+    if (kind === 'wedge') {
+      const n = ARC / d;
+      if (!Number.isInteger(n)) throw new RangeError('Circle resolution must divide into equal sectors.');
+      points = [new THREE.Vector2(0, 0)];
+      for (let i = 0; i <= n; i++) {
+        const angle = Math.PI / 2 + Math.PI / d - i * TAU / ARC;
+        points.push(new THREE.Vector2(R * Math.cos(angle), R * Math.sin(angle)));
+      }
+    } else {
+      const x = BAR_L / d, y = BAR_H / 2;
+      points = [[0, -y], [0, y], [x, y], [x, -y]].map(([a,b]) => new THREE.Vector2(a,b));
+    }
+    const solid = new THREE.ExtrudeGeometry(new THREE.Shape(points), {depth: T, bevelEnabled: false});
+    const outline = new THREE.BufferGeometry().setFromPoints(points.map(p => new THREE.Vector3(p.x, p.y, T + 0.002)));
+    const pair = {solid, outline};
+    shapeGeos.set(key, pair);
+    return pair;
   }
   // Centroid of a sector of angle 2π/d, measured from the apex.
   const wedgeCentroid = (d) => {
@@ -248,7 +238,7 @@ export function mount(ctx) {
     rrect(top, b.x0, b.y0, b.x1, b.y1, 0.45);
     for (const c of L.circles) {
       const h = new THREE.Path();
-      h.absarc(c.x, c.y, R + CLEAR, 0, TAU, true);
+      h.absarc(c.x, c.y, WELL_RADIUS, 0, TAU, true);
       top.holes.push(h);
     }
     for (const bar of L.bars) {
@@ -260,7 +250,7 @@ export function mount(ctx) {
     rrect(shelfHole, sh.x0, sh.y0, sh.x1, sh.y1, 0.3);
     top.holes.push(shelfHole);
     const slab = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(top, { depth: T, bevelEnabled: false, curveSegments: 96 }),
+      new THREE.ExtrudeGeometry(top, { depth: T, bevelEnabled: false, curveSegments: WELL_SEGMENTS }),
       tableMat,
     );
     slab.position.z = -T;
@@ -324,7 +314,9 @@ export function mount(ctx) {
   }
 
   function pieceMesh(kind, d) {
-    const m = new THREE.Mesh(kind === 'wedge' ? wedgeGeometry(d) : barGeometry(d), pieceMat.get(d));
+    const geo = fractionGeometry(kind, d);
+    const m = new THREE.Mesh(geo.solid, pieceMat.get(d));
+    m.add(new THREE.LineLoop(geo.outline, seamMat));
     m.castShadow = m.receiveShadow = true;
     const p = labelPlacement(kind, d);
     const label = makeLabel(1, d, fractionColor(d), p.size);

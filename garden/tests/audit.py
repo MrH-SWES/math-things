@@ -44,7 +44,7 @@ reviewed = {"nets", "puzzle-cube", "slicing-solids", "solids", "prime-altar-prev
 assert excluded == reviewed, f"Review changes in Three.js candidates: {excluded ^ reviewed}"
 # Apps whose source has no Three.js of its own and were built by hand as native Garden tools.
 # They share the room, the unit and the camera; they are not evidence about the studio.
-native = {"number-line", "ten-frame", "rekenrek", "plates-and-bags"}
+native = {"number-line", "ten-frame", "rekenrek", "plates-and-bags", "place-value-blocks-original", "quadrilateral-jig"}
 for slug in native & roster():
     assert (apps / slug / "index.html").is_file(), slug
     assert slug not in included | excluded, f"{slug} now has its own renderer: review"

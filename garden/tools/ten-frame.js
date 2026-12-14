@@ -1,7 +1,6 @@
-import { CUBE_EDGE, UNIT } from '../units.js';
+import { UNIT, DISK_DEPTH, DISK_ARC, DISK_RADIUS, WELL_RADIUS, WELL_SEGMENTS } from '../units.js';
 // Adapted from apps/ten-frame/index.html @ d93c4eb. Coordinates are local to group.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // The desk holds one five-frame, one ten-frame or two ten-frames, as in the source.
 // A ten-frame is two rows of five. Counters already down stay down, filling the
@@ -59,27 +58,26 @@ export function mount(ctx) {
   // ── GEOMETRY ──
   const PAD = 0.4, // frame border around the dimples
     GAP = 0.5, // between two frames
-    SLAB = 0.3,
+    SLAB = DISK_DEPTH + 0.12 * UNIT,
     COLS = 5;
-  const R = CUBE_EDGE / 2;
-  const frameW = COLS * UNIT + 2 * PAD;
-  const frameH = (n) => (n / COLS) * UNIT + 2 * PAD;
+  const PITCH = 2 * WELL_RADIUS + 0.17 * UNIT;
+  const frameW = COLS * PITCH + 2 * PAD;
+  const frameH = (n) => (n / COLS) * PITCH + 2 * PAD;
   // spot index → local centre. Frame 0 is at the back (top); the next one is nearer the viewer.
   function spotCentres(layout) {
     const out = [];
     let y0 = 0;
     for (const n of LAYOUTS[layout]) {
       for (let k = 0; k < n; k++)
-        out.push(new V3(PAD + (k % COLS) * UNIT + UNIT / 2, y0 - PAD - Math.floor(k / COLS) * UNIT - UNIT / 2, 0));
+        out.push(new V3(PAD + (k % COLS) * PITCH + PITCH / 2, y0 - PAD - Math.floor(k / COLS) * PITCH - PITCH / 2, 0));
       y0 -= frameH(n) + GAP;
     }
     return out;
   }
   let centres = spotCentres(0);
 
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0xa4a8b1, roughness: 0.5, metalness: 0.25 });
-  const dimpleMat = new THREE.MeshStandardMaterial({ color: 0x70747d, roughness: 0.8 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd3, roughness: 0.5 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xe5e5ea, roughness: 0.62 });
+  const dimpleMat = new THREE.MeshStandardMaterial({ color: 0xd1d1d6, roughness: 0.70 });
   const grooveMat = new THREE.MeshStandardMaterial({ color: 0x6c7079, roughness: 0.7 });
   const counterMat = {
     red: new THREE.MeshPhysicalMaterial({ color: 0xdc143c, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.15 }),
@@ -91,21 +89,22 @@ export function mount(ctx) {
       clearcoatRoughness: 0.2,
     }),
   };
-  // A round counter: edge of radius 0.45 (the shared 0.9 unit), 0.22 tall, rounded rim.
-  const coinGeo = new THREE.LatheGeometry(
-    [
-      [0, 0],
-      [R - 0.06, 0],
-      [R, 0.05],
-      [R, 0.15],
-      [R - 0.06, 0.22],
-      [0, 0.22],
-    ].map(([r, y]) => new THREE.Vector2(r, y)),
-    48,
-  ).rotateX(Math.PI / 2);
-  const dimpleGeo = new THREE.CircleGeometry(R + 0.03, 40);
-  const rimGeo = new THREE.RingGeometry(R + 0.03, R + 0.08, 40);
-  const grooveGeo = new THREE.PlaneGeometry(COLS * UNIT, 0.05);
+  const diskPoints = Array.from({length: DISK_ARC}, (_, i) => {
+    const a = 2 * Math.PI * i / DISK_ARC;
+    return new THREE.Vector2(DISK_RADIUS * Math.cos(a), DISK_RADIUS * Math.sin(a));
+  });
+  const coinGeo = new THREE.ExtrudeGeometry(new THREE.Shape(diskPoints), {depth: DISK_DEPTH, bevelEnabled: false});
+  function trayOutline(y0, h) {
+    const x0 = 0, x1 = frameW, y1 = y0 - h, r = 0.16;
+    const s = new THREE.Shape();
+    s.moveTo(x0 + r, y1);
+    s.lineTo(x1 - r, y1); s.quadraticCurveTo(x1, y1, x1, y1 + r);
+    s.lineTo(x1, y0 - r); s.quadraticCurveTo(x1, y0, x1 - r, y0);
+    s.lineTo(x0 + r, y0); s.quadraticCurveTo(x0, y0, x0, y0 - r);
+    s.lineTo(x0, y1 + r); s.quadraticCurveTo(x0, y1, x0 + r, y1);
+    return s;
+  }
+  const grooveGeo = new THREE.PlaneGeometry(COLS * PITCH, 0.05);
   const frameParts = new THREE.Group();
   group.add(frameParts);
   const coins = new THREE.Group();
@@ -118,35 +117,40 @@ export function mount(ctx) {
       frameParts.remove(m);
       if (m.userData.own) m.geometry.dispose();
     }
-    let y0 = 0;
+    let y0 = 0, offset = 0;
     for (const n of LAYOUTS[state.layout]) {
       const h = frameH(n);
-      const body = new THREE.Mesh(new RoundedBoxGeometry(frameW, h, SLAB, 3, 0.16), frameMat);
-      body.userData.own = true;
-      body.position.set(frameW / 2, y0 - h / 2, -SLAB / 2);
-      body.castShadow = body.receiveShadow = true;
-      frameParts.add(body);
+      const top = trayOutline(y0, h);
+      for (const c of centres.slice(offset, offset + n)) {
+        const hole = new THREE.Path();
+        hole.absarc(c.x, c.y, WELL_RADIUS, 0, 2 * Math.PI, true);
+        top.holes.push(hole);
+      }
+      const body = new THREE.Mesh(new THREE.ExtrudeGeometry(top,
+        {depth: DISK_DEPTH, bevelEnabled: false, curveSegments: WELL_SEGMENTS}), frameMat);
+      body.position.z = -DISK_DEPTH;
+      const base = new THREE.Mesh(new THREE.ExtrudeGeometry(trayOutline(y0, h),
+        {depth: SLAB - DISK_DEPTH, bevelEnabled: false}), dimpleMat);
+      base.position.z = -SLAB;
+      for (const part of [body, base]) {
+        part.userData.own = true;
+        part.castShadow = part.receiveShadow = true;
+        frameParts.add(part);
+      }
       if (n > COLS) {
         const g = new THREE.Mesh(grooveGeo, grooveMat);
-        g.position.set(frameW / 2, y0 - PAD - UNIT, 0.003);
+        g.position.set(frameW / 2, y0 - PAD - PITCH, 0.003);
         frameParts.add(g);
       }
       y0 -= h + GAP;
+      offset += n;
     }
-    centres.forEach((c) => {
-      const d = new THREE.Mesh(dimpleGeo, dimpleMat);
-      d.position.set(c.x, c.y, 0.002);
-      const r = new THREE.Mesh(rimGeo, rimMat);
-      r.position.set(c.x, c.y, 0.003);
-      d.receiveShadow = true;
-      frameParts.add(d, r);
-    });
   }
 
   function makeCoin(i, color) {
     const m = new THREE.Mesh(coinGeo, counterMat[color]);
     m.castShadow = m.receiveShadow = true;
-    m.position.set(centres[i].x, centres[i].y, 0.004);
+    m.position.set(centres[i].x, centres[i].y, -DISK_DEPTH + 0.002);
     m.userData = { i, color };
     coins.add(m);
     return m;
@@ -279,7 +283,7 @@ export function mount(ctx) {
   // ── TOUCHING THE FRAMES ──
   const caster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  const plane = new THREE.Plane(new V3(0, 0, 1), -0.11);
+  const plane = new THREE.Plane(new V3(0, 0, 1), 0);
   // The spot under a screen point: the nearest dimple centre within just over a cell.
   function spotAt(cx, cy) {
     const r = canvas.getBoundingClientRect();
@@ -292,7 +296,7 @@ export function mount(ctx) {
     for (let i = 0; i < capacity(state.layout); i++) {
       const dx = Math.abs(p.x - centres[i].x),
         dy = Math.abs(p.y - centres[i].y);
-      if (dx > 0.6 * UNIT || dy > 0.6 * UNIT) continue;
+      if (dx > PITCH * 0.52 || dy > PITCH * 0.52) continue;
       const d = dx * dx + dy * dy;
       if (d < bestD) (bestD = d), (best = i);
     }
@@ -338,7 +342,7 @@ export function mount(ctx) {
     },
     directTap: (x, y) => spotAt(x, y) >= 0,
     save: () => ({ layout: state.layout, color: state.color, record: state.record, spots: state.spots.slice(0, capacity(state.layout)), ...counts() }),
-    targets: () => Object.fromEntries(centres.map((c, i) => [i, new V3(c.x, c.y, 0.11)])),
+    targets: () => Object.fromEntries(centres.map((c, i) => [i, new V3(c.x, c.y, 0)])),
     tick: (now) => stepAnims(now),
     leave() {
       canvas.style.cursor = '';

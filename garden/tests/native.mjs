@@ -145,6 +145,8 @@ const want = (suite) => !only.length || only.includes(suite);
 if (want('ten-frame')) {
   const { LAYOUTS } = await import(pathToFileURL(root + 'tools/ten-frame.js').href);
   const spot = (t, i) => t.api.targets()[i];
+  const { DISK_RADIUS, DISK_DEPTH, WELL_RADIUS } = await import('../units.js');
+  const pitch = 2 * WELL_RADIUS + 0.17;
 
   await check('ten-frame: source layouts and an empty start', async () => {
     assert.deepEqual(LAYOUTS, [[10, 10], [5], [10]]);
@@ -162,8 +164,8 @@ if (want('ten-frame')) {
     for (let i = 0; i < 20; i++) {
       const f = Math.floor(i / 10),
         k = i % 10;
-      near(c[i].x - c[f * 10].x, k % 5, 1e-9, 'column pitch ' + i);
-      near(c[f * 10].y - c[i].y, Math.floor(k / 5), 1e-9, 'row pitch ' + i);
+      near(c[i].x - c[f * 10].x, (k % 5) * pitch, 1e-9, 'column pitch ' + i);
+      near(c[f * 10].y - c[i].y, Math.floor(k / 5) * pitch, 1e-9, 'row pitch ' + i);
     }
     assert.ok(c[10].y < c[9].y - 0.5, 'second frame sits clear of the first');
   });
@@ -270,7 +272,7 @@ if (want('ten-frame')) {
     assert.equal(t.group.children[1].children.length, 0, 'no counter meshes linger');
   });
 
-  await check('ten-frame: counters are 0.9 wide on a 1.0 pitch, the shared world unit', async () => {
+  await check('ten-frame: disks are actual whole-unit solids in matching wells', async () => {
     const t = await load('ten-frame');
     t.tap(spot(t, 0));
     t.tap(spot(t, 1));
@@ -279,10 +281,20 @@ if (want('ten-frame')) {
     for (const m of coins) {
       m.geometry.computeBoundingBox();
       const size = m.geometry.boundingBox.getSize(new V3());
-      near(size.x, 0.9, 1e-6, 'counter width');
-      near(size.y, 0.9, 1e-6, 'counter depth');
+      near(size.x, 2 * DISK_RADIUS, 1e-6, 'counter width');
+      near(size.y, 2 * DISK_RADIUS, 1e-6, 'counter length');
+      near(size.z, DISK_DEPTH, 1e-6, 'counter thickness');
+      const verts = m.geometry.attributes.position;
+      let volume = 0;
+      for (let i = 0; i < verts.count; i += 3) {
+        const a = new V3().fromBufferAttribute(verts, i);
+        const b = new V3().fromBufferAttribute(verts, i + 1);
+        const c = new V3().fromBufferAttribute(verts, i + 2);
+        volume += a.dot(b.cross(c)) / 6;
+      }
+      near(Math.abs(volume), 1, 1e-6, 'volume of the rendered disk');
     }
-    near(coins[1].position.x - coins[0].position.x, 1, 1e-9, 'counter pitch');
+    near(coins[1].position.x - coins[0].position.x, pitch, 1e-9, 'counter pitch');
     assert.equal(coins[0].scale.x, 1);
   });
 
@@ -348,7 +360,12 @@ if (want('rekenrek')) {
   const settle = (t) => t.api.tick(0, 0.016);
   const beadsOf = (t, r) => t.group.children[1].children[r].children.slice(3); // after the rod and two end caps
   const hex = (m) => m.material.color.getHex();
-  const RAD = Math.cbrt(3 / (4 * Math.PI)), // radius of a unit-volume sphere, written out again here
+  const sample = await load('rekenrek');
+  const beadGeometry = beadsOf(sample, 0)[0].geometry;
+  beadGeometry.computeBoundingBox();
+  // The actual rendered sphere compensates for faceting. Use its measured
+  // radius for spacing tests and independently integrate its volume below.
+  const RAD = beadGeometry.parameters.radius,
     BP = 2 * RAD + 0.04, // bead pitch along a rod
     ROW = 2 * RAD + 0.3; // rod pitch
   const rest = (i, n) => (i + 0.5) * BP + (i < n ? 0 : 4 * BP);
@@ -402,7 +419,7 @@ if (want('rekenrek')) {
     g.computeBoundingBox();
     const size = g.boundingBox.getSize(new V3());
     for (const k of ['x', 'y', 'z']) near(size[k], 2 * RAD, 1e-6, 'diameter ' + k);
-    near(volume(g), 1, 0.005, 'tessellated volume of a bead (a faceted sphere sits just inside the true one)');
+    near(volume(g), 1, 1e-6, 'rendered volume of the compensated bead');
     const all = Object.entries(t.api.targets());
     assert.equal(all.length, 100);
     let least = Infinity;
