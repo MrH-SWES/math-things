@@ -17,6 +17,7 @@ main {
   overflow: hidden;
 }
 body {
+  --garden-footer-clearance: calc(env(safe-area-inset-bottom, 0px) + 30px);
   background: radial-gradient(130% 95% at 50% 40%, #fbfaf8 0%, #f3f1ed 55%, #e7e3dc 100%);
   font:
     500 14px Lexend,
@@ -25,6 +26,28 @@ body {
   color: #303034;
   user-select: none;
   -webkit-user-select: none;
+}
+/* The wordmark and tagline float over the room without catching gestures. */
+.garden-brand,
+.garden-tagline {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+  line-height: 1.2;
+}
+.garden-brand {
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: calc(env(safe-area-inset-left, 0px) + 16px);
+  font-size: clamp(15px, 1.1vw, 20px);
+  font-weight: 850;
+  letter-spacing: -0.035em;
+}
+.garden-tagline {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  inset-inline: 0;
+  text-align: center;
+  font-size: clamp(11px, 0.78vw, 14px);
+  color: #595550;
 }
 canvas {
   outline: none;
@@ -169,7 +192,7 @@ canvas {
   position: fixed;
   z-index: 15;
   left: 50%;
-  bottom: max(14px, env(safe-area-inset-bottom));
+  bottom: var(--garden-footer-clearance);
   transform: translateX(-50%);
   display: flex;
   align-items: center;

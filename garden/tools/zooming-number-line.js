@@ -179,7 +179,7 @@ export function mount(ctx) {
     #overview[aria-expanded=false] svg:last-child,#overview[aria-expanded=true] svg:first-child{display:none}
     :host([heights]:not([moving])) .accessory{
       top:max(8px,env(safe-area-inset-top))!important;left:50%!important;translate:-50% 0;transform-origin:top center}
-    #heights{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    #heights{position:fixed;bottom:calc(var(--garden-footer-clearance, 30px) + 60px);left:50%;transform:translateX(-50%);
       display:flex;gap:3px;padding:5px;border-radius:17px;border:1px solid #fff9;background:#f9f9f8e8;
       box-shadow:0 2px 6px #463f3210,0 10px 27px #463f320c;backdrop-filter:blur(16px)}
     #heights button{color:#414047;font-size:15px;font-weight:600;min-width:48px;height:46px;

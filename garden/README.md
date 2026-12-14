@@ -84,7 +84,7 @@ The [material bake](tests/bake-altar.mjs) renders isolated samples of the origin
 
 This is a workflow proof. A numeric target and a paged rack replace the standalone 12 × 12 selection screen and scrolling Dex. The heat, sheen, hinge timing, haptics and shatter effects are adaptations to the room tick and perspective. The original full-screen transitions and idle tutorial sequence are outside this proof. Very tall or wide constructions can extend beyond the current view or over a nearby tool. Use room zoom or the frame button. Check fine picking, haptics, text entry and sustained rendering on a real touchscreen.
 
-## Eight-dock prototype (private)
+## Eight floor docks
 
 Press **Docks** at the bottom of the screen to show eight optional floor docks. The stations are 45° apart and face inward like a wraparound monitor setup. Each dock is an outlined pad with a violet bar on its front edge. You can still use other tools undocked.
 
