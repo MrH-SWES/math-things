@@ -35,6 +35,7 @@ The [reconciliation notes](RECONCILIATION.md) describe the base Garden at `c8b94
 | Multiple Stacks | [apps/multiple-stacks/index.html](../apps/multiple-stacks/index.html) | Stack factors 2 and 3 on 6, reject 3 on 7 |
 | Exponent Understander | [apps/exponent-understander/index.html](../apps/exponent-understander/index.html) | Compare 3⁴ = 81 with 3 × 4 = 12, expand both |
 | Fraction & Decimal Space | [apps/fraction-number-line/index.html](../apps/fraction-number-line/index.html) | Drag to ¾, switch to 0.75 |
+| Fraction Bars | [apps/fraction-lab/index.html](../apps/fraction-lab/index.html) | Tap 2/5 and compare exact and rounded matches |
 | Fraction Pieces | [apps/fraction-pieces/index.html](../apps/fraction-pieces/index.html) | Snap a half into a circle and add a whole |
 | Partial Quotients | [apps/partial-quotients/index.html](../apps/partial-quotients/index.html) | For 156 ÷ 6, take 20, 5 and 1 groups, undo and type the last chunk |
 | Fair Share | [apps/fair-share/index.html](../apps/fair-share/index.html) | Deal and regroup 457 ÷ 3 to 152 remainder 1 |
@@ -56,7 +57,7 @@ For this snapshot the evidence is the Volume Space lineage in source, warm three
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks and Quadrilateral Jig are native Garden adaptations added separately to those twelve. Prime Altar is parked outside the active catalog.
+- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Quadrilateral Jig and Fraction Bars are native Garden adaptations added separately to those twelve. Prime Altar is parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 
@@ -97,6 +98,12 @@ Press **Docks** at the bottom of the screen to show eight optional floor docks. 
 - The Zooming Number Line keeps its own wall and **Find bead** and is not offered a dock. Free-play Place Value Blocks is also undocked so loose blocks can sit anywhere.
 
 `garden/docks.js` holds the prototype. It uses the room's existing `controls.frame` command and does not change camera logic. `node garden/tests/docks.mjs` covers it; see the commands below.
+
+## Finding equivalent fractions
+
+Summon **Fraction Bars**, then tap the second section of the fifths bar. With **Sync** on, a guide marks the same part of every whole. Exact matches include 4/10 and 6/15; an approximation such as ≈ 2/6 stops short of the guide and is marked separately. Enter a denominator and tap + to add a matching-size whole. Turn Sync off to move the bars independently. The Fraction Pieces tool stays available separately.
+
+Summon **Array Board** beside the bars and open the grid-shaped filters control. Under **Rows**, tap **None**, then **2** and **5**. The common columns show 2/5, 4/10, 6/15, and the other multiples the board can fit. Leave all rows visible and isolate **Columns 2 and 5** to read down instead. Row and column filters are independent; hiding a row or column changes what is visible, not the board’s arithmetic or unit spacing. See `node garden/tests/equivalent-fractions.mjs` for the model and browser checks.
 
 ## Structure and scope
 

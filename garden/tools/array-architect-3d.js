@@ -22,8 +22,12 @@ export function mount(ctx) {
 <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 </button>
+<button class="tool" id="maskBtn" aria-label="Show row and column filters" title="Show row and column filters" aria-expanded="false" aria-controls="maskPanel">
+<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16M5 4v16M12 4v16M19 4v16"/><path d="M5 12h14" stroke-width="4"/></svg>
+</button>
 </div>
 </div>
+<section id="maskPanel" aria-label="Rows and columns to show" hidden></section>
 </div>
 <div class="record off" id="record" aria-hidden="true">
 <div class="rec-expr" id="recExpr"></div>
@@ -33,7 +37,20 @@ export function mount(ctx) {
 <button class="pin lock-btn hidden" id="lockTotal" aria-label="Lock the product" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 018 0v3"></path></svg></button>
 <input class="pin dial-input hidden" id="dialNum" type="text" inputmode="numeric" pattern="[0-9]*" value="25" aria-label="Product" autocomplete="off" spellcheck="false" maxlength="3">
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    ``,
+    `
+      #maskPanel {flex:1 0 100%;max-width:min(390px,90vw);padding:4px 8px}
+      #maskPanel[hidden] {display:none}
+      :host([active][mask-open]) {z-index:16}
+      @media (max-height: 520px) and (min-width: 620px) {
+        #maskPanel:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:min(500px,88vw)}
+      }
+      .mask-head {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+      .mask-actions {display:flex;gap:4px}
+      .mask-actions button {font-size:12px;padding:0 7px;height:30px}
+      .mask-values {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin-bottom:5px}
+      .mask-values button {font-size:13px;min-width:30px;height:34px;border:1px solid #9d95883c;background:#eeeae6;color:#615d57}
+      .mask-values button[aria-pressed="true"] {background:#fff;color:#25233c;border-color:#726bcb85;font-weight:750}
+    `,
   );
   on('pointerdown', onPointerDown);
   on('pointermove', onPointerMove);
@@ -67,6 +84,68 @@ export function mount(ctx) {
   let activeLock = null; // null | 'x' | 'y' | 'total'
   let notationMode = 'off'; // 'off' | 'mul' | 'div'
   let isPivoting = false;
+
+  const factors = Array.from({ length: COLS }, (_, i) => i + 1);
+  const mask = { row: new Set(factors), column: new Set(factors) };
+  const filtered = () => mask.row.size !== COLS || mask.column.size !== COLS;
+  const passes = (r, c) => (r === 0 || mask.row.has(r)) && (c === 0 || mask.column.has(c));
+  const maskBtn = ui.getElementById('maskBtn');
+  const maskPanel = ui.getElementById('maskPanel');
+  for (const axis of ['row', 'column']) {
+    const header = document.createElement('div');
+    header.className = 'mask-head';
+    const label = document.createElement('span');
+    label.textContent = axis === 'row' ? 'Rows' : 'Columns';
+    const actions = document.createElement('span');
+    actions.className = 'mask-actions';
+    const values = document.createElement('div');
+    values.className = 'mask-values';
+    values.setAttribute('role', 'group');
+    values.setAttribute('aria-label', label.textContent + ' to show');
+    const controls = new Map();
+    const sync = () => {
+      for (const [n, b] of controls) b.setAttribute('aria-pressed', String(mask[axis].has(n)));
+      drawTable();
+      requestRender();
+    };
+    for (const [title, all] of [['All', true], ['None', false]]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = title;
+      b.setAttribute('aria-label', (all ? 'Show all ' : 'Hide all ') + label.textContent.toLowerCase());
+      b.onclick = () => {
+        mask[axis] = new Set(all ? factors : []);
+        sync();
+      };
+      actions.append(b);
+    }
+    header.append(label, actions);
+    for (const n of factors) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = n;
+      b.setAttribute('aria-label', label.textContent.slice(0, -1) + ' ' + n);
+      b.setAttribute('aria-pressed', 'true');
+      b.onclick = () => {
+        if (mask[axis].has(n)) mask[axis].delete(n);
+        else mask[axis].add(n);
+        sync();
+      };
+      controls.set(n, b);
+      values.append(b);
+    }
+    const section=document.createElement('div');
+    section.append(header,values);
+    maskPanel.append(section);
+  }
+  maskBtn.onclick = () => {
+    maskPanel.hidden = !maskPanel.hidden;
+    const show = !maskPanel.hidden;
+    ui.host.toggleAttribute('mask-open',show);
+    maskBtn.setAttribute('aria-expanded', String(show));
+    maskBtn.setAttribute('aria-label', (show ? 'Hide' : 'Show') + ' row and column filters');
+    requestRender();
+  };
 
   const VALID_PRODUCTS = [
     ...new Set(
@@ -247,12 +326,16 @@ export function mount(ctx) {
     g.fillRect(0, 0, W, H);
 
     const C = PXP;
+    const filtering = filtered();
+    stripCol.visible = stripRow.visible = !filtering;
+    marble.visible = passes(currentY, currentX);
     for (let r = 0; r <= COLS; r++) {
       for (let c = 0; c <= COLS; c++) {
+        if (!passes(r, c) || (filtering && (r === 0 || c === 0))) continue;
         const x = px(c - 1),
           y = py(-r);
         const zero = r === 0 || c === 0;
-        const ink = c <= currentX && r <= currentY;
+        const ink = filtering || (c <= currentX && r <= currentY);
         if (zero) {
           g.fillStyle = ink ? 'rgba(92,84,200,0.2)' : 'rgba(92,84,200,0.09)';
           g.fillRect(x, y, C, C);
@@ -271,7 +354,7 @@ export function mount(ctx) {
     for (let i = 0; i <= COLS; i++) {
       const onX = i === currentX,
         onY = i === currentY;
-      drawNumber(
+      if ((!filtering || i) && passes(0, i)) drawNumber(
         g,
         String(i),
         px(i - 0.5),
@@ -281,7 +364,7 @@ export function mount(ctx) {
         onX ? '#DC143C' : 'rgba(0,0,0,0.32)',
         0.9 * C,
       );
-      drawNumber(
+      if ((!filtering || i) && passes(i, 0)) drawNumber(
         g,
         String(i),
         px(-1.5),
@@ -552,7 +635,8 @@ export function mount(ctx) {
     const p = pointAtDepth(ray, tablePlane.position.z);
     if (!p || p.x < -1 || p.x > COLS || p.y < -(COLS + 1) || p.y > 0) return null; // only the table itself
     if (interior && (p.x < 0 || p.y > -1)) return null;
-    return { c: clamp(Math.floor(p.x) + 1, 1, COLS), r: clamp(Math.floor(-p.y), 1, COLS) };
+    const c = clamp(Math.floor(p.x) + 1, 1, COLS), r = clamp(Math.floor(-p.y), 1, COLS);
+    return passes(r, c) ? { c, r } : null;
   }
   function onRail(ray, axis) {
     const p = pointAtDepth(ray, RAIL_Z);
@@ -980,7 +1064,13 @@ export function mount(ctx) {
     bounds: () => CONTENT,
     directTap: (x, y) => !!cellAt(rayAt(x, y), true),
     unitMesh: () => cubes,
-    save: () => ({ x: currentX, y: currentY, lock: activeLock, notation: notationMode }),
+    save: () => ({
+      x: currentX, y: currentY, lock: activeLock, notation: notationMode,
+      ...(filtered() ? {
+        visibleRows: factors.filter(n => mask.row.has(n)),
+        visibleColumns: factors.filter(n => mask.column.has(n)),
+      } : {}),
+    }),
     targets: () => ({ x: sliders.x.group.position, y: sliders.y.group.position, marble: marble.position }),
     tick(now, dt) {
       let dirty = stepSprings(dt);

@@ -10,6 +10,7 @@ export const catalog = [
   ['exponent-understander', 'Exponent Understander', 0],
   ['fraction-number-line', 'Fraction & Decimal Space', 0],
   ['fraction-pieces', 'Fraction Pieces', 0],
+  ['fraction-lab', 'Fraction Bars', upright, true],
   ['partial-quotients', 'Partial Quotients', 0.49],
   ['fair-share', 'Fair Share', 0.12],
   ['fair-share-estimate', 'Fair Share Estimate', 0.12],
