@@ -55,7 +55,7 @@ function touching(a, b, gap = GAP) {
 
 export function createDocks(env) {
   const { scene, controls, camera, live, invalidate, busy, atFloor, occupied, reduced } = env;
-  const state = { on: false, yaw: 0, anchor: new V3(), radius: 0, seats: new Map(), dims: new Map(), pads: new Map() };
+  const state = { on: false, initialized: false, yaw: 0, anchor: new V3(), radius: 0, seats: new Map(), dims: new Map(), pads: new Map() };
 
   // --- the ring ---------------------------------------------------------
   function frameAt(k, R = state.radius) {
@@ -159,9 +159,15 @@ export function createDocks(env) {
 
   // --- choosing and holding seats --------------------------------------------
   function enable() {
+    state.on = true;
+    if (state.initialized) {
+      paint();
+      invalidate();
+      return;
+    }
+    state.initialized = true;
     const eye = camera.position.clone().sub(controls.target);
     state.yaw = heading(eye);
-    state.seats.clear();
     state.radius = 0;
     const dims = new Map(SLOTS.map((k) => [k, DEFAULT]));
     state.radius = solve(dims);
@@ -180,14 +186,12 @@ export function createDocks(env) {
       }
     }
     state.anchor.set((best ?? controls.target).x, (best ?? controls.target).y, floor);
-    state.on = true;
     state.dims = dims;
     paint();
     invalidate();
   }
   function disable() {
-    for (const t of state.seats.values()) delete t.seat;
-    state.seats.clear();
+    // Hiding the overlay is not a request to change the room layout.
     state.on = false;
     paint();
     invalidate();
@@ -295,7 +299,7 @@ export function createDocks(env) {
       b.title = (t.seat !== undefined ? 'Leave dock: ' : 'Seat in a dock: ') + t.name;
       b.setAttribute('aria-label', b.title);
     }
-    if (state.on && state.seats.size && !busy()) {
+    if (state.seats.size && !busy()) {
       const now = allDims();
       let moved = [...now].some(([k, d]) => !same(state.dims.get(k), d));
       for (const [k, t] of state.seats) {

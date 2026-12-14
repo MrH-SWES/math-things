@@ -152,6 +152,26 @@ try {
   if (process.env.OUTPUT) await page.screenshot({path: resolve(process.env.OUTPUT, (touch ? 'touch' : 'mouse') + '-eight-docks.png')});
   ok('all eight tools seated without scaling or changing their math');
 
+  // Hide/show with a full ring. Only the visibility controls may change.
+  const seatedBeforeHide = await snapshot();
+  const camBeforeHide = (await inspect()).camera;
+  await press(bar('dockToggle'));
+  const hidden = await docks();
+  assert.equal(hidden.on, false);
+  assert.deepEqual(hidden.slots, full.slots, 'hiding retains all eight assignments and world positions');
+  assert.ok(await bar('dockLeft').isDisabled());
+  assert.ok(await bar('dockRight').isDisabled());
+  assert.equal(await page.locator('.seat-dock:visible').count(), 0);
+  await press(bar('dockToggle'));
+  const shown = await docks();
+  assert.equal(shown.on, true);
+  assert.deepEqual(shown.slots, full.slots, 'showing restores the exact ring');
+  assert.equal(shown.radius, full.radius);
+  assert.deepEqual(await snapshot(), seatedBeforeHide);
+  assert.deepEqual((await inspect()).camera, camBeforeHide);
+  ok('hide and show keep every seat, position, camera and math state');
+
+
   async function step(dir, k) {
     const before = await snapshot();
     const old = (await inspect()).camera;
