@@ -613,14 +613,19 @@ function loop(now) {
   docks.sync();
   const bounds = new THREE.Box3();
   let reach = 0;
+  const parts = [];
   for (const t of all) {
     t.root.updateMatrixWorld();
     t.api.prepare?.();
     // Extra camera travel needn't enlarge the floor or soften nearby shadows.
     reach = Math.max(reach, t.api.cameraReach || 0);
-    bounds.union((t.api.workArea || t.api.bounds()).clone().applyMatrix4(t.group.matrixWorld));
+    const local = t.api.workArea || t.api.bounds();
+    bounds.union(local.clone().applyMatrix4(t.group.matrixWorld));
+    parts.push([local, t.group.matrixWorld]);
   }
-  room.render(bounds, reach);
+  room.render(bounds, reach, parts);
+  // A court rising or sinking keeps drawing until it settles.
+  if (room.settling()) dirty = true;
   for (const t of all) if (t.out && !t.animating) project(t);
 }
 
@@ -711,6 +716,7 @@ const navigation = new Set(),
 // Optional floor docks. They only seat, turn and show pads; the room keeps its camera and input.
 const docks = createDocks({
   scene,
+  architecture: room.architecture,
   controls,
   camera,
   live: () => [...store.values()].filter((t) => t.root.parent),
@@ -726,6 +732,29 @@ const docks = createDocks({
     docks.noticeTimer = setTimeout(() => (el.textContent = ''), 2500);
   },
 });
+// Two finishes for the room. Only materials change: the camera, every tool,
+// its dock and its math stay exactly as they are.
+const finishBar = document.createElement('div');
+finishBar.id = 'finish';
+finishBar.setAttribute('role', 'group');
+finishBar.setAttribute('aria-label', 'Room finish');
+finishBar.innerHTML = Object.entries({ ivory: 'Satin ivory stone', terrazzo: 'Polished dark terrazzo' })
+  .map(([id, label]) => `<button type="button" data-finish="${id}" title="${label}" aria-label="${label}" aria-pressed="false"><i></i></button>`)
+  .join('');
+// Right after the canvas, so every tool host added later paints over it.
+canvas.after(finishBar);
+function setFinish(name) {
+  const now = room.architecture.setFinish(name);
+  docks.setFinish?.(now);
+  for (const b of finishBar.children) b.setAttribute('aria-pressed', String(b.dataset.finish === now));
+  invalidate();
+  return now;
+}
+finishBar.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-finish]');
+  if (b) setFinish(b.dataset.finish);
+});
+setFinish(new URLSearchParams(location.search).get('finish') || 'ivory');
 // A browser can drop the click of a quick tap following a drag, or send it
 // to a control that moved into place under a lifted finger. Resolve a button
 // tap once on release. Text fields, checkboxes and selects keep native input.
@@ -1092,6 +1121,8 @@ if (location.search.includes('test')) {
       })),
     }),
     docks: () => docks.inspect(),
+    finish: (name) => (name ? setFinish(name) : room.architecture.finish),
+    architecture: () => room.architecture.inspect(),
     world: (x, y, z) => screen(new V3(x, y, z).project(camera)),
     redraw: invalidate,
     point: (id, ...p) => store.get(id).ctx.screen(new V3(...p)),

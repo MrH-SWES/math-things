@@ -18,7 +18,8 @@ main {
 }
 body {
   --garden-footer-clearance: calc(env(safe-area-inset-bottom, 0px) + 30px);
-  background: radial-gradient(130% 95% at 50% 40%, #fbfaf8 0%, #f3f1ed 55%, #e7e3dc 100%);
+  /* The sky above the courts. Floor and walls haze into exactly this colour. */
+  background: #f4f1ec;
   font:
     500 14px Lexend,
     system-ui,
@@ -244,4 +245,78 @@ canvas {
     min-width: 44px;
     height: 44px;
   }
+}
+
+/* Room finish: two swatches, top right. It has no z-index and comes early in
+   the page, so a tool's own toolbar paints over it and the floor corners stay
+   free for gestures. Hide the controls to reach it under a wide toolbar. */
+#finish {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #ffffffeb;
+  border-radius: 999px;
+  background: #faf9f6e6;
+  box-shadow: 0 6px 18px #342d2422, 0 1px 3px #45372412;
+  backdrop-filter: blur(12px);
+}
+#finish button {
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+#finish button i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0000001f, 0 1px 2px #0000002a;
+}
+#finish [data-finish='ivory'] i {
+  background: radial-gradient(circle at 35% 30%, #fbf8f2, #e4dccf 70%, #d6ccbc);
+}
+#finish [data-finish='terrazzo'] i {
+  background:
+    radial-gradient(circle at 30% 35%, #d9d5cc 0 1.6px, transparent 2px),
+    radial-gradient(circle at 64% 58%, #8c8a86 0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 48% 76%, #d9d5cc 0 1.1px, transparent 1.5px),
+    radial-gradient(circle at 70% 28%, #6f5747 0 1.2px, transparent 1.6px),
+    radial-gradient(circle at 40% 35%, #34353a, #1d1e21 75%);
+}
+#finish button[aria-pressed='true'] {
+  background: transparent;
+  color: inherit;
+  box-shadow: 0 0 0 1.5px #6f63d6;
+}
+#finish button:hover:not([aria-pressed='true']),
+#finish button:focus-visible {
+  background: #e9e7e2;
+}
+@media (pointer: coarse) {
+  #finish button {
+    width: 40px;
+    height: 40px;
+  }
+}
+html[data-finish='terrazzo'] body {
+  background: #ecebe8;
+}
+html[data-finish='terrazzo'] .garden-brand {
+  color: #f1f0ec;
+  text-shadow: 0 1px 3px #0009;
+}
+html[data-finish='terrazzo'] .garden-tagline,
+html[data-finish='terrazzo'] #notice,
+html[data-finish='terrazzo'] #hint {
+  color: #d6d4cf;
 }
