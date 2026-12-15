@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Prime Altar | Math Things.</title>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#0b0d10; --paper:#F5F5F7; --ink:#1D1D1F; --gray:#86868B; --solved:#01B069; --neon:#22c55e; }
+    *,*::before,*::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100%; overflow:hidden; background:var(--bg); font-family:'Lexend',system-ui,sans-serif; touch-action:none; overscroll-behavior:none; -webkit-user-select:none; user-select:none; }
+
+    [hidden] { display:none !important; }
+    #gl { position:fixed; inset:0; width:100%; height:100%; display:block; outline:none; touch-action:none; }
+
+    /* ── Room chrome: icon-only ── */
+    #home-btn {
+      position:fixed; top:max(12px, env(safe-area-inset-top)); left:max(12px, env(safe-area-inset-left)); z-index:30;
+      width:46px; height:46px; border-radius:50%; border:1px solid rgba(255,255,255,0.16);
+      background:rgba(14,16,20,0.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+      display:flex; align-items:center; justify-content:center; cursor:pointer;
+    }
+    #home-btn:active { transform:scale(0.94); }
+    .bead { width:14px; height:14px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #d9ffe9 0%, #2fe08b 45%, #04803f 100%); box-shadow:0 0 10px rgba(47,224,139,0.55); display:inline-block; }
+    #ledger {
+      position:fixed; top:max(18px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:25; pointer-events:none;
+      display:flex; align-items:baseline; gap:8px; font-weight:800; font-size:22px; color:#e9eef5; letter-spacing:-0.5px;
+      text-shadow:0 0 10px rgba(190,214,255,0.5), 0 1px 2px rgba(0,0,0,0.7); opacity:0; transition:opacity .2s;
+    }
+    #ledger.show { opacity:1; }
+    #ledger .op { font-weight:600; font-size:15px; color:rgba(255,255,255,0.35); }
+    #ledger .prod { color:rgba(255,255,255,0.62); }
+
+    /* ── Grid: two 12-column calendars (Factor / Build), every room open ── */
+    #grid-screen { position:fixed; inset:0; z-index:20; background:var(--paper); display:flex; flex-direction:column; overflow:hidden; }
+    #grid-screen.hidden { display:none; }
+    .gh { display:flex; align-items:center; justify-content:space-between; padding:max(14px, env(safe-area-inset-top)) 16px 10px; flex-shrink:0; }
+    .gh-tools { display:flex; align-items:center; gap:10px; }
+    .toggle { display:flex; gap:2px; background:rgba(0,0,0,0.06); border-radius:12px; padding:3px; }
+    .tbtn { padding:6px 12px; border-radius:9px; border:none; background:transparent; cursor:pointer; display:flex; align-items:center; justify-content:center; line-height:0; }
+    .tbtn.active { background:#fff; box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+    .tbtn svg { width:32px; height:28px; opacity:0.45; }
+    .tbtn.active svg { opacity:0.9; }
+    #reset-btn { width:34px; height:34px; border-radius:50%; border:none; background:rgba(0,0,0,0.05); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+    #reset-btn svg { width:16px; height:16px; opacity:0.55; }
+    #num-grid {
+      flex:1; min-height:0; overflow-y:auto; touch-action:pan-y; padding:6px clamp(8px,2vw,24px) 24px;
+      display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:clamp(4px,1vw,12px); align-content:start;
+    }
+    .nc {
+      position:relative; aspect-ratio:1; border-radius:clamp(6px,1.2vw,12px); background:#fff; border:1px solid rgba(0,0,0,0.05);
+      box-shadow:0 1px 6px rgba(0,0,0,0.04); display:flex; align-items:center; justify-content:center; cursor:pointer;
+      font-weight:800; font-size:clamp(11px, 2.6vw, 26px); color:var(--ink); letter-spacing:-0.5px;
+    }
+    .nc:active { transform:scale(0.94); }
+    .nc.done { border-color:rgba(1,176,105,0.35); }
+    .nc.done::after { content:''; position:absolute; top:12%; right:12%; width:clamp(4px,0.9vw,7px); height:clamp(4px,0.9vw,7px); border-radius:50%; background:var(--solved); box-shadow:0 0 6px rgba(1,176,105,0.45); }
+    .nc.prime { color:#c2186b; }
+    .nc.one { color:#4b5563; }
+
+    /* ── Ceremony ── */
+    #fade { position:fixed; inset:0; background:#0b0d10; opacity:0; pointer-events:none; z-index:50; transition:opacity .35s ease; }
+    #fade.on { opacity:1; }
+    #flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:60; transition:opacity .3s; }
+    #flash.show { opacity:0.12; }
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+<canvas id="gl" tabindex="-1"></canvas>
+<button id="home-btn" aria-label="Home" hidden><span class="bead"></span></button>
+<div id="ledger" aria-hidden="true"></div>
+
+<div id="grid-screen" class="hidden">
+  <div class="gh">
+    <span class="bead" aria-hidden="true" style="width:18px;height:18px"></span>
+    <div class="gh-tools">
+      <div class="toggle">
+        <button class="tbtn active" id="gmt-factor" aria-label="Factor mode"><svg viewBox="0 0 32 28" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="gF" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e6e8ec"/><stop offset="35%" stop-color="#b8bac2"/><stop offset="70%" stop-color="#d0d2da"/><stop offset="100%" stop-color="#9a9ca4"/></linearGradient>
+          </defs>
+          <g transform="translate(2,1)">
+            <rect x="3" y="16" width="10" height="9" rx="0.8" fill="url(#gF)" stroke="rgba(0,0,0,0.15)" stroke-width="0.6"/>
+            <g transform="rotate(-30 3 16)"><rect x="3" y="5" width="10" height="11" rx="0.8" fill="url(#gF)" stroke="rgba(0,0,0,0.18)" stroke-width="0.6"/></g>
+            <path d="M6 24 L4 26.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/><path d="M6 24 L7.5 26.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/>
+          </g>
+        </svg></button>
+        <button class="tbtn" id="gmt-build" aria-label="Build mode"><svg viewBox="0 0 32 28" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="gM" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f4f8fc"/><stop offset="30%" stop-color="#aeb8c6"/><stop offset="55%" stop-color="#eef3f9"/><stop offset="100%" stop-color="#8c96a4"/></linearGradient>
+            <radialGradient id="gG" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="rgba(255,240,200,0.9)"/><stop offset="55%" stop-color="rgba(255,140,40,0.35)"/><stop offset="100%" stop-color="rgba(40,20,10,0.5)"/></radialGradient>
+          </defs>
+          <g transform="translate(14,1)">
+            <rect x="3" y="16" width="10" height="9" rx="0.8" fill="#1a1010" stroke="rgba(255,160,80,0.35)" stroke-width="0.6"/>
+            <rect x="3" y="16" width="10" height="9" rx="0.8" fill="url(#gG)" opacity="0.5"/>
+            <g transform="translate(8,16) rotate(-60)"><rect x="-5" y="-11" width="10" height="11" rx="0.8" fill="url(#gM)" stroke="rgba(40,44,52,0.7)" stroke-width="0.7"/></g>
+            <path d="M10 6 L8 3.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/><path d="M10 6 L11.5 3.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/>
+          </g>
+        </svg></button>
+      </div>
+      <button id="reset-btn" aria-label="Reset progress"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" stroke="#1D1D1F" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M13.7 1.8v3h-3" stroke="#1D1D1F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg></button>
+    </div>
+  </div>
+  <div id="num-grid"></div>
+</div>
+
+<div id="fade"></div>
+<div id="flash"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { createPrimeBlock }      from './modules/primeBlock.js';
+import { createMirrorOneCube }   from './modules/mirrorOneCube.js';
+import { createCompositeBlock }  from './modules/compositeBlock.js';
+import { createPrimeDexShelf }   from './modules/primeDexShelf.js';
+import { createFoldableObelisk } from './modules/obeliskFolding.js';
+import { createAltarRoom }       from './modules/altarRoom.js';
+import { createShatterSystem }   from './modules/shatterEffect.js';
+import * as L from './logic.js';
+
+const { isPrime, allFactors, properFactors, primeFactors, clamp } = L;
+const $ = (id) => document.getElementById(id);
+const haptic = (p) => { try { navigator.vibrate?.(p); } catch (e) {} };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ════════════════════════════════════════
+// STATE + PERSISTENCE (same save key/shape as the DOM version)
+// ════════════════════════════════════════
+const S = { primeDex: new Set(), fDone: new Set([1]), bDone: new Set([1]), fDiscMap: {}, gridMode: 'factor' };
+const SAVE_KEY = 'math-things-prime-altar-v2';
+function saveState() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      primeDex: [...S.primeDex], fDone: [...S.fDone], bDone: [...S.bDone],
+      fDiscMap: Object.fromEntries(Object.entries(S.fDiscMap).map(([k, v]) => [k, [...v]])),
+    }));
+  } catch (e) {}
+}
+function loadState() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!d) return;
+    S.primeDex = new Set(d.primeDex || []);
+    S.fDone = new Set(d.fDone || [1]); S.fDone.add(1);
+    S.bDone = new Set(d.bDone || [1]); S.bDone.add(1);
+    Object.entries(d.fDiscMap || {}).forEach(([k, v]) => { S.fDiscMap[k] = new Set(v); });
+  } catch (e) {}
+}
+
+// ════════════════════════════════════════
+// RENDERER, SCENES, CAMERAS
+// ════════════════════════════════════════
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const DPR_MAX = Math.min(window.devicePixelRatio || 1, 2);   // hard cap: dpr <= 2
+let dpr = DPR_MAX;
+renderer.autoClear = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07090c);
+const camera = new THREE.PerspectiveCamera(L.FOV, 1, 0.5, 220);
+scene.add(camera);
+
+const hudScene = new THREE.Scene();                       // screen-pinned shelf + altar row
+const hudCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
+
+function makeEnv(k) {
+  const pm = new THREE.PMREMGenerator(renderer);
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 16, 8), new THREE.MeshBasicMaterial({ color: 0x0c0f14, side: THREE.BackSide })));
+  const panel = (w, h, pos, c) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m);
+  };
+  panel(24, 6, [0, 26, 12], 0xdde8ff); panel(6, 20, [-26, 8, 6], 0xbcd0ff); panel(6, 16, [26, 6, -4], 0xffd6e6);
+  const tex = pm.fromScene(s, 0.04).texture;
+  pm.dispose();
+  return tex;
+}
+scene.environment = makeEnv(1.6);        // dim: keeps the cavern chiaroscuro, gives steel/mirror something to catch
+hudScene.environment = makeEnv(4);
+hudScene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const hudKey = new THREE.DirectionalLight(0xffffff, 2.4); hudKey.position.set(-300, 500, 700); hudScene.add(hudKey);
+
+// ════════════════════════════════════════
+// FONT (canvas textures are baked at module creation, so wait for Lexend 800)
+// ════════════════════════════════════════
+async function loadFont() {
+  try {
+    await Promise.race([
+      Promise.all([document.fonts.load('800 100px "Lexend"'), document.fonts.load('400 20px "Lexend"')]),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
+  } catch (e) {}
+}
+
+// ════════════════════════════════════════
+// MODULES (built once)
+// ════════════════════════════════════════
+let room, shatter, protoCube, factorShelf, buildShelf = null, shelf = null;
+let shake = 0, warming = false;
+const regListeners = [];
+function dexEvent(evt, data) {
+  if (evt === 'registered') { S.primeDex.add(data.n); saveState(); regListeners.forEach((f) => f(data.n)); }
+}
+function buildModules() {
+  room = createAltarRoom(THREE, { roomNumber: 12, ambientLevel: 0.22 });
+  scene.add(room.group);
+
+  shatter = createShatterSystem(THREE, { floorY: L.ANCHOR.y, onShake: (a) => { if (warming) return; shake = Math.max(shake, a); haptic([60, 30, 60]); } });
+  scene.add(shatter.group);
+
+  protoCube = createMirrorOneCube(THREE, { size: 1, finish: 'smoked', cubeMapSize: 256 });
+  protoCube.group.position.set(0, L.ANCHOR.y + 3, L.ANCHOR.z);
+  protoCube.group.visible = false;       // template + reflection probe only; clones are what you see
+  scene.add(protoCube.group);
+
+  factorShelf = createPrimeDexShelf(THREE, { discoveredPrimes: [...S.primeDex], onEvent: dexEvent });
+  shelfWrap.add(factorShelf.group);
+
+  // soapstone altar → screen-pinned HUD (so 16 trinkets stay legible on a phone)
+  altarRef = room.trinketLayer.parent;
+  altarWrap.add(altarRef);
+  altarRef.position.set(0, 0, 0);
+  hudScene.add(altarWrap, shelfWrap);
+}
+const shelfWrap = new THREE.Group(); shelfWrap.rotation.x = 0.5; shelfWrap.position.z = 200;
+const altarWrap = new THREE.Group(); altarWrap.rotation.x = 0.35;
+let altarRef = null;
+
+function ensureBuildShelf() {
+  if (buildShelf) return buildShelf;
+  const all = []; for (let i = 2; i <= 144; i++) if (isPrime(i)) all.push(i);   // infinite dispenser: every prime, no lockout
+  buildShelf = createPrimeDexShelf(THREE, { discoveredPrimes: all });
+  shelfWrap.add(buildShelf.group);
+  return buildShelf;
+}
+function useShelf(which) {
+  shelf = which;
+  factorShelf.group.visible = which === factorShelf;
+  if (buildShelf) buildShelf.group.visible = which === buildShelf;
+}
+
+// ════════════════════════════════════════
+// TWEENS (frame-driven, promise-based, pause with the loop)
+// ════════════════════════════════════════
+const EASE = {
+  lin: (t) => t, out2: (t) => 1 - (1 - t) * (1 - t), inout2: (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
+  out3: (t) => 1 - Math.pow(1 - t, 3),
+  back: (t) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); },
+  sinPulse: (t) => Math.sin(t * Math.PI),
+};
+let tweens = [];
+function T({ dur = 400, delay = 0, ease = EASE.inout2, update, start }) {
+  return new Promise((resolve) => { tweens.push({ dur, delay, ease, update, start, t: 0, started: false, resolve }); });
+}
+const sleep = (ms) => T({ dur: ms });
+function stepTweens(dt) {
+  const ms = dt * 1000;
+  const live = [];
+  for (const tw of tweens) {
+    tw.t += ms;
+    if (tw.t < tw.delay) { live.push(tw); continue; }
+    if (!tw.started) { tw.started = true; tw.start && tw.start(); }
+    const p = Math.min(1, (tw.t - tw.delay) / tw.dur);
+    tw.update && tw.update(tw.ease(p), p);
+    if (p < 1) live.push(tw); else tw.resolve();
+  }
+  tweens = live;
+}
+
+// ════════════════════════════════════════
+// SMALL SCENE HELPERS
+// ════════════════════════════════════════
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    if (o.userData && o.userData.keep) return;
+    o.geometry && o.geometry.dispose && o.geometry.dispose();
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    ms.forEach((m) => { Object.values(m).forEach((v) => { if (v && v.isTexture) v.dispose(); }); m.dispose && m.dispose(); });
+  });
+}
+function markKeep(obj) { obj.traverse((o) => { o.userData = o.userData || {}; o.userData.keep = true; }); }
+
+const content = new THREE.Group();     // everything room-specific that lives on the stage
+let ctx = null;                        // current room context
+let gen = 0;                           // room generation: async chains bail when it changes
+const updaters = new Set();            // fn(dt, elapsed)
+
+function clearContent() {
+  gen++;
+  tweens = [];
+  shatter && shatter.clear();
+  updaters.clear();
+  for (const ch of [...content.children]) { content.remove(ch); disposeTree(ch); }
+  ctx = null;
+  $('ledger').classList.remove('show');
+}
+
+function makeCube(u) {
+  const g = new THREE.Group();
+  protoCube.group.children.forEach((c) => {
+    if (c.isCamera || c.type === 'CubeCamera') return;
+    const m = c.clone(); m.castShadow = false; m.receiveShadow = false; g.add(m);
+  });
+  g.scale.setScalar(u);
+  markKeep(g);                                  // geometry/materials are shared with the probe cube
+  return g;
+}
+function refreshReflection() {
+  if (!protoCube) return;
+  protoCube.updateReflection(renderer, scene);  // on demand only — never per frame
+  protoCube.group.visible = false;
+}
+
+function makeBlockFor(P, u) {
+  if (isPrime(P)) {
+    const b = createPrimeBlock(THREE, { value: P, form: 'segment', height: P * u, width: u, includeLights: false });
+    b.group.position.y = (P * u) / 2;
+    updaters.add((dt, t) => b.update(t));
+    b.group.userData.updater = [...updaters].pop();
+    return b;
+  }
+  const b = createCompositeBlock(THREE, { value: P, units: P, unitSize: u, finish: 'steel', numeralStyle: 'enamel', showHinges: true, greenHandle: true });
+  b.group.position.y = (P * u) / 2;
+  updaters.add((dt, t) => b.update(t));
+  b.group.userData.updater = [...updaters].pop();
+  return b;
+}
+function removeBlock(b) {
+  if (!b) return;
+  updaters.delete(b.group.userData.updater);
+  content.remove(b.group);
+  b.dispose && b.dispose();
+}
+
+function flashBox(u, units, hex) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(u * 1.12, units * u * 1.02, u * 1.12),
+    new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.position.y = (units * u) / 2;
+  content.add(m);
+  return m;
+}
+async function fuseFlash(u, units, hex) {
+  const f = flashBox(u, units, hex);
+  haptic([40, 60]);
+  await T({ dur: 320, update: (e) => { f.material.opacity = 0.95 * Math.sin(e * Math.PI); f.scale.setScalar(1 + 0.12 * e); } });
+  content.remove(f); f.geometry.dispose(); f.material.dispose();
+}
+
+/** Stack `count` mirror cubes one by one (0-based indices from..to), resolves with the cube list. */
+async function countIn(count, u, g0, { stag = null } = {}) {
+  const cubes = [];
+  const step = stag ?? Math.min(150, 1500 / Math.max(1, count));
+  const jobs = [];
+  for (let i = 0; i < count; i++) {
+    const c = makeCube(u);
+    c.position.y = (i + 0.5) * u;
+    c.scale.setScalar(0.0001);
+    content.add(c); cubes.push(c);
+    jobs.push(T({ delay: i * step, dur: 420, ease: EASE.back, start: () => haptic(6), update: (e) => c.scale.setScalar(Math.max(0.0001, u * e)) }));
+  }
+  await Promise.all(jobs);
+  if (g0 !== gen) return null;
+  return cubes;
+}
+function removeCubes(cubes) { cubes.forEach((c) => content.remove(c)); }
+
+// ════════════════════════════════════════
+// ALTAR ROW (sorted trinkets on the soapstone altar)
+// ════════════════════════════════════════
+const steelBoxMat = new THREE.MeshStandardMaterial({ color: 0x4a525c, metalness: 0.88, roughness: 0.36 });
+const slotMat = new THREE.MeshStandardMaterial({ color: 0x0f1216, roughness: 0.95, metalness: 0.05 });
+const boxGeo = new THREE.BoxGeometry(0.88, 0.88, 0.88);
+const slotGeo = new THREE.BoxGeometry(0.88, 0.05, 0.88);
+let altarCache = new Map();
+function altarItem(kind, v, idx) {
+  const key = `${kind}:${v}:${idx}`;
+  let g = altarCache.get(key);
+  if (g) return g;
+  g = new THREE.Group();
+  if (kind === 'empty') {
+    const m = new THREE.Mesh(slotGeo, slotMat); m.position.y = -0.33; g.add(m);
+  } else if (kind === 'one') {
+    g = shelf.dispensePrime(1) || factorShelf.dispensePrime(1);
+  } else if (kind === 'prime') {
+    g = (shelf && shelf.dispensePrime(v)) || factorShelf.dispensePrime(v);
+    if (!g) { g = new THREE.Group(); g.add(new THREE.Mesh(boxGeo, steelBoxMat)); }
+  } else {   // composite factor
+    const m = new THREE.Mesh(boxGeo, steelBoxMat); m.castShadow = true; g.add(m);
+    const lab = room.createSquareObeliskNumeral(v, 0.78, false); lab.position.z = 0.445; g.add(lab);
+  }
+  g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1);
+  g.userData = { ...(g.userData || {}), value: kind === 'empty' ? 1000 + idx : v, kind, idx };
+  altarCache.set(key, g);
+  return g;
+}
+/** slots: [{kind:'one'|'prime'|'comp'|'empty', v, idx}] */
+function setAltar(slots) {
+  const layer = room.trinketLayer;
+  while (layer.children.length) layer.remove(layer.children[0]);
+  const items = slots.map((s) => altarItem(s.kind, s.v, s.idx));
+  items.forEach((g) => layer.add(g));
+  room.layoutAltarTrinkets(items);
+  ctx && (ctx.altarCount = slots.length);
+  layoutHud();
+}
+
+// ════════════════════════════════════════
+// LAYOUT: HUD + camera framing (responsive; phone portrait ↔ desktop)
+// ════════════════════════════════════════
+let W = innerWidth, H = innerHeight, hudInfo = null, camInfo = null, camTargetX = 0, camX = 0;
+function layoutHud() {
+  if (!room) return;
+  const count = ctx && ctx.altarCount ? ctx.altarCount : 6;
+  hudInfo = L.hudLayout({ W, H, count });
+  const h = hudInfo;
+  // shelf: origin = top-front rim; tray drops below it; slot 1 centred on screen at scroll 0
+  shelfWrap.scale.setScalar(h.sShelf);
+  shelfWrap.position.set(0, -H / 2 + 1.3 * h.sShelf, 200);
+  // altar: floor-level origin, slab top at altarTop
+  altarWrap.scale.setScalar(h.sAltar);
+  const topLocal = 1.65 * Math.cos(altarWrap.rotation.x) * h.sAltar;
+  altarWrap.position.set(0, -H / 2 + h.altarTop - topLocal, 0);
+  camInfo = L.frameCamera({ W, H, hudFrac: h.hudFrac });
+  camera.aspect = W / H;
+  camera.fov = camInfo.fov;
+  camera.position.set(camX, camInfo.camY, camInfo.camZ);
+  camera.updateProjectionMatrix();
+}
+function resize() {
+  W = innerWidth; H = innerHeight;
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W, H, false);
+  hudCam.left = -W / 2; hudCam.right = W / 2; hudCam.top = H / 2; hudCam.bottom = -H / 2;
+  hudCam.updateProjectionMatrix();
+  layoutHud();
+}
+let _rt = null;
+addEventListener('resize', () => { clearTimeout(_rt); _rt = setTimeout(resize, 80); });
+addEventListener('orientationchange', () => { clearTimeout(_rt); _rt = setTimeout(resize, 200); });
+
+// ════════════════════════════════════════
+// ROOM COMMON
+// ════════════════════════════════════════
+function newRoom(mode, n) {
+  clearContent();
+  altarCache = new Map();
+  const u = L.unitFor(n);
+  ctx = { mode, n, u, gen, busy: true, altarCount: 6, solved: false };
+  room.setRoomNumber(n);
+  content.position.set(0, 0, 0);
+  if (!content.parent) room.stageAnchor.add(content);
+  camTargetX = 0;
+  return ctx;
+}
+function worldToPx(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, z: p.z }; }
+function ceilingWorldY() { return L.ANCHOR.y + ctx.n * ctx.u; }
+function showAffirm() { const e = $('flash'); e.classList.add('show'); haptic([20, 25, 20, 25, 40]); setTimeout(() => e.classList.remove('show'), 350); }
+function markSolved() { ctx.solved = true; room.setSolved(true); showAffirm(); }
+function warmEffects() {   // pre-compile with extra shatter lights present so the first real burst doesn't hitch
+  warming = true;
+  try {
+    const far = new THREE.Vector3(0, -40, -5.5), sz = new THREE.Vector3(1, 1, 1);
+    shatter.triggerCeilingShatter(far, sz); shatter.triggerPrimeShatter(far, sz);
+    renderer.compile(scene, camera);
+    shatter.clear();
+  } catch (e) {}
+  warming = false;
+}
+
+// ════════════════════════════════════════
+// FACTOR ROOM
+// ════════════════════════════════════════
+function factorSlots(n) {
+  const disc = ctx.disc;
+  return allFactors(n).map((f, i) => {
+    if (f === 1) return { kind: 'one', v: 1, idx: i };
+    const shown = disc.has(f) && (f !== n || ctx.identityShown) && !(ctx.pending && ctx.pending.has(f));
+    if (!shown) return { kind: 'empty', v: f, idx: i };
+    return { kind: isPrime(f) ? 'prime' : 'comp', v: f, idx: i };
+  });
+}
+function setFactorAltar() { setAltar(factorSlots(ctx.n)); }
+
+async function enterFactor(n) {
+  const c = newRoom('factor', n);
+  const g = c.gen;
+  useShelf(factorShelf);
+  c.disc = S.fDone.has(n) ? new Set(allFactors(n)) : (S.fDiscMap[n] ? new Set(S.fDiscMap[n]) : new Set([1, n]));
+  c.identityShown = n === 1;
+  c.pending = new Set();
+  const preSolved = n === 1 || isPrime(n);
+  if (preSolved) { S.fDone.add(n); saveState(); }
+  c.wasSolved = S.fDone.has(n);
+  room.setSolved(c.wasSolved && !preSolved ? true : false);
+  c.solved = c.wasSolved && !preSolved;
+  setFactorAltar();
+  factorShelf.scrollToSlot(Math.max(1, Math.round(W / hudInfo.slotPx / 2) + 1));
+  resize();
+
+  if (n === 1) {
+    const cube = makeCube(c.u); cube.position.y = c.u / 2; content.add(cube);
+    refreshReflection(); warmEffects();
+    c.busy = false; c.solved = true; room.setSolved(true);
+    return;
+  }
+
+  const cubes = await countIn(n, c.u, g);
+  if (!cubes || g !== gen) return;
+  refreshReflection();
+  await fuseFlash(c.u, n, isPrime(n) ? 0xff8c00 : 0xffffff);
+  if (g !== gen) return;
+  removeCubes(cubes);
+
+  if (isPrime(n)) {
+    const b = makeBlockFor(n, c.u); content.add(b.group); c.block = b;
+    c.identityShown = true; setFactorAltar();
+    const isNew = !S.primeDex.has(n);
+    if (isNew) {
+      c.pending.add(n); setFactorAltar();
+      c.onSolveAfterDrop = true;
+      factorShelf.registerPrime(n);     // arcing drop → 'registered' event
+    } else { c.solved = true; room.setSolved(true); showAffirmDelayed(); }
+    c.busy = false;
+  } else {
+    const ob = createFoldableObelisk(THREE, {
+      value: n, unitSize: c.u, autoUpright: true, foldSpeed: 1.0,
+      onSlam: () => { haptic(24); shake = Math.max(shake, 0.05); },
+      onFused: () => { c.busy = false; },
+    });
+    content.add(ob.group); c.ob = ob; c.obPrev = 'intact';
+    updaters.add((dt, t) => ob.update(dt, t));
+    c.identityShown = true; setFactorAltar();
+    c.busy = false;
+  }
+  warmEffects();
+}
+function showAffirmDelayed() { setTimeout(showAffirm, 300); }
+
+regListeners.push((p) => {
+  if (!ctx || ctx.mode !== 'factor') return;
+  ctx.pending && ctx.pending.delete(p);
+  setFactorAltar();
+  if (ctx.onSolveAfterDrop && p === ctx.n) { ctx.onSolveAfterDrop = false; markSolved(); }
+  if (ctx.deferSolved) { ctx.deferSolved = false; markSolved(); }
+});
+
+function checkFactorSolved() {
+  const n = ctx.n;
+  S.fDiscMap[n] = new Set(ctx.disc);
+  if (!S.fDone.has(n) && allFactors(n).every((f) => ctx.disc.has(f))) {
+    S.fDone.add(n); saveState();
+    if (ctx.pending && ctx.pending.size) ctx.deferSolved = true; else markSolved();
+  } else saveState();
+}
+function onFolded() {
+  const c = ctx, d = c.foldD;
+  const isNewFactor = !c.disc.has(d);
+  const isNewPrime = isPrime(d) && !S.primeDex.has(d);
+  if (isNewFactor) c.disc.add(d);
+  if (isNewPrime) c.pending.add(d);
+  setFactorAltar();
+  checkFactorSolved();
+  if (isNewPrime) factorShelf.registerPrime(d);
+  // camera glides toward the accordion's centre of mass so a fold never leaves frame
+  const count = c.n / d;
+  camTargetX = -((count - 1) * c.u) / 2;
+}
+function factorTap(px, py) {
+  const c = ctx;
+  if (c.busy || !c.ob) return false;
+  const st = c.ob.getState();
+  const cam = camera;
+  if (st === 'intact') {
+    let best = null, bestD = 30;
+    for (const pin of c.ob.getInteractiveObjects()) {
+      const wp = pin.getWorldPosition(new THREE.Vector3());
+      const sp = worldToPx(wp);
+      const dist = Math.hypot((sp.x - px) * 0.6, sp.y - py);
+      if (dist < bestD) { bestD = dist; best = pin; }
+    }
+    if (best) {
+      c.foldD = best.userData.divisor;
+      if (c.ob.foldBy(c.foldD)) { c.busy = true; haptic(50); return true; }
+    }
+  } else if (st === 'folded') {
+    const objs = c.ob.getInteractiveObjects();
+    if (objs.length) {
+      const sp = worldToPx(objs[0].getWorldPosition(new THREE.Vector3()));
+      if (Math.hypot(sp.x - px, (sp.y - py) * 0.8) < 64) {
+        c.busy = true; haptic(12); camTargetX = 0; c.ob.liftBackUp(); return true;
+      }
+    }
+  }
+  return false;
+}
+function watchObelisk() {
+  const c = ctx;
+  if (!c || c.mode !== 'factor' || !c.ob) return;
+  const st = c.ob.getState();
+  if (st !== c.obPrev) {
+    if (st === 'folded') { c.busy = false; onFolded(); }
+    c.obPrev = st;
+  }
+}
+
+// ════════════════════════════════════════
+// BUILD ROOM
+// ════════════════════════════════════════
+function makeLaser(y, u) {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.BoxGeometry(40, 0.035, 0.035), new THREE.MeshBasicMaterial({ color: 0xff3b30, depthTest: false, transparent: true }));
+  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64;
+  const x = cv.getContext('2d'); const gr = x.createLinearGradient(0, 0, 0, 64);
+  gr.addColorStop(0, 'rgba(255,50,40,0)'); gr.addColorStop(0.5, 'rgba(255,60,48,0.8)'); gr.addColorStop(1, 'rgba(255,50,40,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
+  const glowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(40, 0.7), glowMat);
+  core.renderOrder = 20; glow.renderOrder = 19;
+  g.add(glow, core);
+  g.position.set(0, y, u * 0.9);
+  updaters.add((dt, t) => { const p = 0.78 + 0.22 * Math.sin(t * 5); core.material.opacity = p; glowMat.opacity = 0.55 + 0.35 * p; });
+  return g;
+}
+function buildSlots() {
+  const n = ctx.n, exp = L.expectedPrimes(n);
+  const slots = [];
+  ctx.stack.forEach((e, i) => slots.push({ kind: 'prime', v: e.p, idx: i }));
+  for (let i = ctx.stack.length; i < exp.length; i++) slots.push({ kind: 'empty', v: exp[i], idx: i });
+  return slots;
+}
+function setBuildAltar() { setAltar(buildSlots()); }
+function renderLedger() {
+  const el = $('ledger');
+  if (ctx.stack.length <= 1) { el.classList.remove('show'); el.innerHTML = ''; return; }
+  el.innerHTML = ctx.stack.map((e, i) => (i ? '<span class="op">×</span>' : '') + `<span>${e.p}</span>`).join('') + `<span class="op">=</span><span class="prod">${ctx.product}</span>`;
+  el.classList.add('show');
+}
+function addSeamMark() {
+  if (ctx.mark) { content.remove(ctx.mark); disposeTree(ctx.mark); ctx.mark = null; }
+  const last = ctx.stack[ctx.stack.length - 1];
+  if (!last || last.prevProduct <= 0 || !ctx.block) return;
+  const u = ctx.u;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, u * 0.98, 12).rotateZ(Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.25, emissive: 0x335544, emissiveIntensity: 0.5 }));
+  m.position.set(0, last.prevProduct * u, u * 0.52);
+  content.add(m); ctx.mark = m;
+}
+
+async function enterBuild(n) {
+  const c = newRoom('build', n);
+  useShelf(ensureBuildShelf());
+  c.stack = []; c.product = 0; c.block = null; c.ghosts = [];
+  c.solved = S.bDone.has(n);
+  room.setSolved(c.solved);
+  content.add(makeLaser(n * c.u, c.u));
+  c.ceilY = n * c.u;
+  setBuildAltar();
+  buildShelf.scrollToSlot(Math.max(1, Math.round(W / hudInfo.slotPx / 2) + 1));
+  resize();
+  refreshReflection(); warmEffects();
+  c.busy = false;
+}
+
+function ghostCopy(units, u, isGlassBase) {
+  const h = units * u;
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(u * 0.9, h, u * 0.9),
+    new THREE.MeshStandardMaterial({ color: isGlassBase ? 0xff7ac8 : 0x9fe8ff, emissive: isGlassBase ? 0x6a1550 : 0x1a6a8a, emissiveIntensity: 0.7, transparent: true, opacity: 0.55, depthWrite: false, metalness: 0.3, roughness: 0.2 }));
+  body.position.y = h / 2;
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), new THREE.LineBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.8 }));
+  edges.position.y = h / 2;
+  g.add(body, edges);
+  return g;
+}
+function makeArms(prevH, copies, u, glassBase, startRot) {
+  const arms = [];
+  for (let i = 0; i < copies; i++) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, (i + 1) * prevH * u, 0);
+    pivot.rotation.z = startRot;
+    pivot.visible = startRot === 0;
+    pivot.add(ghostCopy(prevH, u, glassBase));
+    content.add(pivot);
+    arms.push(pivot);
+  }
+  return arms;
+}
+
+async function placeBuildPrime(p) {
+  const c = ctx;
+  if (!c || c.mode !== 'build' || c.busy) return;
+  const g = c.gen, n = c.n, u = c.u, prev = c.product;
+  const out = L.buildOutcome(prev, p, n);
+  c.busy = true;
+  c.stack.push({ p, prevProduct: prev });
+  c.product = out.product;
+  setBuildAltar(); renderLedger();
+
+  if (out.kind === 'first') {
+    if (out.overshoot) await animateFirstOvershoot(p, g);
+    else await animateFirstPrime(p, g);
+  } else if (out.overshoot) await animateHingeOvershoot(prev, p, g);
+  else await animateHinge(prev, p, out.product, g);
+  if (g !== gen) return;
+
+  if (out.overshoot) { c.stack.pop(); c.product = prev; }
+  setBuildAltar(); renderLedger(); addSeamMark();
+  c.busy = false;
+  if (!out.overshoot && out.solved) {
+    S.bDone.add(n); saveState(); markSolved();
+  }
+}
+
+async function animateFirstPrime(p, g) {
+  const c = ctx, u = c.u;
+  const cubes = await countIn(p, u, g);
+  if (!cubes || g !== gen) return;
+  await fuseFlash(u, p, 0xff8c00);
+  if (g !== gen) return;
+  removeCubes(cubes);
+  c.block = makeBlockFor(p, u); content.add(c.block.group);
+  refreshReflection();
+}
+async function animateFirstOvershoot(p, g) {
+  const c = ctx, u = c.u, n = c.n;
+  const hitIndex = L.firstPrimeHitIndex(p, n);
+  const upTo = Math.min(hitIndex, p - 1);
+  const cubes = await countIn(upTo + 1, u, g);
+  if (!cubes || g !== gen) return;
+  await sleep(50);
+  const origin = new THREE.Vector3(0, c.ceilY + L.ANCHOR.y, L.ANCHOR.z + u * 0.5);
+  removeCubes(cubes);
+  const size = new THREE.Vector3(u * 1.2, Math.max(u * 3, 0.6), u * 1.2);
+  shatter.triggerCeilingShatter(origin, size);          // laser hit: sparks + steel chunks
+  shatter.triggerPrimeShatter(origin.clone().setY(origin.y - u), size); // the glass cubes themselves
+  await sleep(420);
+}
+
+async function animateHinge(prev, p, final, g) {
+  const c = ctx, u = c.u, copies = p - 1;
+  const glassBase = isPrime(prev);
+  const base = c.block;
+  const arms = makeArms(prev, copies, u, glassBase, Math.PI);
+  c.ghosts = arms;
+  // sheen on the existing stack as the mirror wakes
+  const sheen = flashBox(u, prev, 0x9fe8ff);
+  await T({ dur: 320, update: (e) => { sheen.material.opacity = 0.5 * Math.sin(e * Math.PI); } });
+  content.remove(sheen); sheen.geometry.dispose(); sheen.material.dispose();
+  for (let i = 0; i < arms.length; i++) {
+    const a = arms[i];
+    await T({ dur: 560, ease: EASE.inout2, start: () => { a.visible = true; haptic(20); }, update: (e) => { a.rotation.z = Math.PI * (1 - e); } });
+    if (g !== gen) return;
+    await sleep(120);
+  }
+  await fuseFlash(u, final, 0xffffff);
+  if (g !== gen) return;
+  arms.forEach((a) => { content.remove(a); disposeTree(a); });
+  c.ghosts = [];
+  removeBlock(base);
+  c.block = makeBlockFor(final, u); content.add(c.block.group);
+  haptic(30);
+  await T({ dur: 240, ease: (t) => t, update: (e) => { c.block.group.position.y = (final * u) / 2 - Math.sin(e * Math.PI) * 0.04; } });
+}
+
+async function animateHingeOvershoot(prev, p, g) {
+  const c = ctx, u = c.u, n = c.n, copies = p - 1;
+  const glassBase = isPrime(prev);
+  const hit = L.collisionArm(prev, p, n);
+  const arms = makeArms(prev, copies, u, glassBase, Math.PI);
+  c.ghosts = arms;
+  for (let i = 0; i < arms.length; i++) {
+    const a = arms[i];
+    if (hit.collisionArm === i) {
+      const to = hit.angle;
+      await T({ dur: Math.max(140, 560 * ((Math.PI - to) / Math.PI)), ease: EASE.inout2, start: () => { a.visible = true; haptic(20); }, update: (e) => { a.rotation.z = lerp(Math.PI, to, e); } });
+      if (g !== gen) return;
+      await sleep(30);
+      // contact point: far corner of the swinging copy meets the laser
+      const segH = prev * u;
+      const contact = new THREE.Vector3(-segH * Math.sin(to), c.ceilY + L.ANCHOR.y, L.ANCHOR.z + u * 0.5);
+      contact.x = clamp(contact.x, -segH, segH);
+      arms.forEach((m) => { m.visible = false; });
+      const size = new THREE.Vector3(Math.max(u * 1.4, 0.5), Math.max(segH * 0.25, 0.4), Math.max(u * 1.4, 0.5));
+      shatter.triggerCeilingShatter(contact, size);
+      if (glassBase) shatter.triggerPrimeShatter(contact.clone().setY(contact.y - segH * 0.2), size);
+      await sleep(420);
+      break;
+    }
+    await T({ dur: 560, ease: EASE.inout2, start: () => { a.visible = true; haptic(20); }, update: (e) => { a.rotation.z = Math.PI * (1 - e); } });
+    if (g !== gen) return;
+    await sleep(120);
+  }
+  if (g !== gen) return;
+  // restore the prior valid obelisk: it was never removed — just drop the ghosts
+  arms.forEach((a) => { content.remove(a); disposeTree(a); });
+  c.ghosts = [];
+  if (c.block) c.block.group.visible = true;
+}
+
+async function undoBuild() {
+  const c = ctx;
+  if (!c || c.mode !== 'build' || c.busy || !c.stack.length) return;
+  const g = c.gen, u = c.u;
+  const { p, prevProduct } = c.stack[c.stack.length - 1];
+  c.busy = true; haptic(20);
+  if (prevProduct === 0) {
+    removeBlock(c.block); c.block = null;
+  } else {
+    const old = c.block; old.group.visible = false;
+    const prevBlock = makeBlockFor(prevProduct, u); content.add(prevBlock.group);
+    const arms = makeArms(prevProduct, p - 1, u, isPrime(prevProduct), 0);
+    for (let i = arms.length - 1; i >= 0; i--) {
+      const a = arms[i];
+      await T({ dur: 340, update: (e) => { a.rotation.z = Math.PI * e; } });
+      if (g !== gen) return;
+    }
+    arms.forEach((a) => { content.remove(a); disposeTree(a); });
+    removeBlock(old);
+    c.block = prevBlock;
+  }
+  c.stack.pop(); c.product = prevProduct;
+  setBuildAltar(); renderLedger(); addSeamMark();
+  c.busy = false;
+}
+
+// ════════════════════════════════════════
+// INPUT
+// ════════════════════════════════════════
+const raycaster = new THREE.Raycaster();
+const ptr = { id: null, x0: 0, y0: 0, x: 0, y: 0, moved: false, mode: null, slot: null, copy: null };
+function rectXY(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+const inShelfBand = (y) => hudInfo && y > H - hudInfo.shelfTop;
+const inAltarBand = (y) => hudInfo && y > H - hudInfo.hudTop && y <= H - hudInfo.shelfTop;
+
+function slotAt(px) {
+  const s = hudInfo.sShelf;
+  const scrollX = -shelf.trayGroup.position.x;
+  const xl = (px - W / 2) / s;
+  const n = Math.round((xl + scrollX) / L.SHELF_PITCH) + 1;
+  return n >= 1 && n <= 144 ? n : null;
+}
+function shelfLocal(px, py) {            // screen px → shelf-local units (ignores tilt; adequate for dragging a trinket)
+  const s = hudInfo.sShelf;
+  return { x: (px - W / 2) / s, y: ((H / 2 - py) - shelfWrap.position.y) / s };
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!ctx || ptr.id !== null) return;
+  const { x, y } = rectXY(e);
+  ptr.id = e.pointerId; ptr.x0 = ptr.x = x; ptr.y0 = ptr.y = y; ptr.moved = false; ptr.mode = null; ptr.slot = null;
+  try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
+  if (inShelfBand(y)) { ptr.mode = 'shelf'; ptr.slot = slotAt(x); }
+  else if (inAltarBand(y)) ptr.mode = 'altar';
+  else ptr.mode = 'world';
+  e.preventDefault();
+}, { passive: false });
+
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== ptr.id) return;
+  const { x, y } = rectXY(e);
+  const dx = x - ptr.x, dy = y - ptr.y;
+  ptr.x = x; ptr.y = y;
+  if (Math.hypot(x - ptr.x0, y - ptr.y0) > 10) ptr.moved = true;
+  if (ptr.mode === 'shelf' && ptr.moved) {
+    const building = ctx.mode === 'build';
+    if (building && !ptr.copy && ptr.slot && isPrime(ptr.slot) && (ptr.y0 - y) > 14 && (ptr.y0 - y) > Math.abs(x - ptr.x0)) {
+      const c = shelf.dispensePrime(ptr.slot);
+      if (c) { ptr.copy = c; ptr.copyPrime = ptr.slot; c.userData.keepHud = true; ptr.mode = 'drag'; }
+    } else if (!ptr.copy) {
+      shelf.applyDragDelta(dx / hudInfo.sShelf);
+    }
+  }
+  if (ptr.mode === 'drag' && ptr.copy) {
+    const l = shelfLocal(x, y);
+    ptr.copy.position.set(l.x, l.y, 1.2);
+  }
+}, { passive: true });
+
+function endPointer(e, cancelled) {
+  if (e.pointerId !== ptr.id) return;
+  const { x, y } = rectXY(e);
+  const mode = ptr.mode, moved = ptr.moved;
+  const copy = ptr.copy, cp = ptr.copyPrime, slot = ptr.slot;
+  try { canvas.releasePointerCapture(e.pointerId); } catch (er) {}
+  ptr.id = null; ptr.copy = null; ptr.mode = null;
+  if (cancelled || !ctx) { if (copy) copy.parent && copy.parent.remove(copy); return; }
+
+  if (mode === 'drag' && copy) {
+    copy.parent && copy.parent.remove(copy);
+    if (y < H - hudInfo.shelfTop - 24) placeBuildPrime(cp);
+    return;
+  }
+  if (mode === 'shelf' && !moved && ctx.mode === 'build' && slot && isPrime(slot) && !ctx.busy) {
+    placeBuildPrime(slot);                                  // tap = place (accessibility / quick play)
+    return;
+  }
+  if (mode === 'altar' && !moved && ctx.mode === 'build') {        // tap the last placed mirror to take it back
+    const last = ctx.stack[ctx.stack.length - 1];
+    const it = last && altarCache.get(`prime:${last.p}:${ctx.stack.length - 1}`);
+    if (it) {
+      const wp = it.getWorldPosition(new THREE.Vector3());
+      if (Math.hypot(x - (wp.x + W / 2), y - (H / 2 - wp.y)) < hudInfo.tp * 0.9) undoBuild();
+    }
+    return;
+  }
+  if (mode === 'world' && !moved) worldTap(x, y);
+}
+canvas.addEventListener('pointerup', (e) => endPointer(e, false));
+canvas.addEventListener('pointercancel', (e) => endPointer(e, true));
+
+function worldTap(x, y) {
+  // exit numeral (3D, glows green when solved)
+  if (ctx.solved) {
+    raycaster.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1), camera);
+    const hit = room.getExitHitMesh();
+    if (hit && raycaster.intersectObject(hit, false).length) { go('grid'); return; }
+  }
+  if (ctx.mode === 'factor') { factorTap(x, y); return; }
+  // build: tap the seam bead to un-multiply
+  if (ctx.mode === 'build' && ctx.mark && !ctx.busy) {
+    const sp = worldToPx(ctx.mark.getWorldPosition(new THREE.Vector3()));
+    if (Math.abs(sp.y - y) < 26 && Math.abs(sp.x - x) < 70) undoBuild();
+  }
+}
+
+// ════════════════════════════════════════
+// NAVIGATION + GRID
+// ════════════════════════════════════════
+let running = false;
+async function go(to, n) {
+  const fade = $('fade');
+  fade.classList.add('on');
+  await new Promise((r) => setTimeout(r, 360));
+  if (to === 'grid') {
+    running = false; clearContent();
+    $('grid-screen').classList.remove('hidden'); $('home-btn').hidden = true;
+    renderGrid();
+  } else {
+    $('grid-screen').classList.add('hidden'); $('home-btn').hidden = false;
+    running = true; resize();
+    (to === 'factor' ? enterFactor(n) : enterBuild(n)).catch((e) => console.error(e));
+    resize();
+  }
+  fade.classList.remove('on');
+}
+function renderGrid() {
+  const g = $('num-grid'); g.innerHTML = '';
+  const done = S.gridMode === 'factor' ? S.fDone : S.bDone;
+  for (let i = 1; i <= 144; i++) {
+    const c = document.createElement('div');
+    c.className = 'nc' + (done.has(i) ? ' done' : '') + (i === 1 ? ' one' : isPrime(i) ? ' prime' : '');
+    c.textContent = i;
+    c.addEventListener('click', () => go(S.gridMode, i));      // every room open
+    g.appendChild(c);
+  }
+}
+$('gmt-factor').addEventListener('click', () => { S.gridMode = 'factor'; $('gmt-factor').classList.add('active'); $('gmt-build').classList.remove('active'); renderGrid(); });
+$('gmt-build').addEventListener('click', () => { S.gridMode = 'build'; $('gmt-build').classList.add('active'); $('gmt-factor').classList.remove('active'); renderGrid(); });
+$('home-btn').addEventListener('click', () => go('grid'));
+$('reset-btn').addEventListener('click', () => {
+  if (!confirm('Reset all Prime Altar progress?')) return;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  S.primeDex = new Set(); S.fDone = new Set([1]); S.bDone = new Set([1]); S.fDiscMap = {};
+  renderGrid();
+});
+
+// ════════════════════════════════════════
+// LOOP (60fps target: one scene pass + one tiny HUD pass; adaptive resolution)
+// ════════════════════════════════════════
+let last = performance.now(), elapsed = 0, ema = 16.7, slow = 0, fast = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!running || !room) { last = now; return; }
+  const raw = Math.max(0.0001, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, raw);
+  elapsed += dt;
+
+  // adaptive pixel ratio governor (never above DPR_MAX ≤ 2)
+  ema = ema * 0.92 + raw * 1000 * 0.08;
+  if (ema > 21) { if (++slow > 40 && dpr > 0.6) { dpr = Math.max(0.6, dpr * 0.85); slow = 0; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); } fast = 0; }
+  else if (ema < 14.5) { if (++fast > 240 && dpr < DPR_MAX) { dpr = Math.min(DPR_MAX, dpr * 1.1); fast = 0; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); } slow = 0; }
+  else { slow = 0; fast = 0; }
+
+  stepTweens(dt);
+  room.update(elapsed);
+  updaters.forEach((f) => f(dt, elapsed));
+  shatter.update(raw);
+  if (shelf) shelf.update(dt, elapsed);
+  watchObelisk();
+
+  camX = lerp(camX, camTargetX, 1 - Math.pow(0.002, dt));
+  shake *= Math.pow(0.02, dt);
+  const sh = shake > 0.002 ? shake : 0;
+  camera.position.set(camX + (Math.random() - 0.5) * sh, camInfo.camY + (Math.random() - 0.5) * sh, camInfo.camZ);
+
+  renderer.clear();
+  renderer.render(scene, camera);
+  renderer.clearDepth();
+  renderer.render(hudScene, hudCam);
+}
+
+// ════════════════════════════════════════
+// BOOT
+// ════════════════════════════════════════
+(async function boot() {
+  loadState(); S.fDone.add(1); S.bDone.add(1);
+  await loadFont();
+  buildModules();
+  resize();
+  room.stageAnchor.add(content);
+  // test/debug handle
+  window.__PA = { S, THREE, get ctx() { return ctx; }, get camera() { return camera; }, get room() { return room; }, get camInfo() { return camInfo; }, get hudInfo() { return hudInfo; },
+    go, enterFactor, enterBuild, placeBuildPrime, undoBuild, factorTap, worldToPx, get shelf() { return shelf; }, get shatter() { return shatter; }, get dpr() { return dpr; }, renderer, scene };
+  requestAnimationFrame(frame);
+  const hasHistory = S.primeDex.size > 0 || S.fDone.size > 1 || S.bDone.size > 1;
+  if (hasHistory) { $('grid-screen').classList.remove('hidden'); renderGrid(); }
+  else { $('home-btn').hidden = false; running = true; enterFactor(12).catch((e) => console.error(e)); }
+  window.__PA_READY = true;
+})();
+</script>
+</body>
+</html>
