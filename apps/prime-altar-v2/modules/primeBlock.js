@@ -94,6 +94,7 @@ export function createPrimeBlock(THREE, options = {}) {
     uniform float uAccentMix;
     uniform float uPressure;
     uniform vec3 uHalfExtents;
+    uniform mat4 uInvModelMatrix;
 
     float hash(vec3 p) {
       p = fract(p * 0.3183099 + 0.1);
@@ -177,7 +178,7 @@ export function createPrimeBlock(THREE, options = {}) {
     }
 
     void main() {
-      vec3 ro = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+      vec3 ro = (uInvModelMatrix * vec4(cameraPosition, 1.0)).xyz;
       vec3 rd = normalize(vLocalPos - ro);
       vec2 hit = intersectBox(ro, rd, uHalfExtents);
       if (hit.x < 0.0) discard;
@@ -263,11 +264,16 @@ export function createPrimeBlock(THREE, options = {}) {
       uAccentMix: { value: accentMix },
       uPressure: { value: 0 },
       uHalfExtents: { value: new THREE.Vector3(innerW / 2, innerH / 2, innerD / 2) },
+      uInvModelMatrix: { value: new THREE.Matrix4() },
     },
   });
 
   const coreGeo = new THREE.BoxGeometry(innerW, innerH, innerD);
   const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+  coreMesh.onBeforeRender = () => {
+    coreMat.uniforms.uInvModelMatrix.value.copy(coreMesh.matrixWorld).invert();
+  };
+  coreMesh.renderOrder = 1;
   vesselGroup.add(coreMesh);
 
   // --- White-Hot Lexend 800 Numeral Epicenter (1:1 Square Unstretched) ---
@@ -299,20 +305,16 @@ export function createPrimeBlock(THREE, options = {}) {
   const numSize = Math.min(blockW, blockH) * 0.68;
   const numMesh = new THREE.Mesh(new THREE.PlaneGeometry(numSize, numSize), numMat);
   numMesh.position.z = 0.01;
+  numMesh.renderOrder = 2;
   vesselGroup.add(numMesh);
 
   // --- Frameless Thick-Glass Vessel (No Black Endcaps) ---
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf4f8ff,
-    transmission: 0.90,
+    color: 0xeaf4ff,
     transparent: true,
-    opacity: 0.32,
-    roughness: 0.09,
-    roughnessMap: glassMaps.roughnessMap,
-    bumpMap: glassMaps.bumpMap,
-    bumpScale: 0.0035,
-    ior: 1.52,
-    thickness: 0.34,
+    opacity: 0.16,
+    roughness: 0.08,
+    metalness: 0.12,
     clearcoat: 1.0,
     clearcoatRoughness: 0.04,
     depthWrite: false,
@@ -321,6 +323,7 @@ export function createPrimeBlock(THREE, options = {}) {
   const vesselGeo = new THREE.BoxGeometry(blockW, blockH, blockD);
   const vesselMesh = new THREE.Mesh(vesselGeo, glassMat);
   vesselMesh.castShadow = true;
+  vesselMesh.renderOrder = 3;
   vesselGroup.add(vesselMesh);
 
   // --- Additive Fresnel Crystal Rim & Containment Stress-Edge Shell ---
@@ -357,6 +360,7 @@ export function createPrimeBlock(THREE, options = {}) {
     `,
   });
   const rimMesh = new THREE.Mesh(new THREE.BoxGeometry(blockW * 1.004, blockH * 1.004, blockD * 1.004), rimMat);
+  rimMesh.renderOrder = 4;
   vesselGroup.add(rimMesh);
 
   // Crisp subtle glass edge wireframe that brightens on pressure surges
@@ -367,6 +371,7 @@ export function createPrimeBlock(THREE, options = {}) {
     opacity: 0.34,
   });
   const edgeLines = new THREE.LineSegments(edgeGeo, edgeMat);
+  edgeLines.renderOrder = 5;
   vesselGroup.add(edgeLines);
 
   // --- Dual Orbiting Internal Point Lights ---

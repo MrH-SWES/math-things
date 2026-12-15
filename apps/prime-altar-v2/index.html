@@ -164,7 +164,7 @@ renderer.autoClear = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.28;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x07090c);
@@ -177,17 +177,21 @@ const hudCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
 function makeEnv(k) {
   const pm = new THREE.PMREMGenerator(renderer);
   const s = new THREE.Scene();
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 16, 8), new THREE.MeshBasicMaterial({ color: 0x0c0f14, side: THREE.BackSide })));
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 16, 8), new THREE.MeshBasicMaterial({ color: 0x2e3540, side: THREE.BackSide })));
   const panel = (w, h, pos, c) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide }));
     m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m);
   };
-  panel(24, 6, [0, 26, 12], 0xdde8ff); panel(6, 20, [-26, 8, 6], 0xbcd0ff); panel(6, 16, [26, 6, -4], 0xffd6e6);
+  panel(30, 8, [0, 28, 8], 0xe4ecff);       // broad overhead
+  panel(22, 10, [0, 8, 28], 0xcfdcff);      // front fill
+  panel(8, 22, [-28, 8, 4], 0xb8ccff);      // cool left strip
+  panel(8, 20, [28, 6, -4], 0xffd4e5);      // warm right strip
+  panel(24, 8, [0, -18, 6], 0xa8bfd8);      // floor bounce
   const tex = pm.fromScene(s, 0.04).texture;
   pm.dispose();
   return tex;
 }
-scene.environment = makeEnv(1.6);        // dim: keeps the cavern chiaroscuro, gives steel/mirror something to catch
+scene.environment = makeEnv(2.4);
 hudScene.environment = makeEnv(4);
 hudScene.add(new THREE.AmbientLight(0xffffff, 0.5));
 const hudKey = new THREE.DirectionalLight(0xffffff, 2.4); hudKey.position.set(-300, 500, 700); hudScene.add(hudKey);
@@ -236,6 +240,12 @@ function buildModules() {
 }
 const shelfWrap = new THREE.Group(); shelfWrap.rotation.x = 0.5; shelfWrap.position.z = 200;
 const altarWrap = new THREE.Group(); altarWrap.rotation.x = 0.35;
+const shelfBacking = new THREE.Mesh(
+  new THREE.PlaneGeometry(1, 1),
+  new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.96, metalness: 0.02 })
+);
+shelfBacking.position.z = -200;
+hudScene.add(shelfBacking);
 let altarRef = null;
 
 function ensureBuildShelf() {
@@ -428,6 +438,8 @@ function layoutHud() {
   // shelf: origin = top-front rim; tray drops below it; slot 1 centred on screen at scroll 0
   shelfWrap.scale.setScalar(h.sShelf);
   shelfWrap.position.set(0, -H / 2 + 1.3 * h.sShelf, 200);
+  shelfBacking.scale.set(W, h.shelfTop, 1);
+  shelfBacking.position.set(0, -H / 2 + h.shelfTop / 2, -200);
   // altar: floor-level origin, slab top at altarTop
   altarWrap.scale.setScalar(h.sAltar);
   const topLocal = 1.65 * Math.cos(altarWrap.rotation.x) * h.sAltar;
@@ -592,6 +604,7 @@ function factorTap(px, py) {
     }
     if (best) {
       c.foldD = best.userData.divisor;
+      c.wasAbortedLift = false;
       if (c.ob.foldBy(c.foldD)) { c.busy = true; haptic(50); return true; }
     }
   } else if (st === 'folded') {
@@ -610,7 +623,13 @@ function watchObelisk() {
   if (!c || c.mode !== 'factor' || !c.ob) return;
   const st = c.ob.getState();
   if (st !== c.obPrev) {
-    if (st === 'folded') { c.busy = false; onFolded(); }
+    if (st === 'folded') {
+      c.busy = false;
+      if (c.obPrev === 'folding') {
+        if (c.wasAbortedLift) c.wasAbortedLift = false;
+        else onFolded();
+      }
+    }
     c.obPrev = st;
   }
 }
@@ -863,7 +882,24 @@ canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
   if (inShelfBand(y)) { ptr.mode = 'shelf'; ptr.slot = slotAt(x); }
   else if (inAltarBand(y)) ptr.mode = 'altar';
-  else ptr.mode = 'world';
+  else {
+    ptr.mode = 'world';
+    if (ctx.mode === 'factor' && !ctx.busy && ctx.ob && ctx.ob.getState() === 'folded') {
+      const handle = ctx.ob.getInteractiveObjects()[0];
+      if (handle) {
+        const hp = worldToPx(handle.getWorldPosition(new THREE.Vector3()));
+        if (Math.hypot(hp.x - x, hp.y - y) <= 72 && ctx.ob.beginManualLift()) {
+          ptr.mode = 'lift';
+          ptr.liftStartY = y;
+          ptr.liftSpan = Math.max(120, Math.min(H * 0.34, 240));
+          ptr.liftProg = 0;
+          ptr.liftBaseCamX = camTargetX;
+          ctx.wasAbortedLift = false;
+          haptic(14);
+        }
+      }
+    }
+  }
   e.preventDefault();
 }, { passive: false });
 
@@ -873,6 +909,12 @@ canvas.addEventListener('pointermove', (e) => {
   const dx = x - ptr.x, dy = y - ptr.y;
   ptr.x = x; ptr.y = y;
   if (Math.hypot(x - ptr.x0, y - ptr.y0) > 10) ptr.moved = true;
+  if (ptr.mode === 'lift') {
+    ptr.liftProg = clamp((ptr.liftStartY - y) / ptr.liftSpan, 0, 1);
+    ctx.ob.setLiftProgress(ptr.liftProg);
+    camTargetX = lerp(ptr.liftBaseCamX, 0, ptr.liftProg);
+    return;
+  }
   if (ptr.mode === 'shelf' && ptr.moved) {
     const building = ctx.mode === 'build';
     if (building && !ptr.copy && ptr.slot && isPrime(ptr.slot) && (ptr.y0 - y) > 14 && (ptr.y0 - y) > Math.abs(x - ptr.x0)) {
@@ -893,9 +935,34 @@ function endPointer(e, cancelled) {
   const { x, y } = rectXY(e);
   const mode = ptr.mode, moved = ptr.moved;
   const copy = ptr.copy, cp = ptr.copyPrime, slot = ptr.slot;
+  const liftProg = ptr.liftProg || 0;
+  const liftBaseCamX = ptr.liftBaseCamX;
   try { canvas.releasePointerCapture(e.pointerId); } catch (er) {}
   ptr.id = null; ptr.copy = null; ptr.mode = null;
-  if (cancelled || !ctx) { if (copy) copy.parent && copy.parent.remove(copy); return; }
+  if (!ctx) { if (copy) copy.parent && copy.parent.remove(copy); return; }
+
+  if (mode === 'lift') {
+    if (cancelled) {
+      ctx.wasAbortedLift = true;
+      ctx.busy = liftProg > 0;
+      camTargetX = liftBaseCamX;
+      ctx.ob.endManualLift(0);
+      if (ctx.ob.getState() === 'folded') ctx.busy = false;
+    } else if (liftProg >= 0.42) {
+      ctx.busy = true;
+      camTargetX = 0;
+      haptic(24);
+      ctx.ob.endManualLift(liftProg);
+    } else {
+      ctx.wasAbortedLift = true;
+      ctx.busy = true;
+      camTargetX = liftBaseCamX;
+      ctx.ob.endManualLift(liftProg);
+      if (ctx.ob.getState() === 'folded') ctx.busy = false;
+    }
+    return;
+  }
+  if (cancelled) { if (copy) copy.parent && copy.parent.remove(copy); return; }
 
   if (mode === 'drag' && copy) {
     copy.parent && copy.parent.remove(copy);

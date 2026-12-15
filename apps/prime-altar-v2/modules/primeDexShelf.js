@@ -172,7 +172,7 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#7b8590';
+    ctx.fillStyle = '#9aa4b0';
     ctx.fillRect(0, 0, 512, 512);
     ctx.font = '800 280px "Lexend", system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -188,14 +188,14 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
     const frontMat = new THREE_LIB.MeshPhysicalMaterial({
       color: 0xffffff,
       map: tex,
-      metalness: 0.92,
-      roughness: 0.08,
+      metalness: 0.84,
+      roughness: 0.10,
       clearcoat: 1.0,
     });
     const sideMat = new THREE_LIB.MeshPhysicalMaterial({
-      color: 0x737d87,
-      metalness: 0.96,
-      roughness: 0.04,
+      color: 0x9aa4b0,
+      metalness: 0.88,
+      roughness: 0.06,
       clearcoat: 1.0,
     });
     const mesh = new THREE_LIB.Mesh(
@@ -239,12 +239,14 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
   });
 
   const glassVesselMat = new THREE_LIB.MeshPhysicalMaterial({
-    color: 0xe6f2ff,
-    transmission: 0.85,
+    color: 0xeaf4ff,
     transparent: true,
-    opacity: 0.55,
-    roughness: 0.12,
-    ior: 1.48,
+    opacity: 0.18,
+    roughness: 0.10,
+    metalness: 0.12,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    depthWrite: false,
   });
 
   function createPrimeTrinket(n) {
@@ -253,9 +255,11 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
     const sz = 0.86;
 
     const core = new THREE_LIB.Mesh(new THREE_LIB.BoxGeometry(sz * 0.84, sz * 0.84, sz * 0.84), primeCoreMat);
+    core.renderOrder = 1;
     g.add(core);
 
     const glass = new THREE_LIB.Mesh(new THREE_LIB.BoxGeometry(sz, sz, sz), glassVesselMat);
+    glass.renderOrder = 2;
     g.add(glass);
 
     const c = document.createElement('canvas');
@@ -278,6 +282,7 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
       new THREE_LIB.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
     );
     label.position.z = sz * 0.51;
+    label.renderOrder = 3;
     g.add(label);
 
     return g;

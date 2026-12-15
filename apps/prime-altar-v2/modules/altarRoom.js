@@ -231,6 +231,7 @@ export function createAltarRoom(THREE_LIB, initialOptions = {}) {
   stageSpot.castShadow = true;
   stageSpot.shadow.mapSize.set(1024, 1024);
   stageSpot.shadow.bias = -0.0005;
+  stageSpot.shadow.normalBias = 0.04;
   root.add(stageSpot, stageSpot.target);
 
   // Grazing spotlight on the back concrete wall behind the numeral

@@ -73,12 +73,14 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
   });
 
   const glassVesselMat = new THREE_LIB.MeshPhysicalMaterial({
-    color: 0xe6f2ff,
-    transmission: 0.82,
+    color: 0xeaf4ff,
     transparent: true,
-    opacity: 0.52,
-    roughness: 0.12,
-    ior: 1.48,
+    opacity: 0.18,
+    roughness: 0.10,
+    metalness: 0.12,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    depthWrite: false,
   });
 
   const hingeMat = new THREE_LIB.MeshStandardMaterial({
@@ -204,8 +206,10 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
     if (isP) {
       const core = new THREE_LIB.Mesh(new THREE_LIB.BoxGeometry(W * 0.86, H * 0.94, D * 0.86), primeCoreMat);
       core.position.y = H / 2;
+      core.renderOrder = 1;
       const vessel = new THREE_LIB.Mesh(new THREE_LIB.BoxGeometry(W, H, D), glassVesselMat);
       vessel.position.y = H / 2;
+      vessel.renderOrder = 2;
       group.add(core, vessel);
     } else {
       const steelTex = makeSteelTexture(val);
@@ -225,6 +229,7 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
     const label = makeNumeralMesh(val, isP);
     label.position.y = H / 2;
     label.material.opacity = 1;
+    label.renderOrder = 3;
     group.add(label);
     root.add(group);
 
@@ -298,8 +303,10 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
         primeGroup.visible = false;
         const core = new THREE_LIB.Mesh(new THREE_LIB.BoxGeometry(W * 0.86, segH * 0.94, D * 0.86), primeCoreMat);
         core.position.y = segH / 2;
+        core.renderOrder = 1;
         const vessel = new THREE_LIB.Mesh(new THREE_LIB.BoxGeometry(W, segH, D), glassVesselMat);
         vessel.position.y = segH / 2;
+        vessel.renderOrder = 2;
         primeGroup.add(core, vessel);
         segGroup.add(primeGroup);
       }
@@ -308,6 +315,7 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
       const numeralMesh = makeNumeralMesh(segSize, segIsPrime);
       numeralMesh.position.y = segH / 2;
       numeralMesh.material.opacity = 0;
+      numeralMesh.renderOrder = 3;
       segGroup.add(numeralMesh);
 
       // Breathing green lift handle on the top edge of the outermost segment
@@ -396,6 +404,70 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
     return true;
   }
 
+  function beginManualLift() {
+    if (state !== 'folded') return false;
+    state = 'manual_lift';
+    segNodes.forEach((node) => {
+      node.numeralMesh.material.opacity = 0;
+      if (node.primeGroup) {
+        node.primeGroup.visible = false;
+        node.steelMesh.visible = true;
+      }
+    });
+    return true;
+  }
+
+  function setLiftProgress(p) {
+    if (state !== 'manual_lift') return;
+    const progress = Math.max(0, Math.min(1, p));
+    const scaled = progress * pivotSteps.length;
+    pivotSteps.forEach((step, index) => {
+      const localP = Math.max(0, Math.min(1, scaled - index));
+      step.pivot.rotation.z = step.targetAngle * (1 - localP);
+    });
+  }
+
+  function endManualLift(p) {
+    if (state !== 'manual_lift') return;
+    const progress = Math.max(0, Math.min(1, p));
+    if (progress >= 0.42) {
+      state = 'lifting';
+      animQueue = pivotSteps
+        .filter((step) => Math.abs(step.pivot.rotation.z) > 1e-6)
+        .map((step) => ({
+          pivot: step.pivot,
+          from: step.pivot.rotation.z,
+          to: 0,
+          t: 0,
+          duration: 0.36 / foldSpeed,
+          mode: 'lift',
+        }));
+      currentAnim = animQueue.shift() || null;
+      if (!currentAnim) {
+        buildIntact(currentValue);
+        if (typeof opts.onFused === 'function') opts.onFused({ value: currentValue });
+      }
+      return;
+    }
+
+    state = 'folding';
+    animQueue = [...pivotSteps].reverse()
+      .filter((step) => Math.abs(step.pivot.rotation.z - step.targetAngle) > 1e-6)
+      .map((step) => ({
+        pivot: step.pivot,
+        from: step.pivot.rotation.z,
+        to: step.targetAngle,
+        t: 0,
+        duration: 0.42 / foldSpeed,
+        mode: 'rollback',
+      }));
+    currentAnim = animQueue.shift() || null;
+    if (!currentAnim) {
+      state = 'folded';
+      revealNumeralsAndIgnite();
+    }
+  }
+
   function update(dt, elapsed) {
     primeUniforms.uTime.value = elapsed;
     const pulse = 0.55 + 0.45 * Math.sin(elapsed * 2.4);
@@ -406,8 +478,10 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
 
     currentAnim.t = Math.min(1, currentAnim.t + dt / currentAnim.duration);
     const u = currentAnim.t;
-    // Heavy gravity ease-in for folds; crisp mechanical ease-out for lifts
-    const eased = currentAnim.mode === 'fold' ? u * u * u : 1 - Math.pow(1 - u, 3);
+    // Heavy gravity ease-in for folds/rollbacks; crisp mechanical ease-out for lifts
+    const eased = currentAnim.mode === 'fold' || currentAnim.mode === 'rollback'
+      ? u * u * u
+      : 1 - Math.pow(1 - u, 3);
     currentAnim.pivot.rotation.z =
       currentAnim.from + (currentAnim.to - currentAnim.from) * eased;
 
@@ -435,6 +509,9 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
     group: root,
     foldBy,
     liftBackUp,
+    beginManualLift,
+    setLiftProgress,
+    endManualLift,
     setValue: (n) => buildIntact(n),
     setAutoUpright: (flag) => {
       autoUpright = Boolean(flag);
