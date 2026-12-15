@@ -139,7 +139,7 @@ export function createRoom(canvas) {
   studio.dispose();
   scene.environmentIntensity = 0.36;
   scene.environmentRotation.set(Math.PI / 2, 0, 0);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xd6cfc4, 0.38);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xcdd4da, 0.38);
   const sun = new THREE.DirectionalLight(0xfff8ee, 0.9);
   const sunDir = new V3(-0.55, -0.42, 1.25).normalize();
   sun.castShadow = true;
@@ -148,9 +148,10 @@ export function createRoom(canvas) {
   const floorWidth = 8000;
   const floorGeo = new THREE.PlaneGeometry(floorWidth, floorWidth);
   const groundUniforms = {
-    uColor: { value: new THREE.Color(0xd2cbc0) },
+    uColor: { value: new THREE.Color(0xb9c2ca) },
     uRadius: { value: 60 },
     uWash: { value: 1 },
+    uSeam: { value: new THREE.Color(0x8e99a3) },
   };
   const groundSurface = new THREE.Mesh(
     floorGeo,
@@ -166,13 +167,16 @@ export function createRoom(canvas) {
         }
       `,
       fragmentShader: `
-        uniform vec3 uColor;
+        uniform vec3 uColor, uSeam;
         uniform float uRadius, uWash;
         varying vec2 vOffset;
         void main() {
           float dist = length(vOffset);
           float wash = 1.0 - smoothstep(uRadius * 0.15, uRadius * 1.35, dist);
-          gl_FragColor = vec4(uColor, 0.52 * wash * uWash);
+          // Faint floor seams every 6 units, so the ground reads as a ground even with no tool on it.
+          vec2 cell = abs(fract(vOffset / 6.0 - 0.5) - 0.5) / fwidth(vOffset / 6.0);
+          float seam = (1.0 - min(min(cell.x, cell.y), 1.0)) * (1.0 - smoothstep(uRadius * 0.1, uRadius * 0.9, dist));
+          gl_FragColor = vec4(mix(uColor, uSeam, seam * 0.55), (0.42 + 0.2 * seam) * wash * uWash);
           #include <colorspace_fragment>
         }
       `,
@@ -182,11 +186,47 @@ export function createRoom(canvas) {
   groundSurface.renderOrder = -1;
   const ground = new THREE.Mesh(
     floorGeo,
-    new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.16 }),
+    new THREE.ShadowMaterial({ color: 0x1f2a33, opacity: 0.16 }),
   );
   ground.position.z = floor;
   ground.receiveShadow = true;
-  scene.add(hemi, sun, sun.target, groundSurface, ground);
+  // The sky and the far floor, so a horizon always shows where the ground ends.
+  // Pale cool sky over a bright haze line, a soft stone floor below it.
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 48, 32),
+    new THREE.ShaderMaterial({
+      uniforms: {
+        uSky: { value: new THREE.Color(0xc9d6e1) },
+        uHaze: { value: new THREE.Color(0xf4f7f9) },
+        uFar: { value: new THREE.Color(0xc3cad0) },
+        uNear: { value: new THREE.Color(0xd5dade) },
+      },
+      side: THREE.BackSide,
+      depthWrite: false,
+      depthTest: false,
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSky, uHaze, uFar, uNear;
+        varying vec3 vDir;
+        void main() {
+          float h = normalize(vDir).z;
+          vec3 up = mix(uHaze, uSky, smoothstep(0.0, 0.5, h));
+          vec3 down = mix(uFar, uNear, smoothstep(0.0, 0.35, -h));
+          gl_FragColor = vec4(mix(down, up, smoothstep(-0.0025, 0.0025, h)), 1.0);
+          #include <colorspace_fragment>
+        }
+      `,
+    }),
+  );
+  sky.renderOrder = -2;
+  sky.frustumCulled = false;
+  scene.add(sky, hemi, sun, sun.target, groundSurface, ground);
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 6000);
   camera.position.copy(home).multiplyScalar(Math.max(59, (camera.aspect < 1.14 ? 68 : 119) / camera.aspect));
   const controls = new RoomControls(camera, canvas);
@@ -238,6 +278,9 @@ export function createRoom(canvas) {
     groundSurface.position.set(controls.target.x, controls.target.y, floor);
     groundUniforms.uRadius.value = Math.min(floorWidth / 2.7, Math.max(24, d * 0.95));
     groundUniforms.uWash.value = 1 - THREE.MathUtils.smoothstep(d, floorWidth / 4, floorWidth);
+    sky.position.copy(camera.position);
+    sky.scale.setScalar(camera.far * 0.8);
+    sky.updateMatrixWorld();
     sun.target.position.copy(center);
     sun.position.copy(center).addScaledVector(sunDir, r * 2);
     Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: r * 4 });

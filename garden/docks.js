@@ -107,8 +107,8 @@ export function createDocks(env) {
   }
 
   // --- the pads -----------------------------------------------------------
-  const fill = new THREE.MeshBasicMaterial({ color: 0xb9ad9b, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
-  const rim = new THREE.MeshBasicMaterial({ color: 0x5b5347, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false });
+  const fill = new THREE.MeshBasicMaterial({ color: 0xa9b3bc, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
+  const rim = new THREE.MeshBasicMaterial({ color: 0x4a545d, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false });
   // Brushed silver, matching the Number Line and Volume Space control beads.
   const front = new THREE.MeshPhysicalMaterial({
     color: 0xd8d9dd,
@@ -297,7 +297,7 @@ export function createDocks(env) {
   bar.innerHTML =
     '<button id="dockLeft" type="button" title="Turn to the dock on the left" aria-label="Turn to the dock on the left" disabled>' +
     arrow('M12.5 4l-6 6 6 6') +
-    '</button><button id="dockToggle" type="button" aria-pressed="false" title="Show floor docks">Docks</button>' +
+    '</button><button id="dockToggle" type="button" aria-pressed="false" title="Show floor docks" aria-label="Docks"><span class="bead" aria-hidden="true"></span></button>' +
     '<button id="dockRight" type="button" title="Turn to the dock on the right" aria-label="Turn to the dock on the right" disabled>' +
     arrow('M7.5 4l6 6-6 6') +
     '</button>';
