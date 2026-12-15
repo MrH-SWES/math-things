@@ -18,7 +18,7 @@ main {
 }
 body {
   --garden-footer-clearance: calc(env(safe-area-inset-bottom, 0px) + 30px);
-  background: linear-gradient(#dbe4eb 0%, #eef2f5 45%, #d5dade 100%);
+  background: linear-gradient(#e9ecea 0%, #fdf6ec 45%, #d6c4ae 100%);
   font:
     500 14px Lexend,
     system-ui,
@@ -210,8 +210,8 @@ canvas {
   padding: 4px;
   border: 1px solid #ffffffeb;
   border-radius: 999px;
-  background: #f7f9fae6;
-  box-shadow: 0 6px 18px #1f2a3322, 0 1px 3px #1f2a3312;
+  background: #fbfaf8e6;
+  box-shadow: 0 6px 18px #342d2422, 0 1px 3px #45372412;
   backdrop-filter: blur(12px);
 }
 #docks button {
@@ -233,7 +233,7 @@ canvas {
 }
 #docks button[aria-pressed='true'] {
   background: #fff;
-  box-shadow: inset 0 0 0 1.5px #9aa4ad;
+  box-shadow: inset 0 0 0 1.5px #a8a29a;
 }
 /* The Docks switch is a bead: brushed aluminum, the neutral Math Things object. */
 #docks .bead {

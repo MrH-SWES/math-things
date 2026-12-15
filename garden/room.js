@@ -139,7 +139,7 @@ export function createRoom(canvas) {
   studio.dispose();
   scene.environmentIntensity = 0.36;
   scene.environmentRotation.set(Math.PI / 2, 0, 0);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xcdd4da, 0.38);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xd8c9b4, 0.38);
   const sun = new THREE.DirectionalLight(0xfff8ee, 0.9);
   const sunDir = new V3(-0.55, -0.42, 1.25).normalize();
   sun.castShadow = true;
@@ -148,10 +148,10 @@ export function createRoom(canvas) {
   const floorWidth = 8000;
   const floorGeo = new THREE.PlaneGeometry(floorWidth, floorWidth);
   const groundUniforms = {
-    uColor: { value: new THREE.Color(0xb9c2ca) },
+    uColor: { value: new THREE.Color(0xb89f84) },
     uRadius: { value: 60 },
     uWash: { value: 1 },
-    uSeam: { value: new THREE.Color(0x8e99a3) },
+    uSeam: { value: new THREE.Color(0x7d6650) },
   };
   const groundSurface = new THREE.Mesh(
     floorGeo,
@@ -186,20 +186,20 @@ export function createRoom(canvas) {
   groundSurface.renderOrder = -1;
   const ground = new THREE.Mesh(
     floorGeo,
-    new THREE.ShadowMaterial({ color: 0x1f2a33, opacity: 0.16 }),
+    new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.18 }),
   );
   ground.position.z = floor;
   ground.receiveShadow = true;
   // The sky and the far floor, so a horizon always shows where the ground ends.
-  // Pale cool sky over a bright haze line, a soft stone floor below it.
+  // Warm showroom: a soft pale sky over a warm glow at the horizon, warm stone floor below it.
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1, 48, 32),
     new THREE.ShaderMaterial({
       uniforms: {
-        uSky: { value: new THREE.Color(0xc9d6e1) },
-        uHaze: { value: new THREE.Color(0xf4f7f9) },
-        uFar: { value: new THREE.Color(0xc3cad0) },
-        uNear: { value: new THREE.Color(0xd5dade) },
+        uSky: { value: new THREE.Color(0xe9ecea) },
+        uHaze: { value: new THREE.Color(0xfdf6ec) },
+        uFar: { value: new THREE.Color(0xc4ae95) },
+        uNear: { value: new THREE.Color(0xd6c4ae) },
       },
       side: THREE.BackSide,
       depthWrite: false,

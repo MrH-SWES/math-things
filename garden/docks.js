@@ -107,8 +107,8 @@ export function createDocks(env) {
   }
 
   // --- the pads -----------------------------------------------------------
-  const fill = new THREE.MeshBasicMaterial({ color: 0xa9b3bc, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
-  const rim = new THREE.MeshBasicMaterial({ color: 0x4a545d, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false });
+  const fill = new THREE.MeshBasicMaterial({ color: 0xeef2f3, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false });
+  const rim = new THREE.MeshBasicMaterial({ color: 0x8e9297, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false });
   // Brushed silver, matching the Number Line and Volume Space control beads.
   const front = new THREE.MeshPhysicalMaterial({
     color: 0xd8d9dd,
