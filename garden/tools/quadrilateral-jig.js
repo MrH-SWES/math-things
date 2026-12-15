@@ -16,36 +16,39 @@ const ENAMEL = 0x315f72, BRASS = 0xc4933f, CHALK = 0xf8e6b5;
 export const toBoard = (p) => new V3(p.x / PX, (H - p.y) / PX, 0);
 export const fromBoard = (v) => ({ x: v.x * PX, y: H - v.y * PX });
 
-const LOCK_NAMES = { oneParallel: '1 pair', parallel: '2 pairs', equal: 'Equal', right: 'Right', twoAngles: '2 angles', threeAngles: '3 angles', twoSides: '2 sides', threeSides: '3 sides' };
 const TITLES = {
-  oneParallel: 'Lock one pair of opposite sides parallel', parallel: 'Lock both pairs of opposite sides parallel', equal: 'All four sides equal', right: 'All four corners right angles',
+  oneParallel: 'Lock one pair of opposite sides parallel', parallel: 'Lock both pairs of opposite sides parallel', kite: 'Lock two pairs of adjacent sides equal',
+  equal: 'Lock all four sides equal', right: 'Lock all four corners right angles',
   twoAngles: 'Lock two equal angles', threeAngles: 'Lock three equal angles', twoSides: 'Lock two equal sides', threeSides: 'Lock three equal sides',
+  triRight: 'Lock one right angle', obtuse: 'Lock one obtuse angle',
 };
+// Wordless: each button wears the same mark the lock puts on the shape.
 const TRI = '<path d="M28 7 51 47H5Z"/>';
 const ICONS = {
   oneParallel: '<path d="M13 17H43L52 39H4Z"/><path d="M23 11l6 6-6 6M23 33l6 6-6 6"/>',
   parallel: '<path d="M14 17H51L42 39H5Z"/><path d="M23 11l6 6-6 6M23 33l6 6-6 6"/><path d="M9 21l2 6 6-2M7 27l2 6 6-2M46 21l2 6 6-2M44 27l2 6 6-2"/>',
+  kite: '<path d="M28 5 44 21 28 51 12 21Z"/><path d="M16.8 9.8 23.2 16.2M32.8 16.2 39.2 9.8M14.8 35.9 22.8 31.7M17.2 40.3 25.2 36.1M33.2 31.7 41.2 35.9M30.8 36.1 38.8 40.3"/>',
   equal: '<path d="M28 7L49 28 28 49 7 28Z"/><line x1="16" y1="15" x2="21" y2="20"/><line x1="35" y1="20" x2="40" y2="15"/><line x1="16" y1="41" x2="21" y2="36"/><line x1="35" y1="36" x2="40" y2="41"/>',
-  right: '<path d="M9 9V47H47V9Z"/><path d="M9 21H21V9M35 9V21H47M47 35H35V47M21 47V35H9"/>',
+  right: '<path d="M6 13H50V43H6Z"/><path d="M6 21H14V13M42 13V21H50M50 35H42V43M14 43V35H6"/>',
   twoAngles: TRI + '<path d="M13 33Q21 37 21 47M43 33Q35 37 35 47"/>',
   threeAngles: TRI + '<path d="M13 33Q21 37 21 47M43 33Q35 37 35 47"/><path d="M20 21Q28 27 36 21"/>',
   twoSides: TRI + '<path d="M12 22l10 6M34 28l10-6"/>',
   threeSides: TRI + '<path d="M12 22l10 6M34 28l10-6"/><path d="M28 41v12"/>',
+  triRight: '<path d="M9 8V47H48Z"/><path d="M9 36H20V47"/>',
+  obtuse: '<path d="M4 41H52L19 26Z"/><path d="M19 26 13.3 31.7A8 8 0 0 0 26.3 29.3Z" fill="currentColor" stroke="none"/>',
 };
 const jigButton = (key, hidden) =>
-  `<button class="tool jig" id="${key}Jig" aria-label="${TITLES[key]}" title="${TITLES[key]}" aria-pressed="false"${hidden ? ' hidden' : ''}><svg width="26" height="26" viewBox="0 0 56 56" aria-hidden="true">${ICONS[key]}</svg><span class="cap" aria-hidden="true">${LOCK_NAMES[key]}</span></button>`;
+  `<button class="tool jig" id="${key}Jig" aria-label="${TITLES[key]}" title="${TITLES[key]}" aria-pressed="false"${hidden ? ' hidden' : ''}><svg width="28" height="28" viewBox="0 0 56 56" aria-hidden="true">${ICONS[key]}</svg></button>`;
 const CSS = `
-.jig { flex-direction: column; gap: 0; height: auto; min-width: 44px; padding: 3px 4px 2px; }
+.jig { min-width: 40px; height: 40px; padding: 0 4px; }
 .jig[hidden] { display: none; }
 .jig svg { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.jig .cap { font-size: 9px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
 .jig[aria-pressed='true'], .tool[aria-pressed='true'] { box-shadow: 0 0 0 2px #315f7255, 0 1px 4px #30251b23; }
-.glyph { font-family: Georgia, serif; font-size: 17px; font-weight: 700; letter-spacing: -0.08em; }
-/* Outline icons, as in the source. The room's shared rule skips an svg that sets its own width. */
-#quadMode svg, #triMode svg { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
-#randomShape svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
-#randomShape circle { fill: currentColor; stroke: none; }
-#resetJigs svg { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.jig.auto[aria-pressed='true'] { background: #ffffff70; box-shadow: inset 0 0 0 1.5px #315f7240; color: #4b4b51; }
+#randomShape svg, #resetJigs svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+#randomShape svg { stroke-width: 1.8; }
+#resetJigs svg { stroke-width: 4.5; }
+.glyph { font-family: Lexend, sans-serif; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
 `;
 
 // A thin flat ribbon along a polyline, drawn with round-ish overlap at each joint.
@@ -69,7 +72,7 @@ function ribbon(points, width) {
 
 export function mount(ctx) {
   const { group, canvas, on, requestRender } = ctx;
-  const quadOnly = ['oneParallel', 'parallel', 'equal', 'right'], triOnly = ['twoAngles', 'threeAngles', 'twoSides', 'threeSides'];
+  const quadOnly = ['oneParallel', 'parallel', 'kite', 'equal', 'right'], triOnly = ['twoAngles', 'threeAngles', 'twoSides', 'threeSides', 'triRight', 'obtuse'];
   const ui = ctx.controls(
     `<div class="strip">
 <div class="tools" role="group" aria-label="Choose a shape">
@@ -149,10 +152,12 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
     automatic: new THREE.MeshBasicMaterial({ color: CHALK, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
     guideImposed: new THREE.MeshBasicMaterial({ color: CHALK, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
     guideAutomatic: new THREE.MeshBasicMaterial({ color: CHALK, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
+    wedgeImposed: new THREE.MeshBasicMaterial({ color: CHALK, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
+    wedgeAutomatic: new THREE.MeshBasicMaterial({ color: CHALK, transparent: true, opacity: 0.25, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
   };
   const widths = { imposed: 0.09, automatic: 0.055, guideImposed: 0.06, guideAutomatic: 0.04 };
   // Source mark shapes, in source pixels (y down), then moved onto the board.
-  const markPath = (a, b) => { const e = unit(sub(b, a)), n = perp(e), m = mid(a, b); return [[add(m, mul(n, 8)), sub(m, mul(n, 8))]]; };
+  const markPath = (a, b, count = 1) => { const e = unit(sub(b, a)), n = perp(e), out = []; for (let k = 0; k < count; k++) { const m = add(mid(a, b), mul(e, (k - (count - 1) / 2) * 9)); out.push([add(m, mul(n, 8)), sub(m, mul(n, 8))]); } return out; };
   const parallelPath = (a, b, count) => {
     const e = unit(sub(b, a)), n = perp(e), m = mid(a, b), out = [];
     for (let k = 0; k < count; k++) { const q = add(m, mul(e, (k - (count - 1) / 2) * 18)), back = sub(q, mul(e, 7)); out.push([add(back, mul(n, 7)), q, sub(back, mul(n, 7))]); }
@@ -178,6 +183,17 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
       marks.add(m);
     }
   }
+  // The obtuse angle is shaded in, so it reads apart from the arcs that mark equal angles.
+  function addWedge(prev, p, next, mode) {
+    if (mode === 'hidden') return;
+    const [arc] = anglePath(prev, p, next);
+    const shape = new THREE.Shape([p, ...arc].map((q) => { const v = toBoard(q); return new THREE.Vector2(v.x, v.y); }));
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), markMats[mode === 'imposed' ? 'wedgeImposed' : 'wedgeAutomatic']);
+    m.position.z = MARK_Z - 0.1;
+    m.renderOrder = 4;
+    marks.add(m);
+    addMark([arc], mode);
+  }
   function clearMarks() {
     for (const m of [...marks.children]) { marks.remove(m); m.geometry.dispose(); }
   }
@@ -197,6 +213,8 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
   plate.renderOrder = 6;
   plate.visible = false;
   group.add(plate);
+  // Lexend may still be loading the first time the name shows; draw again once it has.
+  if (plateCanvas && document.fonts?.load) document.fonts.load('600 68px Lexend').then(() => { const t = plateText; plateText = ''; if (t) { drawPlate(t); requestRender(); } }, () => {});
   function drawPlate(text) {
     if (!plateCanvas || text === plateText) return;
     plateText = text;
@@ -216,7 +234,7 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
     g.fill();
     g.stroke();
     g.fillStyle = '#2f3538';
-    g.font = 'italic 700 76px Georgia, serif';
+    g.font = '600 68px Lexend, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(text, w / 2, h / 2 + 4, w - 60);
@@ -224,8 +242,21 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
   }
 
   // ── DRAWING THE MODEL ──
-  function render() {
-    const p = state.points, n = p.length, tri = state.shape === 'tri';
+  // When a lock reshapes the board, the frame settles into its new shape (heavy, no bounce) and the
+  // lock's marks appear once it has. Reduced motion jumps straight there.
+  const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SETTLE_MS = 420;
+  let drawn = null, settle = null;
+  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  function shownPoints(now = performance.now()) {
+    if (!settle) return state.points;
+    const t = Math.min(1, (now - settle.start) / SETTLE_MS), k = ease(t);
+    if (t >= 1) { settle = null; return state.points; }
+    return state.points.map((q, i) => add(settle.from[i], mul(sub(q, settle.from[i]), k)));
+  }
+  function render(now) {
+    const p = shownPoints(now), n = p.length, tri = state.shape === 'tri', settling = Boolean(settle);
+    drawn = p;
     ensureParts(n);
     clearMarks();
     const shape = new THREE.Shape(p.map((v) => new THREE.Vector2(v.x / PX, (H - v.y) / PX)));
@@ -238,19 +269,24 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
       beams[i].rotation.set(0, 0, Math.atan2(d.y, d.x) - Math.PI / 2);
       beams[i].scale.set(1, d.length(), 1);
       joints[i].position.copy(A).setZ(JOINT_Z);
+      if (settling) continue;
       const e = unit(sub(b, a));
-      const pm = jig.parallelMode(i % 2);
+      const pm = jig.parallelMode(i % 2), side = jig.sideMark(i), corner = jig.cornerMark(i);
       addMark(parallelPathGuide(a, b, e), pm, true);
       addMark(parallelPath(i < 2 ? a : b, i < 2 ? b : a, i % 2 === 0 ? 1 : 2), pm);
-      const tick = pm !== 'hidden' && state.jigs.equal ? mul(sub(b, a), 0.19) : { x: 0, y: 0 };
-      addMark(markPath(sub(a, tick), sub(b, tick)), jig.sideMode(i));
-      addMark(tri ? anglePath(prev, a, b) : cornerPath(prev, a, b), jig.cornerMode(i));
+      // Slide the tick marks off the middle when parallel arrows sit there too.
+      const tick = pm !== 'hidden' && side.mode !== 'hidden' ? mul(sub(b, a), 0.19) : { x: 0, y: 0 };
+      addMark(markPath(sub(a, tick), sub(b, tick), side.count), side.mode);
+      if (corner.kind === 'wedge') addWedge(prev, a, b, corner.mode);
+      else addMark(corner.kind === 'arc' ? anglePath(prev, a, b) : cornerPath(prev, a, b), corner.mode);
     }
+    const force = jig.inForce();
     for (const [key, el] of Object.entries(buttons)) {
-      const on = Boolean(state.jigs[key]);
+      const mode = jig.lockMode(key);
       el.hidden = !Object.hasOwn(state.jigs, key);
-      el.classList.toggle('active', on);
-      el.setAttribute('aria-pressed', String(on));
+      el.classList.toggle('active', force.has(key));
+      el.classList.toggle('auto', mode === 'automatic');
+      el.setAttribute('aria-pressed', String(force.has(key)));
     }
     for (const [id, on] of [['quadMode', !tri], ['triMode', tri]]) {
       ui.getElementById(id).classList.toggle('active', on);
@@ -259,20 +295,27 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
     const names = ui.getElementById('namesToggle');
     names.classList.toggle('active', state.names);
     names.setAttribute('aria-pressed', String(state.names));
-    const name = jig.family();
     plate.visible = state.names;
-    if (state.names) drawPlate(name);
+    if (state.names) drawPlate(jig.family());
     requestRender();
   }
   const parallelPathGuide = (a, b, e) => [[sub(a, mul(e, 34)), add(b, mul(e, 34))]];
 
   const buttons = Object.fromEntries([...quadOnly, ...triOnly].map((k) => [k, ui.getElementById(k + 'Jig')]));
-  function afterEdit(prefix) { render(); say(prefix); }
+  // Settle from what is on screen now to the model's new shape, if the corners can be matched up.
+  function afterEdit(prefix, motion = true) {
+    const from = drawn;
+    settle = null;
+    if (motion && !REDUCED && from && from.length === state.points.length && from.some((q, i) => Math.hypot(q.x - state.points[i].x, q.y - state.points[i].y) > 0.5))
+      settle = { from: from.map((q) => ({ ...q })), start: performance.now() };
+    render();
+    say(prefix);
+  }
   function setConstraint(key, value) { if (jig.setConstraint(key, value)) afterEdit(); }
-  function toggleConstraint(key) { setConstraint(key, !state.jigs[key]); }
-  function setShape(shape) { if (jig.setShape(shape)) afterEdit(shape === 'tri' ? 'Triangle. ' : 'Quadrilateral. '); }
+  function toggleConstraint(key) { setConstraint(key, !jig.inForce().has(key)); }
+  function setShape(shape) { if (jig.setShape(shape)) afterEdit(shape === 'tri' ? 'Triangle. ' : 'Quadrilateral. ', false); }
   function reset() { jig.reset(); afterEdit('All constraints removed. '); }
-  function randomShape() { if (jig.randomShape()) afterEdit('New shape challenge. '); }
+  function randomShape() { if (jig.randomShape()) afterEdit('New shape challenge. ', false); }
   function setNames(on) {
     state.names = on;
     render();
@@ -327,6 +370,7 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
     const p = planePoint(e.clientX, e.clientY);
     const v = toBoard(state.points[i]);
     drag = { i, id: e.pointerId, grab: p ? new V3(v.x - p.x, v.y - p.y, 0) : new V3() };
+    if (settle) { settle = null; render(); }
     state.dragging = i;
     setHalo(i, true);
     requestRender();
@@ -344,10 +388,11 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
   on('pointerup', (e) => { if (!drag || e.pointerId === drag.id) endDrag(); });
   on('pointercancel', (e) => { if (!drag || e.pointerId === drag.id) endDrag(); });
   on('pointerleave', () => { canvas.style.cursor = ''; });
-  // The source's keys: 1–4 toggle the first four locks of the current shape, R removes them, N the name.
+  // The source's keys: 1–4 toggle the first four locks of the current shape (5 the kite, 5–6 the triangle's
+  // right and obtuse), R removes them, N the name.
   on('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const key = (state.shape === 'quad' ? ['parallel', 'equal', 'right', 'oneParallel'] : triOnly)[Number(e.key) - 1];
+    const key = (state.shape === 'quad' ? ['parallel', 'equal', 'right', 'oneParallel', 'kite'] : triOnly)[Number(e.key) - 1];
     const k = e.key.toLowerCase();
     if (key) toggleConstraint(key);
     else if (k === 'r') reset();
@@ -363,8 +408,13 @@ ${quadOnly.map((k) => jigButton(k, false)).join('')}${triOnly.map((k) => jigButt
     directTap: (x, y) => vertexAt(x, y) >= 0,
     // A pane's empty glass must not eat a visible cell tap on a board behind it.
     bareGlass: (ray, x, y) => !drag && vertexAt(x, y) < 0,
+    tick(now) {
+      if (!settle) return false;
+      render(now);
+      return true;
+    },
     save: () => jig.snapshot(),
-    targets: () => Object.fromEntries(state.points.map((p, i) => [i, toBoard(p).setZ(PLANE_Z)])),
+    targets: () => Object.fromEntries((drawn || state.points).map((p, i) => [i, toBoard(p).setZ(PLANE_Z)])),
     leave() { canvas.style.cursor = ''; },
   };
 }
