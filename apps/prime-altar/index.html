@@ -2,2313 +2,1033 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Prime Altar | Math Things.</title>
-  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800;900&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --brand-bg: #F5F5F7;
-      --brand-glass: rgba(245,245,247,0.85);
-      --brand-surface: #FFFFFF;
-      --brand-text-main: #1D1D1F;
-      --brand-text-gray: #86868B;
-      --brand-text-light: #AEAEB2;
-      --brand-border: rgba(0,0,0,0.05);
-      --brand-shadow-soft: 0 2px 20px rgba(0,0,0,0.04), 0 1px 4px rgba(0,0,0,0.03);
-
-      /* COLD VAULT THEME */
-      --bg: #1a1b1a;
-      --u: 44px;
-      --spring: cubic-bezier(0.34,1.56,0.64,1);
-      --ease-heavy: cubic-bezier(0.15,0.6,0.3,1.0);
-      --solved: #01B069;
-
-      /* Concrete grain (inline SVG, no network) */
-      --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='220' height='220' filter='url(%23n)' opacity='0.55'/></svg>");
-    }
-
+    :root { --bg:#0b0d10; --paper:#F5F5F7; --ink:#1D1D1F; --gray:#86868B; --solved:#01B069; --neon:#22c55e; }
     *,*::before,*::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-    body {
-      font-family:'Lexend', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
-      background:var(--bg); height:100vh; height:100dvh; overflow:hidden;
-      display:flex; flex-direction:column; color:#fff; user-select:none; -webkit-user-select:none;
-      -webkit-font-smoothing:antialiased; touch-action:manipulation;
-    }
+    html,body { width:100%; height:100%; overflow:hidden; background:var(--bg); font-family:'Lexend',system-ui,sans-serif; touch-action:none; overscroll-behavior:none; -webkit-user-select:none; user-select:none; }
 
-    /* SCREENS */
-    .screen { position:fixed; inset:0; display:flex; flex-direction:column; transition:opacity 0.4s ease; background:var(--bg); }
-    .screen.hidden { opacity:0; pointer-events:none; }
+    [hidden] { display:none !important; }
+    #gl { position:fixed; inset:0; width:100%; height:100%; display:block; outline:none; touch-action:none; }
 
-    /* BRAND HEADER */
-    .fixed-logo {
-      position:absolute; top:14px; left:22px; z-index:200;
-      font-weight:900; font-size:1.4rem; color:rgba(255,255,255,0.35); letter-spacing:-0.05em;
-      cursor:pointer; display:inline-flex; align-items:baseline; transition:color 0.2s; user-select:none;
+    /* ── Room chrome: icon-only ── */
+    #home-btn {
+      position:fixed; top:max(12px, env(safe-area-inset-top)); left:max(12px, env(safe-area-inset-left)); z-index:30;
+      width:46px; height:46px; border-radius:50%; border:1px solid rgba(255,255,255,0.16);
+      background:rgba(14,16,20,0.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+      display:flex; align-items:center; justify-content:center; cursor:pointer;
     }
-    .fixed-logo:hover { color:#fff; }
-    .logo-bead {
-      display:inline-block; width:0.22em; height:0.22em; margin-left:0.04em; margin-bottom:0.08em; border-radius:50%; flex-shrink:0;
-      background: radial-gradient(circle at 33% 28%,rgba(255,255,255,0.92) 0%,rgba(255,255,255,0.3) 40%,transparent 65%),
-                  radial-gradient(circle at 67% 72%,rgba(0,0,0,0.15) 0%,transparent 55%),
-                  linear-gradient(135deg,#efefef 0%,#d0d0d0 25%,#a8a8a8 50%,#c0c0c0 75%,#e0e0e0 100%);
-      box-shadow: inset 1px 1px 2px rgba(255,255,255,0.8),inset -1px -1px 2px rgba(0,0,0,0.2),0 2px 5px rgba(0,0,0,0.22);
+    #home-btn:active { transform:scale(0.94); }
+    .bead { width:14px; height:14px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #d9ffe9 0%, #2fe08b 45%, #04803f 100%); box-shadow:0 0 10px rgba(47,224,139,0.55); display:inline-block; }
+    #ledger {
+      position:fixed; top:max(18px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:25; pointer-events:none;
+      display:flex; align-items:baseline; gap:8px; font-weight:800; font-size:22px; color:#e9eef5; letter-spacing:-0.5px;
+      text-shadow:0 0 10px rgba(190,214,255,0.5), 0 1px 2px rgba(0,0,0,0.7); opacity:0; transition:opacity .2s;
     }
-    .footer-bead {
-      display:inline-block; width:0.22em; height:0.22em; border-radius:50%; margin-bottom:0.08em;
-      background:linear-gradient(135deg,#d8d8d8,#a0a0a0,#d0d0d0);
-      box-shadow:0 1px 3px rgba(0,0,0,0.2); vertical-align:baseline;
-    }
+    #ledger.show { opacity:1; }
+    #ledger .op { font-weight:600; font-size:15px; color:rgba(255,255,255,0.35); }
+    #ledger .prod { color:rgba(255,255,255,0.62); }
 
-    /* ═══════════ GRID SCREEN (light) ═══════════ */
-    #grid-screen { background:var(--brand-bg); color:var(--brand-text-main); }
-    .grid-screen-header {
-      display:flex; align-items:center; justify-content:space-between;
-      padding:0 24px; height:60px; flex-shrink:0;
-      background:var(--brand-glass); backdrop-filter:blur(40px); -webkit-backdrop-filter:blur(40px);
-      border-bottom:1px solid var(--brand-border); z-index:100;
+    /* ── Grid: two 12-column calendars (Factor / Build), every room open ── */
+    #grid-screen { position:fixed; inset:0; z-index:20; background:var(--paper); display:flex; flex-direction:column; overflow:hidden; }
+    #grid-screen.hidden { display:none; }
+    .gh { display:flex; align-items:center; justify-content:space-between; padding:max(14px, env(safe-area-inset-top)) 16px 10px; flex-shrink:0; }
+    .gh-tools { display:flex; align-items:center; gap:10px; }
+    .toggle { display:flex; gap:2px; background:rgba(0,0,0,0.06); border-radius:12px; padding:3px; }
+    .tbtn { padding:6px 12px; border-radius:9px; border:none; background:transparent; cursor:pointer; display:flex; align-items:center; justify-content:center; line-height:0; }
+    .tbtn.active { background:#fff; box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+    .tbtn svg { width:32px; height:28px; opacity:0.45; }
+    .tbtn.active svg { opacity:0.9; }
+    #reset-btn { width:34px; height:34px; border-radius:50%; border:none; background:rgba(0,0,0,0.05); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+    #reset-btn svg { width:16px; height:16px; opacity:0.55; }
+    #num-grid {
+      flex:1; min-height:0; overflow-y:auto; touch-action:pan-y; padding:6px clamp(8px,2vw,24px) 24px;
+      display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:clamp(4px,1vw,12px); align-content:start;
     }
-    .logo { display:inline-flex; align-items:baseline; font-weight:900; font-size:1.5rem; color:var(--brand-text-main); letter-spacing:-0.05em; user-select:none; }
-    .grid-header-tools { display:flex; align-items:center; gap:10px; }
-    .grid-mode-toggle { display:flex; gap:2px; background:rgba(0,0,0,0.06); border-radius:12px; padding:3px; }
-    .gmt-btn { padding:6px 12px; border-radius:9px; border:none; background:transparent; cursor:pointer; transition:all 0.2s ease; display:flex; align-items:center; justify-content:center; line-height:0; }
-    .gmt-btn.active { background:var(--brand-surface); box-shadow:0 2px 8px rgba(0,0,0,0.08); }
-    .gmt-btn svg { width:32px; height:28px; opacity:0.45; transition:opacity 0.2s; }
-    .gmt-btn.active svg { opacity:0.85; }
-    .reset-btn {
-      width:34px; height:34px; border-radius:10px; border:none; background:rgba(0,0,0,0.06); cursor:pointer;
-      display:flex; align-items:center; justify-content:center; transition:background 0.2s;
-    }
-    .reset-btn:hover { background:rgba(0,0,0,0.1); }
-    .reset-btn svg { width:16px; height:16px; opacity:0.5; }
-
-    .num-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(72px, 1fr)); gap:16px; padding:24px 20px; flex:1; align-content:start; overflow-y:auto; }
     .nc {
-      aspect-ratio:1; border-radius:24px; cursor:pointer; transition:transform 0.2s var(--spring), box-shadow 0.2s ease;
-      position:relative; display:flex; flex-direction:column; align-items:center; padding:14px 8px;
-      background:var(--brand-surface); border:1px solid var(--brand-border); box-shadow:var(--brand-shadow-soft);
+      position:relative; aspect-ratio:1; border-radius:clamp(6px,1.2vw,12px); background:#fff; border:1px solid rgba(0,0,0,0.05);
+      box-shadow:0 1px 6px rgba(0,0,0,0.04); display:flex; align-items:center; justify-content:center; cursor:pointer;
+      font-weight:800; font-size:clamp(11px, 2.6vw, 26px); color:var(--ink); letter-spacing:-0.5px;
     }
-    .nc.avail:hover { transform:translateY(-4px); box-shadow:0 8px 24px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.04); }
-    .nc.avail:active { transform:scale(0.95) translateY(2px); box-shadow:inset 4px 4px 10px rgba(0,0,0,0.05); }
-    .nc.done { border:1px solid rgba(1,176,105,0.3); background:#fdfdfd; }
-    .nc.locked { background:rgba(255,255,255,0.5); opacity:0.5; box-shadow:none; pointer-events:none; }
-    .nc.done::after { content:''; position:absolute; width:6px; height:6px; border-radius:50%; background:var(--solved); top:10px; right:10px; box-shadow:0 0 6px rgba(1,176,105,0.4); }
-    .nc-num { position:relative; font-size:30px; font-weight:800; color:var(--brand-text-main); margin-bottom:auto; letter-spacing:-1px; }
-    .nc.locked .nc-num { color:var(--brand-text-light); }
-    .nc-trinkets { position:relative; display:flex; justify-content:center; flex-wrap:wrap; gap:4px; width:100%; margin-top:8px; }
-    .nc-t { width:20px; height:24px; font-size:10px; border-radius:4px; display:flex; align-items:center; justify-content:center; font-weight:900; flex-shrink:0; position:relative; }
-    /* composite chip: dark machined steel */
-    .nc-t.nc-tc {
-      background:
-        repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 3px),
-        linear-gradient(135deg,#b9bec6,#8e939c 40%,#70757e 65%,#9ba0a9);
-      color:rgba(30,32,38,0.9);
-      border:1px solid rgba(0,0,0,0.2);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -2px 3px rgba(0,0,0,0.22), 0 2px 4px rgba(0,0,0,0.14);
-    }
-    /* unity chip: glass */
-    .nc-t.nc-tm {
-      background:
-        linear-gradient(160deg, rgba(255,255,255,0.85) 0%, rgba(226,242,250,0.55) 40%, rgba(178,214,232,0.5) 100%);
-      border:1px solid rgba(110,160,185,0.55);
-      color:rgba(20,45,60,0.75);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -3px 5px rgba(60,120,155,0.18), 0 2px 4px rgba(0,0,0,0.1);
-    }
-    .nc-overflow { font-size:11px; font-weight:900; color:var(--brand-text-light); align-self:center; }
+    .nc:active { transform:scale(0.94); }
+    .nc.done { border-color:rgba(1,176,105,0.35); }
+    .nc.done::after { content:''; position:absolute; top:12%; right:12%; width:clamp(4px,0.9vw,7px); height:clamp(4px,0.9vw,7px); border-radius:50%; background:var(--solved); box-shadow:0 0 6px rgba(1,176,105,0.45); }
+    .nc.prime { color:#c2186b; }
+    .nc.one { color:#4b5563; }
 
-    /* BRAND FOOTER */
-    .app-footer {
-      text-align:center; padding:16px; font-size:0.62rem; font-weight:700;
-      letter-spacing:1.5px; text-transform:uppercase; color:var(--brand-text-light);
-      background:var(--brand-bg); flex-shrink:0; z-index:10;
-    }
-    .altar-screen-footer { background:#131413; border-top:1px solid #242523; color:#4e504d; }
-
-    /* ═══════════ ALTAR HEADER ═══════════ */
-    .altar-header {
-      position:absolute; top:0; left:0; right:0; z-index:150;
-      display:flex; justify-content:center; align-items:center; padding:10px 0;
-      pointer-events:none;
-    }
-    .altar-numeral { font-weight:900; font-size:48px; letter-spacing:-2px; color:rgba(255,255,255,0.13); line-height:1; position:relative; pointer-events:auto; transition:color 0.4s ease; }
-    .altar-numeral.solved { color:var(--solved); animation:solvedBreathe 5s ease-in-out infinite; cursor:pointer; }
-    @keyframes solvedBreathe {
-      0%, 100% { color:rgba(1,176,105,0.3); text-shadow:0 0 4px rgba(1,176,105,0.1),0 0 8px rgba(1,176,105,0.05); }
-      50% { color:#34c98a; text-shadow:0 0 8px rgba(52,185,120,0.85),0 0 22px rgba(1,176,105,0.55),0 0 50px rgba(1,176,105,0.25),0 0 90px rgba(1,176,105,0.1); }
-    }
-    .altar-numeral.celebrate { animation:celebFlash 1.4s ease-out forwards; }
-    @keyframes celebFlash {
-      0% { color:#fff; text-shadow:0 0 20px #fff,0 0 60px var(--solved),0 0 120px var(--solved); }
-      30% { color:var(--solved); text-shadow:0 0 40px var(--solved),0 0 80px rgba(1,176,105,0.8),0 0 160px rgba(1,176,105,0.5),0 0 300px rgba(1,176,105,0.2); }
-      100% { color:rgba(255,255,255,0.15); text-shadow:none; }
-    }
-    .altar-numeral.celebrate::after {
-      content:''; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) scale(0); width:300px; height:300px; border-radius:50%;
-      background:radial-gradient(circle,rgba(1,176,105,0.7) 0%,rgba(52,185,120,0.4) 30%,rgba(1,176,105,0.15) 60%,transparent 80%);
-      animation:celebBloom 1.4s cubic-bezier(0.2,0,0.4,1) forwards; pointer-events:none; z-index:-1;
-    }
-    @keyframes celebBloom { 0% { transform:translate(-50%,-50%) scale(0); opacity:1; } 40% { transform:translate(-50%,-50%) scale(2.5); opacity:1; } 100% { transform:translate(-50%,-50%) scale(0.5); opacity:0; } }
-
-    /* ═══════════ THE VAULT (pure CSS room — no WebGL) ═══════════ */
-    /* Layout contract: --ob-base = px from altar bottom where the obelisk stands.
-       --tray-top = px from altar bottom of the altar-table surface.
-       Both are set by layoutRoom(); every overlay derives from them. Nothing is measured back. */
-    .altar { flex:1; position:relative; overflow:hidden; background:#161715; --ob-base:200px; --tray-top:56px; }
-    .vault { position:absolute; inset:0; pointer-events:none; }
-
-    .vault-wall {
-      position:absolute; left:0; right:0; top:0; height:calc(100% - var(--ob-base) + 34px); z-index:0;
-      background:
-        radial-gradient(ellipse 120% 90% at 50% 108%, rgba(214,218,210,0.10) 0%, rgba(120,124,118,0.045) 42%, transparent 70%),
-        linear-gradient(180deg, #121311 0%, #1b1c1a 55%, #232421 88%, #2a2b28 100%);
-    }
-    .vault-wall::before {
-      content:''; position:absolute; inset:0; background-image:var(--grain); background-size:220px;
-      opacity:0.24; mix-blend-mode:overlay;
-    }
-    /* formwork seams on the back wall */
-    .vault-wall::after {
-      content:''; position:absolute; inset:0;
-      background:
-        repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(0,0,0,0.28) calc(25% - 1px) 25%),
-        repeating-linear-gradient(180deg, transparent 0 118px, rgba(0,0,0,0.22) 118px 119px);
-      opacity:0.35;
-      -webkit-mask-image:radial-gradient(ellipse 100% 100% at 50% 100%, #000 30%, transparent 85%);
-      mask-image:radial-gradient(ellipse 100% 100% at 50% 100%, #000 30%, transparent 85%);
-    }
-
-    /* NOTE: the rotateX floor is a composited 3D layer — without explicit z-index it
-       paints over later siblings in Chromium, so every vault layer is stacked by hand. */
-    .vault-floor-wrap {
-      position:absolute; left:0; right:0; bottom:0; height:calc(var(--ob-base) + 26px);
-      overflow:hidden; z-index:1;
-      -webkit-mask-image:linear-gradient(180deg, transparent 0, #000 46px);
-      mask-image:linear-gradient(180deg, transparent 0, #000 46px);
-    }
-    .vault-floor {
-      position:absolute; left:-70%; right:-70%; top:-4px; height:420%;
-      transform-origin:50% 0; transform:perspective(620px) rotateX(63deg);
-      background:
-        repeating-linear-gradient(90deg, transparent 0 86px, rgba(0,0,0,0.32) 86px 88px),
-        repeating-linear-gradient(180deg, transparent 0 108px, rgba(0,0,0,0.28) 108px 110px),
-        repeating-linear-gradient(90deg, transparent 0 21px, rgba(255,255,255,0.012) 21px 22px),
-        linear-gradient(180deg, #383934 0%, #2d2e2a 30%, #242521 70%, #1c1d1a 100%);
-    }
-    .vault-floor::before {
-      content:''; position:absolute; inset:0; background-image:var(--grain); background-size:220px;
-      opacity:0.32; mix-blend-mode:overlay;
-    }
-    /* darkening toward the viewer + horizon haze */
-    .vault-floor-wrap::after {
-      content:''; position:absolute; inset:0;
-      background:linear-gradient(180deg, rgba(22,23,21,0.6) 0%, transparent 30%, transparent 58%, rgba(10,10,9,0.62) 100%);
-    }
-
-    .vault-horizon {
-      position:absolute; left:0; right:0; bottom:calc(var(--ob-base) + 2px); height:52px; z-index:2;
-      background:linear-gradient(180deg, transparent 0%, rgba(8,9,8,0.42) 55%, transparent 100%);
-    }
-
-    /* spotlight beam + pool centered on the obelisk */
-    .vault-beam {
-      position:absolute; left:50%; top:0; bottom:calc(var(--ob-base) - 30px); width:min(64vw, 520px); z-index:2;
-      transform:translateX(-50%);
-      background:linear-gradient(180deg, rgba(244,246,240,0.10) 0%, rgba(244,246,240,0.05) 40%, rgba(244,246,240,0.02) 75%, transparent 100%);
-      clip-path:polygon(41% 0, 59% 0, 92% 100%, 8% 100%);
-      filter:blur(2px);
-    }
-    .vault-pool {
-      position:absolute; left:50%; bottom:calc(var(--ob-base) - 40px); width:min(70vw, 560px); height:120px; z-index:2;
-      transform:translateX(-50%);
-      background:radial-gradient(ellipse 50% 44% at 50% 50%, rgba(240,242,235,0.2) 0%, rgba(240,242,235,0.07) 45%, transparent 72%);
-    }
-
-    /* stone plinth the obelisk stands on */
-    .vault-plinth { position:absolute; left:50%; bottom:calc(var(--ob-base) - 21px); width:158px; height:42px; transform:translateX(-50%); z-index:3; }
-    .vault-plinth .pl-side {
-      position:absolute; left:9px; right:9px; top:15px; height:17px; border-radius:3px;
-      background:
-        linear-gradient(90deg, rgba(0,0,0,0.4) 0%, rgba(255,255,255,0.07) 12%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.06) 88%, rgba(0,0,0,0.4) 100%),
-        linear-gradient(180deg, #4c4e49 0%, #3a3b37 60%, #2c2d2a 100%);
-      box-shadow:0 8px 16px rgba(0,0,0,0.55);
-    }
-    .vault-plinth .pl-top {
-      position:absolute; left:0; right:0; top:0; height:30px; border-radius:50%;
-      background:
-        radial-gradient(ellipse 100% 100% at 50% 36%, #5e605a 0%, #4d4f4a 55%, #41423e 100%);
-      box-shadow:inset 0 2px 3px rgba(255,255,255,0.14), inset 0 -3px 5px rgba(0,0,0,0.3);
-    }
-    .vault-plinth .pl-top::before {
-      content:''; position:absolute; inset:0; border-radius:50%; background-image:var(--grain); background-size:160px; opacity:0.25; mix-blend-mode:overlay;
-    }
-    .vault-plinth .pl-shadow {
-      position:absolute; left:-14%; right:-14%; top:24px; height:26px; border-radius:50%;
-      background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.2) 55%, transparent 78%);
-      z-index:-1;
-    }
-
-    /* concrete altar table the factor tray sits on */
-    .altar-table { position:absolute; left:50%; bottom:0; transform:translateX(-50%); width:min(88vw, 580px); height:calc(var(--tray-top) + 12px); z-index:4; }
-    .altar-table .tb-top {
-      position:absolute; left:0; right:0; bottom:calc(var(--tray-top) - 12px); height:12px; border-radius:3px 3px 0 0;
-      background:linear-gradient(180deg, #5d5e56 0%, #4a4b44 55%, #3d3e38 100%);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,0.18), 0 -2px 8px rgba(0,0,0,0.3);
-    }
-    .altar-table .tb-top::before { content:''; position:absolute; inset:0; background-image:var(--grain); background-size:200px; opacity:0.3; mix-blend-mode:overlay; }
-    .altar-table .tb-front {
-      position:absolute; left:3px; right:3px; top:12px; bottom:0;
-      background:linear-gradient(180deg, #33342e 0%, #262722 45%, #1b1c19 100%);
-      box-shadow:inset 0 4px 8px rgba(0,0,0,0.45), inset 3px 0 6px rgba(0,0,0,0.3), inset -3px 0 6px rgba(0,0,0,0.3);
-    }
-    .altar-table .tb-front::before { content:''; position:absolute; inset:0; background-image:var(--grain); background-size:200px; opacity:0.2; mix-blend-mode:overlay; }
-    .altar-table .tb-glow {
-      position:absolute; left:-10%; right:-10%; bottom:calc(var(--tray-top) - 4px); height:60px;
-      background:radial-gradient(ellipse 55% 60% at 50% 100%, rgba(238,240,234,0.09) 0%, transparent 70%);
-    }
-
-    /* ═══════════ OBELISK STAGE ═══════════ */
-    /* .seg-zoom is a 0×0 anchor at screen-center-x on the plinth. Everything inside
-       is positioned in unscaled "u" pixels; the anchor scales around its own point. */
-    .seg-zoom { position:absolute; left:50%; bottom:var(--ob-base); width:0; height:0; transform-origin:50% 100%; z-index:110; }
-    .seg-stage { position:absolute; left:0; bottom:0; display:flex; align-items:flex-end; }
-    .seg-stage::after { /* contact shadow under the piece(s) */
-      content:''; position:absolute; left:50%; bottom:-7px; transform:translateX(-50%);
-      width:112%; height:18px; border-radius:50%;
-      background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.22) 50%, transparent 75%);
-      z-index:0; pointer-events:none;
-    }
-    .seg-stage > .blk { position:relative; z-index:1; }
-    .anim-overlay { position:absolute; left:0; bottom:0; z-index:112; }
-
-    /* ═══════════ MATERIALS ═══════════ */
-    .blk { position:relative; flex-shrink:0; touch-action:none; cursor:grab; border-radius:3px; }
-
-    /* — Machined steel (composite) — */
-    .blk-c, .fs.fc {
-      background:
-        repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 3px),
-        linear-gradient(90deg, #a9aeb6 0%, #d3d7dd 14%, #9298a1 32%, #c3c8cf 52%, #83898f 74%, #b6bbc2 100%);
-      box-shadow:
-        inset 0 2px 0 rgba(255,255,255,0.42),
-        inset 0 -3px 7px rgba(0,0,0,0.3),
-        inset 2px 0 5px rgba(255,255,255,0.16),
-        inset -2px 0 6px rgba(0,0,0,0.24),
-        0 14px 26px rgba(0,0,0,0.5),
-        0 4px 8px rgba(0,0,0,0.4);
-    }
-    .blk-c::before { /* soft top-light on the face */
-      content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-      background:radial-gradient(ellipse 130% 60% at 50% 0%, rgba(255,255,255,0.2) 0%, transparent 55%);
-    }
-
-    /* — Molten ember (prime) — animated via pseudo opacity/transform only */
-    .blk-p, .fs.fp {
-      background:
-        radial-gradient(circle at 50% 44%, rgba(255,238,176,0.2) 0%, rgba(255,196,90,0.17) 18%, rgba(255,140,40,0.16) 36%, rgba(190,70,16,0.13) 55%, rgba(44,15,6,0.6) 76%, rgba(7,3,2,0.98) 100%),
-        #0a0505;
-      border:1px solid rgba(255,170,90,0.26);
-      box-shadow:
-        inset 0 0 26px rgba(255,180,70,0.16),
-        0 0 22px rgba(255,140,50,0.17),
-        0 0 52px rgba(255,90,20,0.1),
-        0 12px 24px rgba(0,0,0,0.55);
-      overflow:hidden; border-radius:4px;
-    }
-    .blk-p::before, .fs.fp::before { /* molten bloom */
-      content:''; position:absolute; inset:2px; border-radius:2px; pointer-events:none; z-index:1;
-      background:
-        radial-gradient(circle at 50% 46%, rgba(255,246,198,0.5) 0%, rgba(255,214,112,0.4) 14%, rgba(255,160,50,0.34) 30%, rgba(234,92,16,0.24) 50%, rgba(92,22,8,0.08) 70%, transparent 84%),
-        radial-gradient(circle at 34% 30%, rgba(255,218,120,0.2) 0%, transparent 36%),
-        radial-gradient(circle at 66% 66%, rgba(255,140,38,0.18) 0%, transparent 34%);
-      mix-blend-mode:screen;
-      animation:emberBloom 1.9s ease-in-out infinite alternate;
-    }
-    .blk-p::after, .fs.fp::after { /* drifting heat */
-      content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:2;
-      background:
-        radial-gradient(circle at 42% 60%, rgba(255,168,58,0.18) 0%, transparent 40%),
-        radial-gradient(circle at 62% 32%, rgba(255,212,118,0.14) 0%, transparent 34%);
-      mix-blend-mode:screen;
-      animation:emberDrift 2.7s ease-in-out infinite alternate;
-    }
-    @keyframes emberBloom {
-      from { opacity:0.55; transform:scale(0.965) translateY(1.5px); filter:blur(2px); }
-      to   { opacity:1;    transform:scale(1.045) translateY(-1.5px); filter:blur(0.5px); }
-    }
-    @keyframes emberDrift {
-      from { opacity:0.4; transform:translate(-2px,2px) scale(1.02); }
-      to   { opacity:0.95; transform:translate(2px,-2px) scale(1.06); }
-    }
-
-    /* — Glass (unity "1") — tall-room reflection shared across a stack via --reflect-y */
-    .glass-cube {
-      position:relative; overflow:hidden; border-radius:4px; isolation:isolate;
-      background-image:
-        linear-gradient(to top, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.06) 14%, transparent 26%),
-        linear-gradient(138deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.08) 40%, transparent 55%),
-        radial-gradient(ellipse 72% 58% at 50% 100%, rgba(55,130,165,0.36) 0%, rgba(140,200,225,0.16) 40%, transparent 64%),
-        radial-gradient(ellipse 95% 82% at 50% 10%, rgba(255,255,255,0.6) 0%, rgba(235,250,255,0.26) 30%, transparent 54%),
-        linear-gradient(185deg, rgba(240,247,252,0.88) 0%, rgba(206,230,244,0.82) 36%, rgba(189,222,238,0.84) 58%, rgba(228,241,249,0.9) 100%);
-      background-size:100% 800%;
-      background-position:center var(--reflect-y, 55%);
-      background-repeat:no-repeat;
-      border:1px solid rgba(95,150,175,0.5);
-      box-shadow:
-        inset 0 0 0 1px rgba(255,255,255,0.55),
-        inset 0 10px 22px rgba(255,255,255,0.45),
-        inset 0 -20px 34px rgba(35,95,138,0.2),
-        0 10px 20px rgba(0,0,0,0.4);
-    }
-    .glass-cube::before {
-      content:''; position:absolute; inset:2px; z-index:1; pointer-events:none; border-radius:3px;
-      background-image:
-        linear-gradient(122deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.1) 34%, transparent 50%),
-        linear-gradient(208deg, transparent 56%, rgba(50,100,130,0.08) 100%);
-      background-size:100% 800%;
-      background-position:center var(--reflect-y, 55%);
-      background-repeat:no-repeat;
-      border:1px solid rgba(255,255,255,0.4);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,0.75);
-    }
-
-    /* — MIRROR (prime trinket) — a silvered mirror in a machined bezel.
-       The numeral casts a reflection in the glass. */
-    .mirror-trinket {
-      position:relative; border-radius:5px; overflow:hidden; flex-shrink:0;
-      display:flex; align-items:center; justify-content:center;
-      background:
-        linear-gradient(118deg, #eef3f8 0%, #c3ccd8 15%, #98a2b2 30%, #e8eef6 46%, #a8b2c0 62%, #f0f5fa 80%, #aeb7c3 100%);
-      border:1px solid rgba(12,14,18,0.85);
-      box-shadow:
-        inset 0 0 0 2px rgba(216,223,232,0.95),
-        inset 0 0 0 3px rgba(84,92,104,0.65),
-        inset 0 8px 12px rgba(255,255,255,0.4),
-        inset 0 -8px 14px rgba(58,78,108,0.3),
-        0 6px 14px rgba(0,0,0,0.5);
-    }
-    .mirror-trinket::before { /* fixed diagonal glare band */
-      content:''; position:absolute; inset:3px; border-radius:3px; pointer-events:none; z-index:1;
-      background:linear-gradient(118deg, transparent 12%, rgba(255,255,255,0.65) 24%, rgba(255,255,255,0.1) 34%, transparent 44%, transparent 60%, rgba(255,255,255,0.35) 70%, transparent 80%);
-    }
-    .mirror-trinket::after { /* travelling sheen */
-      content:''; position:absolute; top:-70%; bottom:-70%; left:0; width:34%; pointer-events:none; z-index:2;
-      background:linear-gradient(100deg, transparent 0%, rgba(255,255,255,0.06) 30%, rgba(255,255,255,0.8) 50%, rgba(255,255,255,0.06) 70%, transparent 100%);
-      transform:rotate(16deg) translateX(-230%);
-      animation:mirrorSweep 5.2s ease-in-out infinite;
-    }
-    @keyframes mirrorSweep {
-      0%, 58%  { transform:rotate(16deg) translateX(-230%); }
-      82%,100% { transform:rotate(16deg) translateX(500%); }
-    }
-    .mt-num {
-      position:relative; z-index:3; font-weight:900; letter-spacing:-0.04em;
-      color:#20242c; text-shadow:0 1px 0 rgba(255,255,255,0.6);
-      transform:translateY(-14%);
-    }
-    .mt-refl {
-      position:absolute; z-index:1; left:0; right:0; text-align:center; top:50%;
-      font-weight:900; letter-spacing:-0.04em; color:#2c3340; opacity:0.28;
-      transform:translateY(4%) scaleY(-1) skewX(-8deg);
-      -webkit-mask-image:linear-gradient(to top, rgba(0,0,0,0.9), transparent 78%);
-      mask-image:linear-gradient(to top, rgba(0,0,0,0.9), transparent 78%);
-      pointer-events:none;
-    }
-    .mirror-trinket .mt-num, .mirror-trinket .mt-refl { font-size:0.44em; }
-
-    /* NUMERALS on blocks */
-    .n-stamp, .n-mirror { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-weight:900; letter-spacing:-1px; z-index:3; }
-    .blk-pillar .n-stamp, .blk-pillar .n-glow, .blk-pillar .n-mirror {
-      line-height:0.88; transform:translate(-50%, calc(-50% - 0.08em));
-    }
-    .n-stamp { color:rgba(34,36,42,0.9); text-shadow:0 1px 0 rgba(255,255,255,0.35), 0 -1px 1px rgba(0,0,0,0.22); }
-    .n-mirror { color:rgba(8,10,14,0.9); text-shadow:0 1px 0 rgba(255,255,255,0.55); }
-    .n-glow {
-      position:absolute; top:50%; left:50%; font-weight:900; letter-spacing:-1px; z-index:3; color:#fff;
-      transform:translate(-50%,-50%);
-      text-shadow:
-        0 0 2px rgba(255,255,255,0.95), 0 0 8px rgba(255,255,255,0.9),
-        0 0 16px rgba(255,228,162,0.72), 0 0 28px rgba(255,178,84,0.48),
-        0 0 48px rgba(255,120,32,0.3), 0 0 72px rgba(140,40,10,0.18);
-    }
-
-    /* engraved unit divisions on staged pieces — a 12-pillar is visibly 12 units */
-    .seg-stage .blk::after, .anim-overlay .blk.blk-c::after, .anim-overlay .blk.blk-m::after {
-      content:''; position:absolute; inset:0; pointer-events:none; z-index:2; border-radius:inherit;
-      background:repeating-linear-gradient(180deg,
-        transparent 0 calc(var(--u) - 2px),
-        rgba(0,0,0,0.22) calc(var(--u) - 2px) calc(var(--u) - 1px),
-        rgba(255,255,255,0.10) calc(var(--u) - 1px) var(--u));
-      background-position:0 100%;
-    }
-    .seg-stage .blk-p::after { /* prime pieces keep their heat layer — seams ride on top of it */
-      background:
-        repeating-linear-gradient(180deg,
-          transparent 0 calc(var(--u) - 2px),
-          rgba(0,0,0,0.3) calc(var(--u) - 2px) calc(var(--u) - 1px),
-          rgba(255,214,140,0.08) calc(var(--u) - 1px) var(--u)),
-        radial-gradient(circle at 42% 60%, rgba(255,168,58,0.18) 0%, transparent 40%),
-        radial-gradient(circle at 62% 32%, rgba(255,212,118,0.14) 0%, transparent 34%);
-      background-position:0 100%, 0 0, 0 0;
-      mix-blend-mode:normal;
-      animation:none;
-      opacity:1;
-    }
-
-    /* anim-overlay pieces: same materials, but loops off (cheap during physics) */
-    .lite::before, .lite::after { animation:none !important; }
-
-    /* build-mode reflection ghosts (a mirror's copy, before it solidifies) */
-    .anim-overlay .blk { transition:opacity 0.35s ease, filter 0.35s ease; }
-    .blk.reflection { opacity:0.42; filter:grayscale(1) brightness(2.05) contrast(0.85) drop-shadow(0 0 8px rgba(170,205,255,0.45)); }
-    .mirror-flash { /* sheen that sweeps the base when a mirror activates */
-      position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:6; border-radius:inherit;
-    }
-    .mirror-flash::before {
-      content:''; position:absolute; top:-40%; bottom:-40%; left:-60%; width:55%;
-      background:linear-gradient(100deg, transparent, rgba(235,244,255,0.85) 50%, transparent);
-      transform:rotate(14deg);
-      animation:mflash 0.55s ease-out forwards;
-    }
-    @keyframes mflash { to { left:130%; } }
-
-    /* ═══════════ HINGES (bead door-hinge) ═══════════ */
-    .hz {
-      position:absolute; left:-14px; width:28px; height:28px;
-      transform:translate(0,-50%) scale(var(--hzs,1)); transform-origin:50% 50%;
-      cursor:pointer; z-index:25; touch-action:none;
-    }
-    .hz::after {
-      content:''; position:absolute; inset:7px; border-radius:50%;
-      background:
-        radial-gradient(circle at 32% 26%, rgba(210,214,222,0.75) 0%, rgba(160,166,176,0.35) 38%, transparent 62%),
-        radial-gradient(circle at 68% 74%, rgba(0,0,0,0.28) 0%, transparent 55%),
-        linear-gradient(135deg, #8e929c, #6a6e78, #4e525a, #5c6068, #787c86);
-      box-shadow:
-        inset 2px 2px 3px rgba(255,255,255,0.22),
-        inset -4px -3px 8px rgba(0,0,0,0.52),
-        inset 4px 0 7px rgba(0,0,0,0.28),
-        0 2px 5px rgba(0,0,0,0.45);
-      transition:transform 0.1s var(--spring), filter 0.2s;
-    }
-    .hz:hover::after { filter:brightness(1.3); transform:scale(1.15); }
-    .hz:active::after { filter:brightness(0.85); transform:scale(0.9); }
-    @keyframes hingeNudge {
-      0%, 100% { filter:brightness(1); box-shadow:inset 2px 2px 3px rgba(255,255,255,0.22), inset -4px -3px 8px rgba(0,0,0,0.5), inset 4px 0 6px rgba(0,0,0,0.18), 0 2px 5px rgba(0,0,0,0.45); }
-      50% { filter:brightness(1.25); box-shadow:inset 2px 2px 3px rgba(255,255,255,0.28), inset -4px -3px 8px rgba(0,0,0,0.45), inset 4px 0 6px rgba(0,0,0,0.15), 0 0 10px rgba(1,176,105,0.75), 0 0 18px rgba(1,176,105,0.35); }
-    }
-    .hz.nudge::after { animation:hingeNudge 1.5s infinite ease-in-out; }
-    .drag-hint-bar {
-      position:absolute; left:-2px; right:-2px; top:0; height:4px;
-      background:var(--solved); box-shadow:0 0 12px 3px var(--solved), 0 0 24px 6px rgba(1,176,105,0.3);
-      animation:pulseHint 1.5s infinite alternate; z-index:20; border-radius:2px 2px 0 0;
-      pointer-events:none;
-    }
-    @keyframes pulseHint { 0% { opacity:0.3; } 100% { opacity:1; } }
-
-    /* ═══════════ FACTOR TRAY (on the altar table) ═══════════ */
-    .f-tray {
-      position:absolute; bottom:calc(var(--tray-top) - 1px); left:50%; transform:translateX(-50%);
-      width:min(86vw, 560px); padding:4px 8px; display:flex; gap:6px; flex-wrap:wrap;
-      justify-content:center; align-items:flex-end; z-index:120; pointer-events:auto;
-    }
-    .fs {
-      width:var(--tts, 40px); height:var(--tts, 40px); border-radius:4px;
-      display:flex; align-items:center; justify-content:center; flex-shrink:0; position:relative;
-      font-weight:900;
-    }
-    .fs.empty { display:none; }
-    .fs.fc { border-radius:3px; }
-    .fs.fc > div { position:relative; z-index:2; color:rgba(34,36,42,0.9); font-weight:900; text-shadow:0 1px 0 rgba(255,255,255,0.35); }
-    .fs.fp { border-radius:4px; }
-    .fs.fp > div {
-      position:relative; z-index:3; color:#fff; font-weight:900;
-      text-shadow:0 0 2px rgba(255,255,255,0.95), 0 0 8px rgba(255,255,255,0.85), 0 0 18px rgba(255,200,110,0.6);
-    }
-    .fs.glass-cube > .n-mirror { position:relative; top:auto; left:auto; transform:none; }
-
-    /* ═══════════ PRIME DEX ═══════════ */
-    .dex-container {
-      flex-shrink:0; background:#141513; border-top:1px solid #262724;
-      position:relative; height:72px; display:flex; flex-direction:column;
-      z-index:20; box-shadow:inset 0 10px 20px rgba(0,0,0,0.55);
-    }
-    .dex-viewport {
-      flex:1; display:flex; align-items:center; padding:0 30vw 0 10vw; gap:10px;
-      overflow-x:auto; overflow-y:hidden; scrollbar-width:none; -webkit-overflow-scrolling:touch;
-    }
-    .dex-viewport::-webkit-scrollbar { display:none; }
-    .dex-slot {
-      width:46px; height:46px; border-radius:5px; background:#0e0f0d;
-      box-shadow:inset 3px 3px 10px rgba(0,0,0,0.8), inset -1px -1px 2px rgba(255,255,255,0.05);
-      position:relative; display:flex; align-items:center; justify-content:center; flex-shrink:0;
-    }
-    .dex-num { font-size:7px; font-weight:700; color:rgba(255,255,255,0.16); position:absolute; bottom:2px; left:0; right:0; text-align:center; pointer-events:none; }
-    .dex-slot.has-prime .dex-num { color:rgba(255,255,255,0.45); }
-    .dex-trinket-wrap { width:100%; height:100%; position:relative; display:flex; align-items:center; justify-content:center; }
-    .dex-mirror { width:36px; height:36px; font-size:36px; }
-    .dex-glass { width:36px; height:36px; display:flex; align-items:center; justify-content:center; }
-    .dex-glass .n-mirror { position:relative; top:auto; left:auto; transform:none; font-size:14px; }
-    .dex-slot.dimmed { opacity:0.12; transition:opacity 0.3s ease; }
-    .dex-slot.land-flash .dex-trinket-wrap { animation:landFlash 0.6s ease-out forwards; }
-    @keyframes landFlash {
-      0% { filter:brightness(1); }
-      20% { filter:brightness(2.5) saturate(1.5); transform:translateY(-10px) scale(1.1); }
-      100% { filter:brightness(1); transform:translateY(0) scale(1); }
-    }
-
-    /* ═══════════ BUILD SCREEN ═══════════ */
-    .build-ledger {
-      display:flex; align-items:center; justify-content:center; gap:5px; padding:5px 8px; min-height:30px;
-      flex-shrink:0; flex-wrap:wrap; background:#141513; border-top:1px solid #262724; z-index:20;
-    }
-    .ledger-factor {
-      font-weight:900; font-size:13px; color:#e9eef5;
-      text-shadow:0 0 6px rgba(190,214,255,0.55), 0 1px 1px rgba(0,0,0,0.6);
-    }
-    .ledger-times { font-size:9px; color:rgba(255,255,255,0.25); font-weight:600; }
-    .ledger-eq { font-size:10px; color:rgba(255,255,255,0.25); font-weight:700; margin:0 2px; }
-    .ledger-product { font-weight:900; font-size:13px; color:rgba(255,255,255,0.55); }
-    .ceil-line {
-      position:absolute; left:0; right:0; height:2px;
-      background:linear-gradient(90deg,transparent 5%,rgba(255,64,52,0.9) 22%,rgba(255,64,52,0.9) 78%,transparent 95%);
-      box-shadow:0 0 8px rgba(255,50,40,0.6), 0 0 20px rgba(255,50,40,0.28);
-      pointer-events:none; z-index:115;
-    }
-
-    .bundo-zone { position:absolute; left:-4px; right:-4px; height:28px; z-index:25; cursor:pointer; display:flex; align-items:center; transform:translateY(-50%); touch-action:none; }
-    .bundo-mark {
-      width:44%; height:2px; margin:0 auto; border-radius:1px; opacity:0.55; transition:opacity 0.15s, box-shadow 0.12s, background 0.12s;
-      background:linear-gradient(90deg, transparent, rgba(255,255,255,0.22) 20%, rgba(0,0,0,0.18) 50%, rgba(255,255,255,0.18) 80%, transparent);
-      box-shadow:0 1px 2px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.2);
-    }
-    .bundo-zone:hover .bundo-mark { opacity:0.95; }
-    .bundo-zone:active .bundo-mark { opacity:1; background:linear-gradient(90deg, transparent, rgba(200,210,220,0.45) 35%, rgba(100,110,120,0.35) 50%, rgba(200,210,220,0.4) 65%, transparent); box-shadow:0 0 6px rgba(255,255,255,0.15); }
-
-    .drag-ghost {
-      position:fixed; z-index:9500; pointer-events:none;
-      width:44px; height:44px; font-size:44px;
-      filter:drop-shadow(0 10px 18px rgba(0,0,0,0.6));
-    }
-
-    /* ═══════════ CEREMONY / FX ═══════════ */
-    .fade-overlay { position:fixed; inset:0; background:#161715; opacity:0; pointer-events:none; z-index:8000; transition:opacity 0.4s ease; }
-    .fade-overlay.fading { opacity:1; }
-    .affirm-flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:9999; transition:opacity 0.3s; }
-    .affirm-flash.show { opacity:0.1; }
-    .shatter-piece { position:absolute; pointer-events:none; z-index:8500; border-radius:1px; }
-    .shatter-piece.shard { background:linear-gradient(135deg,rgba(210,225,235,0.92),rgba(150,170,185,0.7)); border:1px solid rgba(255,255,255,0.35); }
-    .shatter-piece.spark { border-radius:50%; background:radial-gradient(circle,#fff 0%,rgba(255,200,80,0.9) 40%,rgba(255,100,20,0.6) 70%,transparent 100%); box-shadow:0 0 4px rgba(255,160,40,0.8),0 0 8px rgba(255,80,20,0.4); }
-    .shatter-piece.ember { border-radius:50%; background:rgba(255,100,40,0.9); box-shadow:0 0 3px rgba(255,60,20,0.6); }
-    @keyframes shatterFly { 0% { opacity:1; transform:translate(0,0) rotate(0deg); } 100% { opacity:0; transform:var(--tx) rotate(var(--rot)); } }
-
-    .twin-clone { position:fixed; z-index:9000; pointer-events:none; transform-origin:center center; border-radius:5px; }
-    .twin-clone .cl-layer { position:absolute; inset:0; border-radius:inherit; }
-    .twin-clone .cl-num {
-      position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-      font-weight:900; letter-spacing:-1px; z-index:5;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .mirror-trinket::after, .blk-p::before, .blk-p::after, .fs.fp::before, .fs.fp::after,
-      .altar-numeral.solved, .hz.nudge::after, .drag-hint-bar { animation:none !important; }
-    }
+    /* ── Ceremony ── */
+    #fade { position:fixed; inset:0; background:#0b0d10; opacity:0; pointer-events:none; z-index:50; transition:opacity .35s ease; }
+    #fade.on { opacity:1; }
+    #flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:60; transition:opacity .3s; }
+    #flash.show { opacity:0.12; }
   </style>
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
 </head>
 <body>
-<div class="fade-overlay" id="fade-overlay"></div>
-<div class="affirm-flash" id="affirm"></div>
+<canvas id="gl" tabindex="-1"></canvas>
+<button id="home-btn" aria-label="Home" hidden><span class="bead"></span></button>
+<div id="ledger" aria-hidden="true"></div>
 
-<!-- ═══════════ GRID ═══════════ -->
-<div class="screen hidden" id="grid-screen">
-  <div class="grid-screen-header">
-    <div class="logo">Math Things<span class="logo-bead"></span></div>
-    <div class="grid-header-tools">
-      <div class="grid-mode-toggle">
-        <button class="gmt-btn active" id="gmt-factor" aria-label="Factor mode"><svg viewBox="0 0 32 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<div id="grid-screen" class="hidden">
+  <div class="gh">
+    <span class="bead" aria-hidden="true" style="width:18px;height:18px"></span>
+    <div class="gh-tools">
+      <div class="toggle">
+        <button class="tbtn active" id="gmt-factor" aria-label="Factor mode"><svg viewBox="0 0 32 28" fill="none" aria-hidden="true">
           <defs>
-            <linearGradient id="gmtFcomp" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e6e8ec"/><stop offset="35%" stop-color="#b8bac2"/><stop offset="70%" stop-color="#d0d2da"/><stop offset="100%" stop-color="#9a9ca4"/></linearGradient>
-            <linearGradient id="gmtFsh" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(255,255,255,0.5)"/><stop offset="100%" stop-color="rgba(0,0,0,0.12)"/></linearGradient>
+            <linearGradient id="gF" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e6e8ec"/><stop offset="35%" stop-color="#b8bac2"/><stop offset="70%" stop-color="#d0d2da"/><stop offset="100%" stop-color="#9a9ca4"/></linearGradient>
           </defs>
           <g transform="translate(2,1)">
-            <rect x="3" y="16" width="10" height="9" rx="0.8" fill="url(#gmtFcomp)" stroke="rgba(0,0,0,0.15)" stroke-width="0.6"/>
-            <rect x="3" y="16" width="10" height="9" rx="0.8" fill="url(#gmtFsh)" opacity="0.35"/>
-            <g transform="rotate(-30 3 16)">
-              <rect x="3" y="5" width="10" height="11" rx="0.8" fill="url(#gmtFcomp)" stroke="rgba(0,0,0,0.18)" stroke-width="0.6"/>
-              <rect x="3" y="5" width="10" height="11" rx="0.8" fill="url(#gmtFsh)" opacity="0.4"/>
-            </g>
-            <path d="M6 24 L4 26.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/>
-            <path d="M6 24 L7.5 26.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/>
+            <rect x="3" y="16" width="10" height="9" rx="0.8" fill="url(#gF)" stroke="rgba(0,0,0,0.15)" stroke-width="0.6"/>
+            <g transform="rotate(-30 3 16)"><rect x="3" y="5" width="10" height="11" rx="0.8" fill="url(#gF)" stroke="rgba(0,0,0,0.18)" stroke-width="0.6"/></g>
+            <path d="M6 24 L4 26.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/><path d="M6 24 L7.5 26.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/>
           </g>
         </svg></button>
-        <button class="gmt-btn" id="gmt-build" aria-label="Build mode"><svg viewBox="0 0 32 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <button class="tbtn" id="gmt-build" aria-label="Build mode"><svg viewBox="0 0 32 28" fill="none" aria-hidden="true">
           <defs>
-            <linearGradient id="gmtPmir" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f4f8fc"/><stop offset="30%" stop-color="#aeb8c6"/><stop offset="55%" stop-color="#eef3f9"/><stop offset="100%" stop-color="#8c96a4"/></linearGradient>
-            <radialGradient id="gmtPglow" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="rgba(255,240,200,0.9)"/><stop offset="55%" stop-color="rgba(255,140,40,0.35)"/><stop offset="100%" stop-color="rgba(40,20,10,0.5)"/></radialGradient>
+            <linearGradient id="gM" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f4f8fc"/><stop offset="30%" stop-color="#aeb8c6"/><stop offset="55%" stop-color="#eef3f9"/><stop offset="100%" stop-color="#8c96a4"/></linearGradient>
+            <radialGradient id="gG" cx="50%" cy="35%" r="65%"><stop offset="0%" stop-color="rgba(255,240,200,0.9)"/><stop offset="55%" stop-color="rgba(255,140,40,0.35)"/><stop offset="100%" stop-color="rgba(40,20,10,0.5)"/></radialGradient>
           </defs>
           <g transform="translate(14,1)">
             <rect x="3" y="16" width="10" height="9" rx="0.8" fill="#1a1010" stroke="rgba(255,160,80,0.35)" stroke-width="0.6"/>
-            <rect x="3" y="16" width="10" height="9" rx="0.8" fill="url(#gmtPglow)" opacity="0.5"/>
-            <g transform="translate(8,16) rotate(-60)">
-              <rect x="-5" y="-11" width="10" height="11" rx="0.8" fill="url(#gmtPmir)" stroke="rgba(40,44,52,0.7)" stroke-width="0.7"/>
-              <rect x="-4" y="-10" width="3.5" height="9" rx="0.5" fill="rgba(255,255,255,0.55)"/>
-            </g>
-            <path d="M10 6 L8 3.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/>
-            <path d="M10 6 L11.5 3.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/>
+            <rect x="3" y="16" width="10" height="9" rx="0.8" fill="url(#gG)" opacity="0.5"/>
+            <g transform="translate(8,16) rotate(-60)"><rect x="-5" y="-11" width="10" height="11" rx="0.8" fill="url(#gM)" stroke="rgba(40,44,52,0.7)" stroke-width="0.7"/></g>
+            <path d="M10 6 L8 3.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/><path d="M10 6 L11.5 3.5" stroke="#86868B" stroke-width="1.4" stroke-linecap="round"/>
           </g>
         </svg></button>
       </div>
-      <button class="reset-btn" id="reset-btn" aria-label="Reset progress"><svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <button id="reset-btn" aria-label="Reset progress"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
         <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" stroke="#1D1D1F" stroke-width="1.6" stroke-linecap="round"/>
         <path d="M13.7 1.8v3h-3" stroke="#1D1D1F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg></button>
     </div>
   </div>
-  <div class="num-grid" id="num-grid"></div>
-  <div class="dex-container">
-    <div class="dex-viewport" id="grid-vp"></div>
-  </div>
-  <footer class="app-footer">
-    Math Things<span class="footer-bead"></span> &nbsp;|&nbsp; Math, in your hands<span class="footer-bead"></span>
-  </footer>
+  <div id="num-grid"></div>
 </div>
 
-<!-- ═══════════ FACTOR ALTAR ═══════════ -->
-<div class="screen" id="altar-screen">
-  <div class="fixed-logo" onclick="goToGrid()">Math Things<span class="logo-bead"></span></div>
-  <div class="altar-header">
-    <div class="altar-numeral" id="altar-numeral">12</div>
-  </div>
-  <div class="altar" id="fa">
-    <div class="vault" aria-hidden="true">
-      <div class="vault-wall"></div>
-      <div class="vault-floor-wrap"><div class="vault-floor"></div></div>
-      <div class="vault-horizon"></div>
-      <div class="vault-beam"></div>
-      <div class="vault-pool"></div>
-      <div class="vault-plinth"><div class="pl-shadow"></div><div class="pl-side"></div><div class="pl-top"></div></div>
-      <div class="altar-table"><div class="tb-glow"></div><div class="tb-top"></div><div class="tb-front"></div></div>
-    </div>
-    <div class="seg-zoom" id="fz"><div class="seg-stage" id="fo"></div></div>
-    <div class="f-tray" id="ft"></div>
-  </div>
-  <div class="dex-container" id="altar-dex-container">
-    <div class="dex-viewport" id="altar-dex-vp"></div>
-  </div>
-  <footer class="app-footer altar-screen-footer">
-    Math Things<span class="footer-bead"></span> &nbsp;|&nbsp; Math, in your hands<span class="footer-bead"></span>
-  </footer>
-</div>
+<div id="fade"></div>
+<div id="flash"></div>
 
-<!-- ═══════════ BUILD ALTAR ═══════════ -->
-<div class="screen hidden" id="build-screen">
-  <div class="fixed-logo" onclick="goToGrid()">Math Things<span class="logo-bead"></span></div>
-  <div class="altar-header">
-    <div class="altar-numeral" id="build-numeral">2</div>
-  </div>
-  <div class="altar" id="ba">
-    <div class="vault" aria-hidden="true">
-      <div class="vault-wall"></div>
-      <div class="vault-floor-wrap"><div class="vault-floor"></div></div>
-      <div class="vault-horizon"></div>
-      <div class="vault-beam"></div>
-      <div class="vault-pool"></div>
-      <div class="vault-plinth"><div class="pl-shadow"></div><div class="pl-side"></div><div class="pl-top"></div></div>
-      <div class="altar-table"><div class="tb-glow"></div><div class="tb-top"></div><div class="tb-front"></div></div>
-    </div>
-    <div class="ceil-line" id="bceil"></div>
-    <div class="seg-zoom" id="bz"><div class="seg-stage" id="bo"></div></div>
-    <div class="f-tray" id="bt"></div>
-  </div>
-  <div class="build-ledger" id="bl"></div>
-  <div class="dex-container" id="build-dex-container">
-    <div class="dex-viewport" id="build-dex-vp"></div>
-  </div>
-  <footer class="app-footer altar-screen-footer">
-    Math Things<span class="footer-bead"></span> &nbsp;|&nbsp; Math, in your hands<span class="footer-bead"></span>
-  </footer>
-</div>
+<script type="module">
+import * as THREE from 'three';
+import { createPrimeBlock }      from './modules/primeBlock.js';
+import { createMirrorOneCube }   from './modules/mirrorOneCube.js';
+import { createCompositeBlock }  from './modules/compositeBlock.js';
+import { createPrimeDexShelf }   from './modules/primeDexShelf.js';
+import { createFoldableObelisk } from './modules/obeliskFolding.js';
+import { createAltarRoom }       from './modules/altarRoom.js';
+import { createShatterSystem }   from './modules/shatterEffect.js';
+import * as L from './logic.js';
 
-<script>
-'use strict';
-// ════════════════════════════════════════
-// UTILS
-// ════════════════════════════════════════
-const $id = id => document.getElementById(id);
-const isPrime = n => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
-const allFactors = n => { const f = [1]; for (let i = 2; i <= n; i++) if (n % i === 0) f.push(i); return f; };
-const properFactors = n => { const f = []; for (let i = 2; i < n; i++) if (n % i === 0) f.push(i); return f; };
-const getPrimeFactors = n => { const f = []; let x = n; for (let p = 2; p * p <= x; p++) { while (x % p === 0) { f.push(p); x /= p; } } if (x > 1) f.push(x); return f; };
-const haptic = p => { try { navigator.vibrate?.(p); } catch (e) {} };
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const { isPrime, allFactors, properFactors, primeFactors, clamp } = L;
+const $ = (id) => document.getElementById(id);
+const haptic = (p) => { try { navigator.vibrate?.(p); } catch (e) {} };
 const lerp = (a, b, t) => a + (b - a) * t;
-const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ════════════════════════════════════════
-// MOTION — tiny rAF tween engine (the only physics dependency)
+// STATE + PERSISTENCE (same save key/shape as the DOM version)
 // ════════════════════════════════════════
-const EASES = {
-  linear: t => t,
-  p2out: t => 1 - (1 - t) * (1 - t),
-  p2inout: t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2,
-  p3out: t => 1 - Math.pow(1 - t, 3),
-  heavy: t => 1 - Math.pow(1 - t, 2.4),
-  backout: t => { const c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); },
-  bounceout: t => {
-    const n1 = 7.5625, d1 = 2.75;
-    if (t < 1 / d1) return n1 * t * t;
-    if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75;
-    if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;
-    return n1 * (t -= 2.625 / d1) * t + 0.984375;
-  },
-  elasticout: t => { const c4 = (2 * Math.PI) / 3; return t === 0 ? 0 : t === 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * c4) + 1; },
-};
-
-function tween(opts) {
-  const dur = Math.max(1, (opts.dur ?? 600) * (REDUCED ? 0.45 : 1));
-  const delay = (opts.delay ?? 0) * (REDUCED ? 0.45 : 1);
-  const ez = typeof opts.ease === 'function' ? opts.ease : (EASES[opts.ease] || EASES.p2inout);
-  const h = { done: false, cancel() { h.done = true; } };
-  const begin = () => {
-    if (h.done) return;
-    opts.start && opts.start();
-    const t0 = performance.now();
-    const step = now => {
-      if (h.done) return;
-      const p = Math.min(1, (now - t0) / dur);
-      opts.update && opts.update(ez(p), p);
-      if (p < 1) requestAnimationFrame(step);
-      else { h.done = true; opts.done && opts.done(); }
-    };
-    requestAnimationFrame(step);
-  };
-  if (delay > 0) { const to = setTimeout(begin, delay); const c = h.cancel; h.cancel = () => { clearTimeout(to); c(); }; }
-  else begin();
-  return h;
-}
-const after = (ms, fn) => setTimeout(fn, REDUCED ? ms * 0.45 : ms);
-
-// ════════════════════════════════════════
-// STATE + PERSISTENCE
-// ════════════════════════════════════════
-const S = {
-  primeDex: new Set(), maxLevel: 1,
-  fDone: new Set([1]), fNum: null, fDisc: new Set(), fDiscMap: {},
-  segs: [], unitH: 44, unitW: 44, folding: false,
-  foldDir: -1, segSize: 0,
-  handleTimer: null, hingeIdleTimer: null, handleIndex: 0, handleInverted: false,
-  gridMode: 'factor', bDone: new Set([1]), bNum: null, bStack: [], bProduct: 0, bAnimating: false,
-  fZoom: 1, bZoom: 1, currentZoom: { fa: 1, ba: 1 },
-  trayIdentityReady: true,
-  _deferredRoomCelebration: null,
-  _settleTw: null,
-};
-
+const S = { primeDex: new Set(), fDone: new Set([1]), bDone: new Set([1]), fDiscMap: {}, gridMode: 'factor' };
 const SAVE_KEY = 'math-things-prime-altar-v2';
 function saveState() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      primeDex: [...S.primeDex], fDone: [...S.fDone], bDone: [...S.bDone], maxLevel: S.maxLevel,
+      primeDex: [...S.primeDex], fDone: [...S.fDone], bDone: [...S.bDone],
       fDiscMap: Object.fromEntries(Object.entries(S.fDiscMap).map(([k, v]) => [k, [...v]])),
     }));
   } catch (e) {}
 }
 function loadState() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return;
-    const d = JSON.parse(raw);
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!d) return;
     S.primeDex = new Set(d.primeDex || []);
     S.fDone = new Set(d.fDone || [1]); S.fDone.add(1);
     S.bDone = new Set(d.bDone || [1]); S.bDone.add(1);
-    S.maxLevel = d.maxLevel || 1;
-    S.fDiscMap = {};
     Object.entries(d.fDiscMap || {}).forEach(([k, v]) => { S.fDiscMap[k] = new Set(v); });
   } catch (e) {}
 }
-function resetProgress() {
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-  S.primeDex = new Set(); S.fDone = new Set([1]); S.bDone = new Set([1]);
-  S.maxLevel = 1; S.fDiscMap = {};
-  renderGrid(); buildDex('grid-vp');
+
+// ════════════════════════════════════════
+// RENDERER, SCENES, CAMERAS
+// ════════════════════════════════════════
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const DPR_MAX = Math.min(window.devicePixelRatio || 1, 2);   // hard cap: dpr <= 2
+let dpr = DPR_MAX;
+renderer.autoClear = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07090c);
+const camera = new THREE.PerspectiveCamera(L.FOV, 1, 0.5, 220);
+scene.add(camera);
+
+const hudScene = new THREE.Scene();                       // screen-pinned shelf + altar row
+const hudCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
+
+function makeEnv(k) {
+  const pm = new THREE.PMREMGenerator(renderer);
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 16, 8), new THREE.MeshBasicMaterial({ color: 0x0c0f14, side: THREE.BackSide })));
+  const panel = (w, h, pos, c) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m);
+  };
+  panel(24, 6, [0, 26, 12], 0xdde8ff); panel(6, 20, [-26, 8, 6], 0xbcd0ff); panel(6, 16, [26, 6, -4], 0xffd6e6);
+  const tex = pm.fromScene(s, 0.04).texture;
+  pm.dispose();
+  return tex;
+}
+scene.environment = makeEnv(1.6);        // dim: keeps the cavern chiaroscuro, gives steel/mirror something to catch
+hudScene.environment = makeEnv(4);
+hudScene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const hudKey = new THREE.DirectionalLight(0xffffff, 2.4); hudKey.position.set(-300, 500, 700); hudScene.add(hudKey);
+
+// ════════════════════════════════════════
+// FONT (canvas textures are baked at module creation, so wait for Lexend 800)
+// ════════════════════════════════════════
+async function loadFont() {
+  try {
+    await Promise.race([
+      Promise.all([document.fonts.load('800 100px "Lexend"'), document.fonts.load('400 20px "Lexend"')]),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
+  } catch (e) {}
 }
 
 // ════════════════════════════════════════
-// ROOM LAYOUT — one deterministic source of truth
+// MODULES (built once)
 // ════════════════════════════════════════
-function layoutRoom(roomId) {
-  const altar = $id(roomId);
-  if (!altar) return;
-  const h = altar.clientHeight || 400;
-  const obBase = Math.round(clamp(h * 0.32, 110, 300));
-  const trayTop = Math.round(clamp(h * 0.1, 44, 84));
-  altar.style.setProperty('--ob-base', obBase + 'px');
-  altar.style.setProperty('--tray-top', trayTop + 'px');
+let room, shatter, protoCube, factorShelf, buildShelf = null, shelf = null;
+let shake = 0, warming = false;
+const regListeners = [];
+function dexEvent(evt, data) {
+  if (evt === 'registered') { S.primeDex.add(data.n); saveState(); regListeners.forEach((f) => f(data.n)); }
 }
-function obeliskBase(roomId) {
-  const altar = $id(roomId);
-  return parseFloat(getComputedStyle(altar).getPropertyValue('--ob-base')) || 200;
+function buildModules() {
+  room = createAltarRoom(THREE, { roomNumber: 12, ambientLevel: 0.22 });
+  scene.add(room.group);
+
+  shatter = createShatterSystem(THREE, { floorY: L.ANCHOR.y, onShake: (a) => { if (warming) return; shake = Math.max(shake, a); haptic([60, 30, 60]); } });
+  scene.add(shatter.group);
+
+  protoCube = createMirrorOneCube(THREE, { size: 1, finish: 'smoked', cubeMapSize: 256 });
+  protoCube.group.position.set(0, L.ANCHOR.y + 3, L.ANCHOR.z);
+  protoCube.group.visible = false;       // template + reflection probe only; clones are what you see
+  scene.add(protoCube.group);
+
+  factorShelf = createPrimeDexShelf(THREE, { discoveredPrimes: [...S.primeDex], onEvent: dexEvent });
+  shelfWrap.add(factorShelf.group);
+
+  // soapstone altar → screen-pinned HUD (so 16 trinkets stay legible on a phone)
+  altarRef = room.trinketLayer.parent;
+  altarWrap.add(altarRef);
+  altarRef.position.set(0, 0, 0);
+  hudScene.add(altarWrap, shelfWrap);
 }
-function availHeight(roomId) {
-  const altar = $id(roomId);
-  const headroom = 88; /* keep the tip clear of the header numeral */
-  return Math.max(80, (altar.clientHeight || 400) - obeliskBase(roomId) - headroom);
+const shelfWrap = new THREE.Group(); shelfWrap.rotation.x = 0.5; shelfWrap.position.z = 200;
+const altarWrap = new THREE.Group(); altarWrap.rotation.x = 0.35;
+let altarRef = null;
+
+function ensureBuildShelf() {
+  if (buildShelf) return buildShelf;
+  const all = []; for (let i = 2; i <= 144; i++) if (isPrime(i)) all.push(i);   // infinite dispenser: every prime, no lockout
+  buildShelf = createPrimeDexShelf(THREE, { discoveredPrimes: all });
+  shelfWrap.add(buildShelf.group);
+  return buildShelf;
 }
-function setZoomImmediate(roomId, z) {
-  S.currentZoom[roomId] = z;
-  const el = roomId === 'fa' ? $id('fz') : $id('bz');
-  if (el) el.style.transform = `scale(${z})`;
-}
-function zoomTo(roomId, z, opts = {}) {
-  const from = S.currentZoom[roomId];
-  return tween({ dur: opts.dur ?? 500, ease: opts.ease ?? 'p2out', delay: opts.delay ?? 0,
-    update: e => setZoomImmediate(roomId, lerp(from, z, e)), done: opts.done });
-}
-function fitTrinketSize(count) {
-  const trayW = Math.min(window.innerWidth * 0.86, 560) - 16;
-  const n = Math.max(4, count);
-  return clamp(Math.floor((trayW - (n - 1) * 6) / n), 22, 46);
-}
-function syncCSSUnit() {
-  const u = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 44;
-  S.unitH = u; S.unitW = u;
+function useShelf(which) {
+  shelf = which;
+  factorShelf.group.visible = which === factorShelf;
+  if (buildShelf) buildShelf.group.visible = which === buildShelf;
 }
 
 // ════════════════════════════════════════
-// BLOCK + TRINKET FACTORIES
+// TWEENS (frame-driven, promise-based, pause with the loop)
 // ════════════════════════════════════════
-function makeBlock(units, w, h, forceComposite = false, omitNumeral = false) {
-  const isGlass = units === 1 && !forceComposite;
-  const p = !forceComposite && !isGlass && isPrime(units);
-  const el = document.createElement('div');
-  el.className = 'blk ' + (isGlass ? 'blk-m glass-cube' : p ? 'blk-p' : 'blk-c');
-  el.style.width = 'var(--u)';
-  el.style.height = `calc(var(--u) * ${units})`;
-  el.dataset.units = units;
-  if (omitNumeral) return el;
-  const num = document.createElement('div');
-  if (isGlass) { num.className = 'n-mirror'; num.textContent = '1'; num.style.fontSize = Math.min(w * 0.55, h * 0.4, 34) + 'px'; }
-  else if (p)  { num.className = 'n-glow';   num.textContent = units; num.style.fontSize = Math.min(w * 0.6, h * 0.45, 38) + 'px'; }
-  else         { num.className = 'n-stamp';  num.textContent = units; num.style.fontSize = Math.min(w * 0.55, h * 0.4, 34) + 'px'; }
-  el.appendChild(num);
-  return el;
+const EASE = {
+  lin: (t) => t, out2: (t) => 1 - (1 - t) * (1 - t), inout2: (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
+  out3: (t) => 1 - Math.pow(1 - t, 3),
+  back: (t) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); },
+  sinPulse: (t) => Math.sin(t * Math.PI),
+};
+let tweens = [];
+function T({ dur = 400, delay = 0, ease = EASE.inout2, update, start }) {
+  return new Promise((resolve) => { tweens.push({ dur, delay, ease, update, start, t: 0, started: false, resolve }); });
 }
-
-/* anim-overlay piece: real material, loops disabled */
-function makeAnimBlock(units, w, h, matClass, withNumeral = true) {
-  const cls = matClass || (units === 1 ? 'blk-m glass-cube' : isPrime(units) ? 'blk-p' : 'blk-c');
-  const el = document.createElement('div');
-  el.className = 'blk lite ' + cls;
-  el.style.width = 'var(--u)';
-  el.style.height = `calc(var(--u) * ${units})`;
-  el.dataset.units = units;
-  if (withNumeral) {
-    const num = document.createElement('div');
-    if (cls.includes('glass-cube')) { num.className = 'n-mirror'; num.textContent = '1'; num.style.fontSize = Math.min(w * 0.55, h * 0.4, 34) + 'px'; }
-    else if (cls.includes('blk-p')) { num.className = 'n-glow'; num.textContent = units; num.style.fontSize = Math.min(w * 0.6, h * 0.45, 38) + 'px'; }
-    else { num.className = 'n-stamp'; num.textContent = units; num.style.fontSize = Math.min(w * 0.55, h * 0.4, 34) + 'px'; }
-    el.appendChild(num);
+const sleep = (ms) => T({ dur: ms });
+function stepTweens(dt) {
+  const ms = dt * 1000;
+  const live = [];
+  for (const tw of tweens) {
+    tw.t += ms;
+    if (tw.t < tw.delay) { live.push(tw); continue; }
+    if (!tw.started) { tw.started = true; tw.start && tw.start(); }
+    const p = Math.min(1, (tw.t - tw.delay) / tw.dur);
+    tw.update && tw.update(tw.ease(p), p);
+    if (p < 1) live.push(tw); else tw.resolve();
   }
-  return el;
+  tweens = live;
 }
 
-/** A prime, captured: a numbered mirror in a machined bezel. sizePx sets tile + type scale. */
-function makeMirror(p, sizePx) {
-  const m = document.createElement('div');
-  m.className = 'mirror-trinket';
-  if (sizePx) { m.style.width = sizePx + 'px'; m.style.height = sizePx + 'px'; m.style.fontSize = sizePx + 'px'; }
-  const n = document.createElement('span'); n.className = 'mt-num'; n.textContent = p;
-  const r = document.createElement('span'); r.className = 'mt-refl'; r.textContent = p;
-  m.append(n, r);
+// ════════════════════════════════════════
+// SMALL SCENE HELPERS
+// ════════════════════════════════════════
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    if (o.userData && o.userData.keep) return;
+    o.geometry && o.geometry.dispose && o.geometry.dispose();
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    ms.forEach((m) => { Object.values(m).forEach((v) => { if (v && v.isTexture) v.dispose(); }); m.dispose && m.dispose(); });
+  });
+}
+function markKeep(obj) { obj.traverse((o) => { o.userData = o.userData || {}; o.userData.keep = true; }); }
+
+const content = new THREE.Group();     // everything room-specific that lives on the stage
+let ctx = null;                        // current room context
+let gen = 0;                           // room generation: async chains bail when it changes
+const updaters = new Set();            // fn(dt, elapsed)
+
+function clearContent() {
+  gen++;
+  tweens = [];
+  shatter && shatter.clear();
+  updaters.clear();
+  for (const ch of [...content.children]) { content.remove(ch); disposeTree(ch); }
+  ctx = null;
+  $('ledger').classList.remove('show');
+}
+
+function makeCube(u) {
+  const g = new THREE.Group();
+  protoCube.group.children.forEach((c) => {
+    if (c.isCamera || c.type === 'CubeCamera') return;
+    const m = c.clone(); m.castShadow = false; m.receiveShadow = false; g.add(m);
+  });
+  g.scale.setScalar(u);
+  markKeep(g);                                  // geometry/materials are shared with the probe cube
+  return g;
+}
+function refreshReflection() {
+  if (!protoCube) return;
+  protoCube.updateReflection(renderer, scene);  // on demand only — never per frame
+  protoCube.group.visible = false;
+}
+
+function makeBlockFor(P, u) {
+  if (isPrime(P)) {
+    const b = createPrimeBlock(THREE, { value: P, form: 'segment', height: P * u, width: u, includeLights: false });
+    b.group.position.y = (P * u) / 2;
+    updaters.add((dt, t) => b.update(t));
+    b.group.userData.updater = [...updaters].pop();
+    return b;
+  }
+  const b = createCompositeBlock(THREE, { value: P, units: P, unitSize: u, finish: 'steel', numeralStyle: 'enamel', showHinges: true, greenHandle: true });
+  b.group.position.y = (P * u) / 2;
+  updaters.add((dt, t) => b.update(t));
+  b.group.userData.updater = [...updaters].pop();
+  return b;
+}
+function removeBlock(b) {
+  if (!b) return;
+  updaters.delete(b.group.userData.updater);
+  content.remove(b.group);
+  b.dispose && b.dispose();
+}
+
+function flashBox(u, units, hex) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(u * 1.12, units * u * 1.02, u * 1.12),
+    new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.position.y = (units * u) / 2;
+  content.add(m);
   return m;
 }
-
-/** Vertical stack of glass "1" cells share one tall reflection (see .glass-cube background-size). */
-function applyGlassReflectY(el, indexInStack, stackTotal) {
-  if (!el || !el.classList.contains('glass-cube')) return;
-  if (!stackTotal || stackTotal <= 1) el.style.setProperty('--reflect-y', '52%');
-  else el.style.setProperty('--reflect-y', `${100 - (indexInStack / (stackTotal - 1)) * 100}%`);
+async function fuseFlash(u, units, hex) {
+  const f = flashBox(u, units, hex);
+  haptic([40, 60]);
+  await T({ dur: 320, update: (e) => { f.material.opacity = 0.95 * Math.sin(e * Math.PI); f.scale.setScalar(1 + 0.12 * e); } });
+  content.remove(f); f.geometry.dispose(); f.material.dispose();
 }
 
-// ════════════════════════════════════════
-// IDLE HINTS
-// ════════════════════════════════════════
-const OBELISK_IDLE_HINT_MS = 3000;
-function clearObeliskIdleHints() {
-  clearTimeout(S.handleTimer); S.handleTimer = null;
-  clearTimeout(S.hingeIdleTimer); S.hingeIdleTimer = null;
-}
-function scheduleObeliskIdleHints() {
-  if (!S.fNum || S.folding) return;
-  const stage = $id('fo');
-  if (!stage) return;
-  const isSolved = S.fDone.has(S.fNum);
-  const numSegs = S.segs.length;
-  clearObeliskIdleHints();
-  if (isSolved) return;
-  if (numSegs > 1) {
-    S.handleTimer = setTimeout(() => {
-      S.handleTimer = null;
-      if (S.folding || S.segs.length <= 1 || S.fDone.has(S.fNum)) return;
-      const blocks = $id('fo').querySelectorAll('.blk');
-      const el = blocks[S.handleIndex];
-      if (el && !el.querySelector('.drag-hint-bar')) {
-        const hint = document.createElement('div');
-        hint.className = 'drag-hint-bar';
-        if (S.handleInverted) { hint.style.top = 'auto'; hint.style.bottom = '0'; hint.style.borderRadius = '0 0 2px 2px'; }
-        el.appendChild(hint);
-      }
-    }, OBELISK_IDLE_HINT_MS);
-  } else if (numSegs === 1 && stage.querySelector('.hz')) {
-    S.hingeIdleTimer = setTimeout(() => {
-      S.hingeIdleTimer = null;
-      if (S.folding || S.segs.length !== 1 || S.fDone.has(S.fNum)) return;
-      $id('fo')?.querySelectorAll('.hz').forEach(z => z.classList.add('nudge'));
-    }, OBELISK_IDLE_HINT_MS);
+/** Stack `count` mirror cubes one by one (0-based indices from..to), resolves with the cube list. */
+async function countIn(count, u, g0, { stag = null } = {}) {
+  const cubes = [];
+  const step = stag ?? Math.min(150, 1500 / Math.max(1, count));
+  const jobs = [];
+  for (let i = 0; i < count; i++) {
+    const c = makeCube(u);
+    c.position.y = (i + 0.5) * u;
+    c.scale.setScalar(0.0001);
+    content.add(c); cubes.push(c);
+    jobs.push(T({ delay: i * step, dur: 420, ease: EASE.back, start: () => haptic(6), update: (e) => c.scale.setScalar(Math.max(0.0001, u * e)) }));
   }
+  await Promise.all(jobs);
+  if (g0 !== gen) return null;
+  return cubes;
 }
-function bindAltarIdleHintReset(el) {
-  if (!el || el._obeliskIdleBound) return;
-  el._obeliskIdleBound = true;
-  el.addEventListener('pointerdown', () => {
-    clearObeliskIdleHints();
-    queueMicrotask(() => scheduleObeliskIdleHints());
-  }, true);
+function removeCubes(cubes) { cubes.forEach((c) => content.remove(c)); }
+
+// ════════════════════════════════════════
+// ALTAR ROW (sorted trinkets on the soapstone altar)
+// ════════════════════════════════════════
+const steelBoxMat = new THREE.MeshStandardMaterial({ color: 0x4a525c, metalness: 0.88, roughness: 0.36 });
+const slotMat = new THREE.MeshStandardMaterial({ color: 0x0f1216, roughness: 0.95, metalness: 0.05 });
+const boxGeo = new THREE.BoxGeometry(0.88, 0.88, 0.88);
+const slotGeo = new THREE.BoxGeometry(0.88, 0.05, 0.88);
+let altarCache = new Map();
+function altarItem(kind, v, idx) {
+  const key = `${kind}:${v}:${idx}`;
+  let g = altarCache.get(key);
+  if (g) return g;
+  g = new THREE.Group();
+  if (kind === 'empty') {
+    const m = new THREE.Mesh(slotGeo, slotMat); m.position.y = -0.33; g.add(m);
+  } else if (kind === 'one') {
+    g = shelf.dispensePrime(1) || factorShelf.dispensePrime(1);
+  } else if (kind === 'prime') {
+    g = (shelf && shelf.dispensePrime(v)) || factorShelf.dispensePrime(v);
+    if (!g) { g = new THREE.Group(); g.add(new THREE.Mesh(boxGeo, steelBoxMat)); }
+  } else {   // composite factor
+    const m = new THREE.Mesh(boxGeo, steelBoxMat); m.castShadow = true; g.add(m);
+    const lab = room.createSquareObeliskNumeral(v, 0.78, false); lab.position.z = 0.445; g.add(lab);
+  }
+  g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1);
+  g.userData = { ...(g.userData || {}), value: kind === 'empty' ? 1000 + idx : v, kind, idx };
+  altarCache.set(key, g);
+  return g;
+}
+/** slots: [{kind:'one'|'prime'|'comp'|'empty', v, idx}] */
+function setAltar(slots) {
+  const layer = room.trinketLayer;
+  while (layer.children.length) layer.remove(layer.children[0]);
+  const items = slots.map((s) => altarItem(s.kind, s.v, s.idx));
+  items.forEach((g) => layer.add(g));
+  room.layoutAltarTrinkets(items);
+  ctx && (ctx.altarCount = slots.length);
+  layoutHud();
 }
 
 // ════════════════════════════════════════
-// CELEBRATIONS
+// LAYOUT: HUD + camera framing (responsive; phone portrait ↔ desktop)
 // ════════════════════════════════════════
-function showAffirm() {
-  const e = $id('affirm');
-  e.classList.add('show'); haptic([20, 25, 20, 25, 40]);
-  setTimeout(() => e.classList.remove('show'), 350);
+let W = innerWidth, H = innerHeight, hudInfo = null, camInfo = null, camTargetX = 0, camX = 0;
+function layoutHud() {
+  if (!room) return;
+  const count = ctx && ctx.altarCount ? ctx.altarCount : 6;
+  hudInfo = L.hudLayout({ W, H, count });
+  const h = hudInfo;
+  // shelf: origin = top-front rim; tray drops below it; slot 1 centred on screen at scroll 0
+  shelfWrap.scale.setScalar(h.sShelf);
+  shelfWrap.position.set(0, -H / 2 + 1.3 * h.sShelf, 200);
+  // altar: floor-level origin, slab top at altarTop
+  altarWrap.scale.setScalar(h.sAltar);
+  const topLocal = 1.65 * Math.cos(altarWrap.rotation.x) * h.sAltar;
+  altarWrap.position.set(0, -H / 2 + h.altarTop - topLocal, 0);
+  camInfo = L.frameCamera({ W, H, hudFrac: h.hudFrac });
+  camera.aspect = W / H;
+  camera.fov = camInfo.fov;
+  camera.position.set(camX, camInfo.camY, camInfo.camZ);
+  camera.updateProjectionMatrix();
 }
-function runAltarRoomSolvedVision(opts) {
-  opts = opts || {};
-  const numEl = $id('altar-numeral');
-  if (!numEl) return;
-  after(300, () => {
-    showAffirm();
-    if (opts.wasAlreadySolved) numEl.classList.remove('solved');
-    numEl.classList.add('celebrate');
-    haptic([20, 25, 20, 25, 40]);
-    after(1400, () => {
-      numEl.classList.remove('celebrate');
-      numEl.classList.add('solved');
-      numEl.onclick = () => goToGrid();
-    });
+function resize() {
+  W = innerWidth; H = innerHeight;
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W, H, false);
+  hudCam.left = -W / 2; hudCam.right = W / 2; hudCam.top = H / 2; hudCam.bottom = -H / 2;
+  hudCam.updateProjectionMatrix();
+  layoutHud();
+}
+let _rt = null;
+addEventListener('resize', () => { clearTimeout(_rt); _rt = setTimeout(resize, 80); });
+addEventListener('orientationchange', () => { clearTimeout(_rt); _rt = setTimeout(resize, 200); });
+
+// ════════════════════════════════════════
+// ROOM COMMON
+// ════════════════════════════════════════
+function newRoom(mode, n) {
+  clearContent();
+  altarCache = new Map();
+  const u = L.unitFor(n);
+  ctx = { mode, n, u, gen, busy: true, altarCount: 6, solved: false };
+  room.setRoomNumber(n);
+  content.position.set(0, 0, 0);
+  if (!content.parent) room.stageAnchor.add(content);
+  camTargetX = 0;
+  return ctx;
+}
+function worldToPx(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, z: p.z }; }
+function ceilingWorldY() { return L.ANCHOR.y + ctx.n * ctx.u; }
+function showAffirm() { const e = $('flash'); e.classList.add('show'); haptic([20, 25, 20, 25, 40]); setTimeout(() => e.classList.remove('show'), 350); }
+function markSolved() { ctx.solved = true; room.setSolved(true); showAffirm(); }
+function warmEffects() {   // pre-compile with extra shatter lights present so the first real burst doesn't hitch
+  warming = true;
+  try {
+    const far = new THREE.Vector3(0, -40, -5.5), sz = new THREE.Vector3(1, 1, 1);
+    shatter.triggerCeilingShatter(far, sz); shatter.triggerPrimeShatter(far, sz);
+    renderer.compile(scene, camera);
+    shatter.clear();
+  } catch (e) {}
+  warming = false;
+}
+
+// ════════════════════════════════════════
+// FACTOR ROOM
+// ════════════════════════════════════════
+function factorSlots(n) {
+  const disc = ctx.disc;
+  return allFactors(n).map((f, i) => {
+    if (f === 1) return { kind: 'one', v: 1, idx: i };
+    const shown = disc.has(f) && (f !== n || ctx.identityShown) && !(ctx.pending && ctx.pending.has(f));
+    if (!shown) return { kind: 'empty', v: f, idx: i };
+    return { kind: isPrime(f) ? 'prime' : 'comp', v: f, idx: i };
   });
 }
-function flushDeferredRoomCelebration() {
-  const fn = S._deferredRoomCelebration;
-  S._deferredRoomCelebration = null;
-  if (typeof fn === 'function') fn();
+function setFactorAltar() { setAltar(factorSlots(ctx.n)); }
+
+async function enterFactor(n) {
+  const c = newRoom('factor', n);
+  const g = c.gen;
+  useShelf(factorShelf);
+  c.disc = S.fDone.has(n) ? new Set(allFactors(n)) : (S.fDiscMap[n] ? new Set(S.fDiscMap[n]) : new Set([1, n]));
+  c.identityShown = n === 1;
+  c.pending = new Set();
+  const preSolved = n === 1 || isPrime(n);
+  if (preSolved) { S.fDone.add(n); saveState(); }
+  c.wasSolved = S.fDone.has(n);
+  room.setSolved(c.wasSolved && !preSolved ? true : false);
+  c.solved = c.wasSolved && !preSolved;
+  setFactorAltar();
+  factorShelf.scrollToSlot(Math.max(1, Math.round(W / hudInfo.slotPx / 2) + 1));
+  resize();
+
+  if (n === 1) {
+    const cube = makeCube(c.u); cube.position.y = c.u / 2; content.add(cube);
+    refreshReflection(); warmEffects();
+    c.busy = false; c.solved = true; room.setSolved(true);
+    return;
+  }
+
+  const cubes = await countIn(n, c.u, g);
+  if (!cubes || g !== gen) return;
+  refreshReflection();
+  await fuseFlash(c.u, n, isPrime(n) ? 0xff8c00 : 0xffffff);
+  if (g !== gen) return;
+  removeCubes(cubes);
+
+  if (isPrime(n)) {
+    const b = makeBlockFor(n, c.u); content.add(b.group); c.block = b;
+    c.identityShown = true; setFactorAltar();
+    const isNew = !S.primeDex.has(n);
+    if (isNew) {
+      c.pending.add(n); setFactorAltar();
+      c.onSolveAfterDrop = true;
+      factorShelf.registerPrime(n);     // arcing drop → 'registered' event
+    } else { c.solved = true; room.setSolved(true); showAffirmDelayed(); }
+    c.busy = false;
+  } else {
+    const ob = createFoldableObelisk(THREE, {
+      value: n, unitSize: c.u, autoUpright: true, foldSpeed: 1.0,
+      onSlam: () => { haptic(24); shake = Math.max(shake, 0.05); },
+      onFused: () => { c.busy = false; },
+    });
+    content.add(ob.group); c.ob = ob; c.obPrev = 'intact';
+    updaters.add((dt, t) => ob.update(dt, t));
+    c.identityShown = true; setFactorAltar();
+    c.busy = false;
+  }
+  warmEffects();
 }
-/* heavy thud when pieces land */
-function thud(roomId) {
-  const zoomEl = roomId === 'fa' ? $id('fz') : $id('bz');
-  if (!zoomEl) return;
-  const z = S.currentZoom[roomId];
-  tween({ dur: 260, ease: 'elasticout', update: e => {
-    const dip = Math.sin(e * Math.PI) * 3;
-    zoomEl.style.transform = `translateY(${(1 - e) * dip}px) scale(${z})`;
-  }, done: () => { zoomEl.style.transform = `scale(${S.currentZoom[roomId]})`; } });
+function showAffirmDelayed() { setTimeout(showAffirm, 300); }
+
+regListeners.push((p) => {
+  if (!ctx || ctx.mode !== 'factor') return;
+  ctx.pending && ctx.pending.delete(p);
+  setFactorAltar();
+  if (ctx.onSolveAfterDrop && p === ctx.n) { ctx.onSolveAfterDrop = false; markSolved(); }
+  if (ctx.deferSolved) { ctx.deferSolved = false; markSolved(); }
+});
+
+function checkFactorSolved() {
+  const n = ctx.n;
+  S.fDiscMap[n] = new Set(ctx.disc);
+  if (!S.fDone.has(n) && allFactors(n).every((f) => ctx.disc.has(f))) {
+    S.fDone.add(n); saveState();
+    if (ctx.pending && ctx.pending.size) ctx.deferSolved = true; else markSolved();
+  } else saveState();
+}
+function onFolded() {
+  const c = ctx, d = c.foldD;
+  const isNewFactor = !c.disc.has(d);
+  const isNewPrime = isPrime(d) && !S.primeDex.has(d);
+  if (isNewFactor) c.disc.add(d);
+  if (isNewPrime) c.pending.add(d);
+  setFactorAltar();
+  checkFactorSolved();
+  if (isNewPrime) factorShelf.registerPrime(d);
+  // camera glides toward the accordion's centre of mass so a fold never leaves frame
+  const count = c.n / d;
+  camTargetX = -((count - 1) * c.u) / 2;
+}
+function factorTap(px, py) {
+  const c = ctx;
+  if (c.busy || !c.ob) return false;
+  const st = c.ob.getState();
+  const cam = camera;
+  if (st === 'intact') {
+    let best = null, bestD = 30;
+    for (const pin of c.ob.getInteractiveObjects()) {
+      const wp = pin.getWorldPosition(new THREE.Vector3());
+      const sp = worldToPx(wp);
+      const dist = Math.hypot((sp.x - px) * 0.6, sp.y - py);
+      if (dist < bestD) { bestD = dist; best = pin; }
+    }
+    if (best) {
+      c.foldD = best.userData.divisor;
+      if (c.ob.foldBy(c.foldD)) { c.busy = true; haptic(50); return true; }
+    }
+  } else if (st === 'folded') {
+    const objs = c.ob.getInteractiveObjects();
+    if (objs.length) {
+      const sp = worldToPx(objs[0].getWorldPosition(new THREE.Vector3()));
+      if (Math.hypot(sp.x - px, (sp.y - py) * 0.8) < 64) {
+        c.busy = true; haptic(12); camTargetX = 0; c.ob.liftBackUp(); return true;
+      }
+    }
+  }
+  return false;
+}
+function watchObelisk() {
+  const c = ctx;
+  if (!c || c.mode !== 'factor' || !c.ob) return;
+  const st = c.ob.getState();
+  if (st !== c.obPrev) {
+    if (st === 'folded') { c.busy = false; onFolded(); }
+    c.obPrev = st;
+  }
 }
 
 // ════════════════════════════════════════
-// NAVIGATION
+// BUILD ROOM
 // ════════════════════════════════════════
-function goToAltar(n) {
-  const overlay = $id('fade-overlay');
-  overlay.classList.add('fading');
-  setTimeout(() => {
-    $id('grid-screen').classList.add('hidden');
-    $id('build-screen').classList.add('hidden');
-    $id('altar-screen').classList.remove('hidden');
-    layoutRoom('fa');
-    enterAltar(n);
-    overlay.classList.remove('fading');
-  }, 400);
+function makeLaser(y, u) {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.BoxGeometry(40, 0.035, 0.035), new THREE.MeshBasicMaterial({ color: 0xff3b30, depthTest: false, transparent: true }));
+  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64;
+  const x = cv.getContext('2d'); const gr = x.createLinearGradient(0, 0, 0, 64);
+  gr.addColorStop(0, 'rgba(255,50,40,0)'); gr.addColorStop(0.5, 'rgba(255,60,48,0.8)'); gr.addColorStop(1, 'rgba(255,50,40,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
+  const glowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(40, 0.7), glowMat);
+  core.renderOrder = 20; glow.renderOrder = 19;
+  g.add(glow, core);
+  g.position.set(0, y, u * 0.9);
+  updaters.add((dt, t) => { const p = 0.78 + 0.22 * Math.sin(t * 5); core.material.opacity = p; glowMat.opacity = 0.55 + 0.35 * p; });
+  return g;
 }
-function goToBuild(n) {
-  const overlay = $id('fade-overlay');
-  overlay.classList.add('fading');
-  setTimeout(() => {
-    $id('grid-screen').classList.add('hidden');
-    $id('altar-screen').classList.add('hidden');
-    $id('build-screen').classList.remove('hidden');
-    layoutRoom('ba');
-    enterBuild(n);
-    overlay.classList.remove('fading');
-  }, 400);
+function buildSlots() {
+  const n = ctx.n, exp = L.expectedPrimes(n);
+  const slots = [];
+  ctx.stack.forEach((e, i) => slots.push({ kind: 'prime', v: e.p, idx: i }));
+  for (let i = ctx.stack.length; i < exp.length; i++) slots.push({ kind: 'empty', v: exp[i], idx: i });
+  return slots;
 }
-function goToGrid() {
-  const overlay = $id('fade-overlay');
-  overlay.classList.add('fading');
-  setTimeout(() => {
-    $id('altar-screen').classList.add('hidden');
-    $id('build-screen').classList.add('hidden');
-    $id('grid-screen').classList.remove('hidden');
+function setBuildAltar() { setAltar(buildSlots()); }
+function renderLedger() {
+  const el = $('ledger');
+  if (ctx.stack.length <= 1) { el.classList.remove('show'); el.innerHTML = ''; return; }
+  el.innerHTML = ctx.stack.map((e, i) => (i ? '<span class="op">×</span>' : '') + `<span>${e.p}</span>`).join('') + `<span class="op">=</span><span class="prod">${ctx.product}</span>`;
+  el.classList.add('show');
+}
+function addSeamMark() {
+  if (ctx.mark) { content.remove(ctx.mark); disposeTree(ctx.mark); ctx.mark = null; }
+  const last = ctx.stack[ctx.stack.length - 1];
+  if (!last || last.prevProduct <= 0 || !ctx.block) return;
+  const u = ctx.u;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, u * 0.98, 12).rotateZ(Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.25, emissive: 0x335544, emissiveIntensity: 0.5 }));
+  m.position.set(0, last.prevProduct * u, u * 0.52);
+  content.add(m); ctx.mark = m;
+}
+
+async function enterBuild(n) {
+  const c = newRoom('build', n);
+  useShelf(ensureBuildShelf());
+  c.stack = []; c.product = 0; c.block = null; c.ghosts = [];
+  c.solved = S.bDone.has(n);
+  room.setSolved(c.solved);
+  content.add(makeLaser(n * c.u, c.u));
+  c.ceilY = n * c.u;
+  setBuildAltar();
+  buildShelf.scrollToSlot(Math.max(1, Math.round(W / hudInfo.slotPx / 2) + 1));
+  resize();
+  refreshReflection(); warmEffects();
+  c.busy = false;
+}
+
+function ghostCopy(units, u, isGlassBase) {
+  const h = units * u;
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(u * 0.9, h, u * 0.9),
+    new THREE.MeshStandardMaterial({ color: isGlassBase ? 0xff7ac8 : 0x9fe8ff, emissive: isGlassBase ? 0x6a1550 : 0x1a6a8a, emissiveIntensity: 0.7, transparent: true, opacity: 0.55, depthWrite: false, metalness: 0.3, roughness: 0.2 }));
+  body.position.y = h / 2;
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), new THREE.LineBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.8 }));
+  edges.position.y = h / 2;
+  g.add(body, edges);
+  return g;
+}
+function makeArms(prevH, copies, u, glassBase, startRot) {
+  const arms = [];
+  for (let i = 0; i < copies; i++) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, (i + 1) * prevH * u, 0);
+    pivot.rotation.z = startRot;
+    pivot.visible = startRot === 0;
+    pivot.add(ghostCopy(prevH, u, glassBase));
+    content.add(pivot);
+    arms.push(pivot);
+  }
+  return arms;
+}
+
+async function placeBuildPrime(p) {
+  const c = ctx;
+  if (!c || c.mode !== 'build' || c.busy) return;
+  const g = c.gen, n = c.n, u = c.u, prev = c.product;
+  const out = L.buildOutcome(prev, p, n);
+  c.busy = true;
+  c.stack.push({ p, prevProduct: prev });
+  c.product = out.product;
+  setBuildAltar(); renderLedger();
+
+  if (out.kind === 'first') {
+    if (out.overshoot) await animateFirstOvershoot(p, g);
+    else await animateFirstPrime(p, g);
+  } else if (out.overshoot) await animateHingeOvershoot(prev, p, g);
+  else await animateHinge(prev, p, out.product, g);
+  if (g !== gen) return;
+
+  if (out.overshoot) { c.stack.pop(); c.product = prev; }
+  setBuildAltar(); renderLedger(); addSeamMark();
+  c.busy = false;
+  if (!out.overshoot && out.solved) {
+    S.bDone.add(n); saveState(); markSolved();
+  }
+}
+
+async function animateFirstPrime(p, g) {
+  const c = ctx, u = c.u;
+  const cubes = await countIn(p, u, g);
+  if (!cubes || g !== gen) return;
+  await fuseFlash(u, p, 0xff8c00);
+  if (g !== gen) return;
+  removeCubes(cubes);
+  c.block = makeBlockFor(p, u); content.add(c.block.group);
+  refreshReflection();
+}
+async function animateFirstOvershoot(p, g) {
+  const c = ctx, u = c.u, n = c.n;
+  const hitIndex = L.firstPrimeHitIndex(p, n);
+  const upTo = Math.min(hitIndex, p - 1);
+  const cubes = await countIn(upTo + 1, u, g);
+  if (!cubes || g !== gen) return;
+  await sleep(50);
+  const origin = new THREE.Vector3(0, c.ceilY + L.ANCHOR.y, L.ANCHOR.z + u * 0.5);
+  removeCubes(cubes);
+  const size = new THREE.Vector3(u * 1.2, Math.max(u * 3, 0.6), u * 1.2);
+  shatter.triggerCeilingShatter(origin, size);          // laser hit: sparks + steel chunks
+  shatter.triggerPrimeShatter(origin.clone().setY(origin.y - u), size); // the glass cubes themselves
+  await sleep(420);
+}
+
+async function animateHinge(prev, p, final, g) {
+  const c = ctx, u = c.u, copies = p - 1;
+  const glassBase = isPrime(prev);
+  const base = c.block;
+  const arms = makeArms(prev, copies, u, glassBase, Math.PI);
+  c.ghosts = arms;
+  // sheen on the existing stack as the mirror wakes
+  const sheen = flashBox(u, prev, 0x9fe8ff);
+  await T({ dur: 320, update: (e) => { sheen.material.opacity = 0.5 * Math.sin(e * Math.PI); } });
+  content.remove(sheen); sheen.geometry.dispose(); sheen.material.dispose();
+  for (let i = 0; i < arms.length; i++) {
+    const a = arms[i];
+    await T({ dur: 560, ease: EASE.inout2, start: () => { a.visible = true; haptic(20); }, update: (e) => { a.rotation.z = Math.PI * (1 - e); } });
+    if (g !== gen) return;
+    await sleep(120);
+  }
+  await fuseFlash(u, final, 0xffffff);
+  if (g !== gen) return;
+  arms.forEach((a) => { content.remove(a); disposeTree(a); });
+  c.ghosts = [];
+  removeBlock(base);
+  c.block = makeBlockFor(final, u); content.add(c.block.group);
+  haptic(30);
+  await T({ dur: 240, ease: (t) => t, update: (e) => { c.block.group.position.y = (final * u) / 2 - Math.sin(e * Math.PI) * 0.04; } });
+}
+
+async function animateHingeOvershoot(prev, p, g) {
+  const c = ctx, u = c.u, n = c.n, copies = p - 1;
+  const glassBase = isPrime(prev);
+  const hit = L.collisionArm(prev, p, n);
+  const arms = makeArms(prev, copies, u, glassBase, Math.PI);
+  c.ghosts = arms;
+  for (let i = 0; i < arms.length; i++) {
+    const a = arms[i];
+    if (hit.collisionArm === i) {
+      const to = hit.angle;
+      await T({ dur: Math.max(140, 560 * ((Math.PI - to) / Math.PI)), ease: EASE.inout2, start: () => { a.visible = true; haptic(20); }, update: (e) => { a.rotation.z = lerp(Math.PI, to, e); } });
+      if (g !== gen) return;
+      await sleep(30);
+      // contact point: far corner of the swinging copy meets the laser
+      const segH = prev * u;
+      const contact = new THREE.Vector3(-segH * Math.sin(to), c.ceilY + L.ANCHOR.y, L.ANCHOR.z + u * 0.5);
+      contact.x = clamp(contact.x, -segH, segH);
+      arms.forEach((m) => { m.visible = false; });
+      const size = new THREE.Vector3(Math.max(u * 1.4, 0.5), Math.max(segH * 0.25, 0.4), Math.max(u * 1.4, 0.5));
+      shatter.triggerCeilingShatter(contact, size);
+      if (glassBase) shatter.triggerPrimeShatter(contact.clone().setY(contact.y - segH * 0.2), size);
+      await sleep(420);
+      break;
+    }
+    await T({ dur: 560, ease: EASE.inout2, start: () => { a.visible = true; haptic(20); }, update: (e) => { a.rotation.z = Math.PI * (1 - e); } });
+    if (g !== gen) return;
+    await sleep(120);
+  }
+  if (g !== gen) return;
+  // restore the prior valid obelisk: it was never removed — just drop the ghosts
+  arms.forEach((a) => { content.remove(a); disposeTree(a); });
+  c.ghosts = [];
+  if (c.block) c.block.group.visible = true;
+}
+
+async function undoBuild() {
+  const c = ctx;
+  if (!c || c.mode !== 'build' || c.busy || !c.stack.length) return;
+  const g = c.gen, u = c.u;
+  const { p, prevProduct } = c.stack[c.stack.length - 1];
+  c.busy = true; haptic(20);
+  if (prevProduct === 0) {
+    removeBlock(c.block); c.block = null;
+  } else {
+    const old = c.block; old.group.visible = false;
+    const prevBlock = makeBlockFor(prevProduct, u); content.add(prevBlock.group);
+    const arms = makeArms(prevProduct, p - 1, u, isPrime(prevProduct), 0);
+    for (let i = arms.length - 1; i >= 0; i--) {
+      const a = arms[i];
+      await T({ dur: 340, update: (e) => { a.rotation.z = Math.PI * e; } });
+      if (g !== gen) return;
+    }
+    arms.forEach((a) => { content.remove(a); disposeTree(a); });
+    removeBlock(old);
+    c.block = prevBlock;
+  }
+  c.stack.pop(); c.product = prevProduct;
+  setBuildAltar(); renderLedger(); addSeamMark();
+  c.busy = false;
+}
+
+// ════════════════════════════════════════
+// INPUT
+// ════════════════════════════════════════
+const raycaster = new THREE.Raycaster();
+const ptr = { id: null, x0: 0, y0: 0, x: 0, y: 0, moved: false, mode: null, slot: null, copy: null };
+function rectXY(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+const inShelfBand = (y) => hudInfo && y > H - hudInfo.shelfTop;
+const inAltarBand = (y) => hudInfo && y > H - hudInfo.hudTop && y <= H - hudInfo.shelfTop;
+
+function slotAt(px) {
+  const s = hudInfo.sShelf;
+  const scrollX = -shelf.trayGroup.position.x;
+  const xl = (px - W / 2) / s;
+  const n = Math.round((xl + scrollX) / L.SHELF_PITCH) + 1;
+  return n >= 1 && n <= 144 ? n : null;
+}
+function shelfLocal(px, py) {            // screen px → shelf-local units (ignores tilt; adequate for dragging a trinket)
+  const s = hudInfo.sShelf;
+  return { x: (px - W / 2) / s, y: ((H / 2 - py) - shelfWrap.position.y) / s };
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!ctx || ptr.id !== null) return;
+  const { x, y } = rectXY(e);
+  ptr.id = e.pointerId; ptr.x0 = ptr.x = x; ptr.y0 = ptr.y = y; ptr.moved = false; ptr.mode = null; ptr.slot = null;
+  try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
+  if (inShelfBand(y)) { ptr.mode = 'shelf'; ptr.slot = slotAt(x); }
+  else if (inAltarBand(y)) ptr.mode = 'altar';
+  else ptr.mode = 'world';
+  e.preventDefault();
+}, { passive: false });
+
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== ptr.id) return;
+  const { x, y } = rectXY(e);
+  const dx = x - ptr.x, dy = y - ptr.y;
+  ptr.x = x; ptr.y = y;
+  if (Math.hypot(x - ptr.x0, y - ptr.y0) > 10) ptr.moved = true;
+  if (ptr.mode === 'shelf' && ptr.moved) {
+    const building = ctx.mode === 'build';
+    if (building && !ptr.copy && ptr.slot && isPrime(ptr.slot) && (ptr.y0 - y) > 14 && (ptr.y0 - y) > Math.abs(x - ptr.x0)) {
+      const c = shelf.dispensePrime(ptr.slot);
+      if (c) { ptr.copy = c; ptr.copyPrime = ptr.slot; c.userData.keepHud = true; ptr.mode = 'drag'; }
+    } else if (!ptr.copy) {
+      shelf.applyDragDelta(dx / hudInfo.sShelf);
+    }
+  }
+  if (ptr.mode === 'drag' && ptr.copy) {
+    const l = shelfLocal(x, y);
+    ptr.copy.position.set(l.x, l.y, 1.2);
+  }
+}, { passive: true });
+
+function endPointer(e, cancelled) {
+  if (e.pointerId !== ptr.id) return;
+  const { x, y } = rectXY(e);
+  const mode = ptr.mode, moved = ptr.moved;
+  const copy = ptr.copy, cp = ptr.copyPrime, slot = ptr.slot;
+  try { canvas.releasePointerCapture(e.pointerId); } catch (er) {}
+  ptr.id = null; ptr.copy = null; ptr.mode = null;
+  if (cancelled || !ctx) { if (copy) copy.parent && copy.parent.remove(copy); return; }
+
+  if (mode === 'drag' && copy) {
+    copy.parent && copy.parent.remove(copy);
+    if (y < H - hudInfo.shelfTop - 24) placeBuildPrime(cp);
+    return;
+  }
+  if (mode === 'shelf' && !moved && ctx.mode === 'build' && slot && isPrime(slot) && !ctx.busy) {
+    placeBuildPrime(slot);                                  // tap = place (accessibility / quick play)
+    return;
+  }
+  if (mode === 'altar' && !moved && ctx.mode === 'build') {        // tap the last placed mirror to take it back
+    const last = ctx.stack[ctx.stack.length - 1];
+    const it = last && altarCache.get(`prime:${last.p}:${ctx.stack.length - 1}`);
+    if (it) {
+      const wp = it.getWorldPosition(new THREE.Vector3());
+      if (Math.hypot(x - (wp.x + W / 2), y - (H / 2 - wp.y)) < hudInfo.tp * 0.9) undoBuild();
+    }
+    return;
+  }
+  if (mode === 'world' && !moved) worldTap(x, y);
+}
+canvas.addEventListener('pointerup', (e) => endPointer(e, false));
+canvas.addEventListener('pointercancel', (e) => endPointer(e, true));
+
+function worldTap(x, y) {
+  // exit numeral (3D, glows green when solved)
+  if (ctx.solved) {
+    raycaster.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1), camera);
+    const hit = room.getExitHitMesh();
+    if (hit && raycaster.intersectObject(hit, false).length) { go('grid'); return; }
+  }
+  if (ctx.mode === 'factor') { factorTap(x, y); return; }
+  // build: tap the seam bead to un-multiply
+  if (ctx.mode === 'build' && ctx.mark && !ctx.busy) {
+    const sp = worldToPx(ctx.mark.getWorldPosition(new THREE.Vector3()));
+    if (Math.abs(sp.y - y) < 26 && Math.abs(sp.x - x) < 70) undoBuild();
+  }
+}
+
+// ════════════════════════════════════════
+// NAVIGATION + GRID
+// ════════════════════════════════════════
+let running = false;
+async function go(to, n) {
+  const fade = $('fade');
+  fade.classList.add('on');
+  await new Promise((r) => setTimeout(r, 360));
+  if (to === 'grid') {
+    running = false; clearContent();
+    $('grid-screen').classList.remove('hidden'); $('home-btn').hidden = true;
     renderGrid();
-    buildDex('grid-vp');
-    overlay.classList.remove('fading');
-  }, 400);
-}
-
-$id('gmt-factor').addEventListener('click', () => {
-  S.gridMode = 'factor';
-  $id('gmt-factor').classList.add('active');
-  $id('gmt-build').classList.remove('active');
-  renderGrid();
-});
-$id('gmt-build').addEventListener('click', () => {
-  S.gridMode = 'build';
-  $id('gmt-build').classList.add('active');
-  $id('gmt-factor').classList.remove('active');
-  renderGrid();
-});
-$id('reset-btn').addEventListener('click', () => {
-  if (window.confirm('Reset all Prime Altar progress?')) resetProgress();
-});
-
-// ════════════════════════════════════════
-// GRID SCREEN
-// ════════════════════════════════════════
-function makeGridChip(f) {
-  if (f !== 1 && isPrime(f)) {
-    const t = makeMirror(f);
-    t.classList.add('nc-t');
-    t.style.fontSize = '24px';
-    return t;
+  } else {
+    $('grid-screen').classList.add('hidden'); $('home-btn').hidden = false;
+    running = true; resize();
+    (to === 'factor' ? enterFactor(n) : enterBuild(n)).catch((e) => console.error(e));
+    resize();
   }
-  const t = document.createElement('div');
-  t.className = 'nc-t ' + (f === 1 ? 'nc-tm' : 'nc-tc');
-  t.textContent = f;
-  return t;
-}
-function makeCellSolved(n, factors, clickFn) {
-  const c = document.createElement('div'); c.className = 'nc done';
-  const num = document.createElement('div'); num.className = 'nc-num'; num.textContent = n; c.appendChild(num);
-  if (factors.length > 0) {
-    const wrap = document.createElement('div'); wrap.className = 'nc-trinkets';
-    factors.slice(0, 12).forEach(f => wrap.appendChild(makeGridChip(f)));
-    if (factors.length > 12) { const ov = document.createElement('div'); ov.className = 'nc-overflow'; ov.textContent = '+'; wrap.appendChild(ov); }
-    c.appendChild(wrap);
-  }
-  if (clickFn) c.addEventListener('click', clickFn);
-  return c;
+  fade.classList.remove('on');
 }
 function renderGrid() {
-  const g = $id('num-grid'); g.innerHTML = '';
-  const max = S.maxLevel * 12;
-  const addPlain = (i, cls, clickFn) => {
-    const c = document.createElement('div'); c.className = 'nc ' + cls;
-    const num = document.createElement('div'); num.className = 'nc-num'; num.textContent = i; c.appendChild(num);
-    if (clickFn) c.addEventListener('click', clickFn);
-    g.appendChild(c);
-    return c;
-  };
-  if (S.gridMode === 'factor') {
-    for (let i = 1; i <= max; i++) {
-      if (S.fDone.has(i)) g.appendChild(makeCellSolved(i, allFactors(i), () => goToAltar(i)));
-      else addPlain(i, 'avail', () => goToAltar(i));
-    }
-    for (let i = max + 1; i <= max + 12; i++) addPlain(i, 'locked');
-  } else {
-    for (let i = 1; i <= max; i++) {
-      const canBuild = i === 1 || S.bDone.has(i) || (i > 1 && S.bDone.has(i - 1));
-      const built = S.bDone.has(i);
-      const neededPrimes = i > 1 ? getPrimeFactors(i) : [];
-      const hasAllPrimes = neededPrimes.every(p => S.primeDex.has(p));
-      if (built || i === 1) g.appendChild(makeCellSolved(i, i === 1 ? [1] : getPrimeFactors(i), i > 1 ? () => goToBuild(i) : null));
-      else if (canBuild && hasAllPrimes) addPlain(i, 'avail', () => goToBuild(i));
-      else addPlain(i, 'locked');
-    }
-    for (let i = max + 1; i <= max + 12; i++) addPlain(i, 'locked');
-  }
-}
-
-// ════════════════════════════════════════
-// PRIME DEX
-// ════════════════════════════════════════
-function buildDex(vpId = 'altar-dex-vp') {
-  const vp = $id(vpId);
-  if (!vp) return;
-  vp.innerHTML = '';
+  const g = $('num-grid'); g.innerHTML = '';
+  const done = S.gridMode === 'factor' ? S.fDone : S.bDone;
   for (let i = 1; i <= 144; i++) {
-    const slot = document.createElement('div');
-    slot.className = 'dex-slot';
-    slot.dataset.n = i;
-    const wrap = document.createElement('div'); wrap.className = 'dex-trinket-wrap';
-    if (i === 1) {
-      slot.classList.add('has-prime');
-      const g = document.createElement('div'); g.className = 'dex-glass glass-cube';
-      g.style.setProperty('--reflect-y', '52%');
-      const num = document.createElement('div'); num.className = 'n-mirror'; num.textContent = '1';
-      g.appendChild(num); wrap.appendChild(g);
-    } else if (isPrime(i) && S.primeDex.has(i)) {
-      slot.classList.add('has-prime');
-      const t = makeMirror(i, 36);
-      t.classList.add('dex-mirror');
-      wrap.appendChild(t);
-    }
-    slot.appendChild(wrap);
-    const lbl = document.createElement('div'); lbl.className = 'dex-num'; lbl.textContent = i;
-    slot.appendChild(lbl);
-    vp.appendChild(slot);
-  }
-  vp.scrollLeft = 0;
-  if (!vp._scrollBound) {
-    vp._scrollBound = true;
-    vp.addEventListener('scroll', () => { if (vp.scrollLeft < 0) vp.scrollLeft = 0; }, { passive: true });
+    const c = document.createElement('div');
+    c.className = 'nc' + (done.has(i) ? ' done' : '') + (i === 1 ? ' one' : isPrime(i) ? ' prime' : '');
+    c.textContent = i;
+    c.addEventListener('click', () => go(S.gridMode, i));      // every room open
+    g.appendChild(c);
   }
 }
-function scrollDexToSlot(n, vpId, cb) {
-  const vp = $id(vpId);
-  const container = vp?.closest('.dex-container');
-  if (!vp || !container) { cb && cb(); return; }
-  const slotW = 46 + 10;
-  const targetScroll = n * slotW - container.clientWidth / 2 + slotW / 2;
-  vp.scrollTo({ left: Math.max(0, targetScroll), behavior: 'smooth' });
-  setTimeout(() => { cb && cb(); }, 500);
-}
-
-// ════════════════════════════════════════
-// THE TWIN CEREMONY — an ignited prime cools into a mirror and drops to the dex
-// ════════════════════════════════════════
-function launchTrinketDrop(primeN, segCount, onDone) {
-  const inBuild = S.gridMode === 'build' && !$id('build-screen').classList.contains('hidden');
-  const vpId = inBuild ? 'build-dex-vp' : 'altar-dex-vp';
-  const stage = $id(inBuild ? 'bo' : 'fo');
-  const vp = $id(vpId);
-  if (!stage || !vp) { onDone && onDone(); return; }
-
-  const segEls = Array.from(stage.querySelectorAll('.blk'));
-  let srcEl = null;
-  if (segCount <= 1) srcEl = segEls[0];
-  else if (segCount % 2 === 1) srcEl = segEls[Math.floor(segCount / 2)];
-  else srcEl = segEls[segCount / 2 - 1];
-  if (!srcEl) { onDone && onDone(); return; }
-
-  // 1. Ignition
-  if (!srcEl.classList.contains('blk-p')) {
-    srcEl.classList.remove('blk-c', 'blk-m', 'glass-cube');
-    srcEl.classList.add('blk-p');
-    const oldStamp = srcEl.querySelector('.n-stamp, .n-mirror');
-    if (oldStamp) oldStamp.className = 'n-glow';
-  }
-
-  // 2. The twin emerges — ember shell around a mirror core
-  const srcRect = srcEl.getBoundingClientRect();
-  const srcW = srcRect.width, srcH = srcRect.height;
-  const srcCX = srcRect.left + srcW / 2, srcCY = srcRect.top + srcH / 2;
-  const tw = 36, th = 36;
-
-  const clone = document.createElement('div');
-  clone.className = 'twin-clone';
-  clone.style.cssText = `width:${srcW}px;height:${srcH}px;left:${srcRect.left}px;top:${srcRect.top}px;`;
-  const emberLayer = document.createElement('div');
-  emberLayer.className = 'cl-layer blk-p lite';
-  emberLayer.style.borderRadius = '5px';
-  const mirrorLayer = makeMirror(primeN, Math.max(srcW, 36));
-  mirrorLayer.classList.add('cl-layer');
-  mirrorLayer.style.width = '100%'; mirrorLayer.style.height = '100%';
-  mirrorLayer.style.opacity = '0';
-  const numEl = document.createElement('div');
-  numEl.className = 'cl-num';
-  numEl.textContent = primeN;
-  numEl.style.fontSize = Math.min(srcW * 0.6, srcH * 0.45, 38) + 'px';
-  numEl.style.color = '#fff';
-  numEl.style.textShadow = '0 0 2px rgba(255,255,255,0.95), 0 0 8px rgba(255,255,255,0.9), 0 0 18px rgba(255,200,110,0.6)';
-  clone.append(emberLayer, mirrorLayer, numEl);
-  document.body.appendChild(clone);
-
-  vp.querySelectorAll('.dex-slot[data-n]').forEach(sl => {
-    sl.classList.toggle('dimmed', parseInt(sl.dataset.n) !== primeN);
-  });
-  scrollDexToSlot(primeN, vpId, null);
-
-  // 3. Compression + cooling (ember → silvered glass)
-  const compressDur = 620;
-  const scaleX = tw / srcW, scaleY = th / srcH;
-  tween({ dur: compressDur, ease: 'p2inout',
-    update: e => {
-      clone.style.transform = `scaleX(${lerp(1, scaleX, e)}) scaleY(${lerp(1, scaleY, e)})`;
-      emberLayer.style.opacity = String(1 - e);
-      mirrorLayer.style.opacity = String(e);
-      numEl.style.opacity = String(1 - e);
-    },
-    done: () => {
-      // 4. The float down to its socket
-      after(140, () => {
-        const slot = vp.querySelector(`.dex-slot[data-n="${primeN}"]`);
-        const container = vp.closest('.dex-container');
-        const dexRect = container.getBoundingClientRect();
-        let landX = dexRect.left + dexRect.width / 2;
-        let landY = dexRect.top + dexRect.height / 2;
-        if (slot) {
-          const r = slot.getBoundingClientRect();
-          landX = r.left + r.width / 2; landY = r.top + r.height / 2;
-        }
-        const dropDur = 420;
-        const dx = landX - srcCX, dy = landY - srcCY;
-        tween({ dur: dropDur, ease: 'p2inout',
-          update: e => {
-            clone.style.transform = `translate(${dx * e}px, ${dy * e}px) scaleX(${scaleX}) scaleY(${scaleY})`;
-          },
-          done: () => {
-            // 5. Registration
-            haptic([15, 10, 40]);
-            clone.remove();
-            S.primeDex.add(primeN);
-            saveState();
-            buildDex(vpId);
-            const targetSlot = vp.querySelector(`.dex-slot[data-n="${primeN}"]`);
-            if (targetSlot) targetSlot.classList.add('land-flash');
-            setTimeout(() => scrollDexToSlot(primeN, vpId, null), 50);
-            after(800, () => {
-              vp.querySelectorAll('.dex-slot').forEach(sl => sl.classList.remove('dimmed'));
-              onDone && onDone();
-            });
-          } });
-      });
-    } });
-}
-
-// ════════════════════════════════════════
-// FACTOR ALTAR
-// ════════════════════════════════════════
-function enterAltar(n) {
-  syncCSSUnit();
-  layoutRoom('fa');
-  S.fNum = n; S.segSize = 0; S.handleIndex = 0; S.handleInverted = false;
-  S.fDisc = S.fDiscMap[n] ? new Set(S.fDiscMap[n]) : new Set([1, n]);
-  S.trayIdentityReady = n === 1; /* primes: defer identity chip until after the grow reveal */
-  S._deferredRoomCelebration = null;
-  S._settleTw?.cancel();
-  const numEl = $id('altar-numeral');
-  numEl.textContent = n;
-  numEl.classList.remove('solved', 'celebrate');
-
-  const presolvedOnEnter = (n === 1 || isPrime(n));
-  if (presolvedOnEnter) { S.fDone.add(n); saveState(); }
-  const isSolved = S.fDone.has(n);
-  if (isSolved) numEl.classList.add('solved');
-  numEl.onclick = isSolved ? () => goToGrid() : null;
-
-  bindAltarIdleHintReset($id('altar-screen'));
-  const avail = availHeight('fa');
-  const neededHeight = n * S.unitH;
-  S.fZoom = Math.min(1, avail / neededHeight);
-  S.segs = [{ units: n }];
-  buildDex('altar-dex-vp');
-  renderFT();
-
-  growFromUnits(n, () => {
-    if (isPrime(n)) {
-      const isNew = !S.primeDex.has(n);
-      if (isNew) {
-        renderSegs();
-        launchTrinketDrop(n, 1, () => {
-          S.trayIdentityReady = true;
-          renderFT();
-          runAltarRoomSolvedVision({ wasAlreadySolved: true });
-        });
-      } else {
-        S.trayIdentityReady = true;
-        renderSegs(); renderFT();
-        runAltarRoomSolvedVision({ wasAlreadySolved: true });
-      }
-    } else {
-      if (n > 1) S.trayIdentityReady = true;
-      renderSegs(); renderFT();
-    }
-  });
-}
-
-/* Count in: n glass units stack up, flash, fuse into the numbered monolith. */
-function growFromUnits(n, onComplete) {
-  const stage = $id('fo');
-  stage.innerHTML = '';
-  stage.style.visibility = 'visible';
-  stage.style.width = S.unitW + 'px';
-  stage.style.marginLeft = `${-S.unitW / 2}px`;
-  stage.classList.add('obelisk-pillar');
-  stage.classList.remove('seg-array');
-  setZoomImmediate('fa', S.fZoom);
-
-  const uH = S.unitH, uW = S.unitW;
-  const blocks = [];
-  for (let i = 0; i < n; i++) {
-    const blk = makeBlock(1, uW, uH, false, false);
-    applyGlassReflectY(blk, i, n);
-    blk.style.position = 'absolute';
-    blk.style.bottom = `${i * uH}px`;
-    blk.style.left = '0';
-    blk.style.transform = 'scale(0)';
-    stage.appendChild(blk);
-    blocks.push(blk);
-  }
-
-  const stag = Math.min(150, 1500 / Math.max(1, n));
-  haptic(15);
-  blocks.forEach((blk, i) => {
-    tween({ delay: i * stag, dur: 480, ease: 'backout',
-      start: () => haptic(6),
-      update: e => { blk.style.transform = `scale(${e})`; },
-      done: i === n - 1 ? () => {
-        const isP = isPrime(n);
-        const flash = document.createElement('div');
-        flash.style.cssText = `position:absolute; bottom:0; left:0; width:${uW}px; height:${n * uH}px; z-index:100; opacity:0; border-radius:4px; pointer-events:none;` +
-          (isP ? 'background:#FF8C00; box-shadow:0 0 60px 20px rgba(255,215,0,0.8);'
-               : 'background:#ffffff; box-shadow:0 0 50px 20px rgba(255,255,255,0.9);');
-        stage.appendChild(flash);
-        haptic([40, 60]);
-        tween({ dur: 320, ease: 'p2inout',
-          update: e => { flash.style.opacity = String(Math.sin(e * Math.PI)); },
-          done: () => { flash.remove(); onComplete(); } });
-      } : null });
-  });
-}
-
-/* zoom that keeps the whole fold sweep in frame */
-function calcSweepZoom(numPieces, segUnits) {
-  const altarW = $id('fa').clientWidth;
-  const avail = availHeight('fa');
-  const zoomW = (altarW * 0.46) / (numPieces * S.unitW);
-  const zoomH = avail / (segUnits * S.unitH);
-  return Math.min(zoomW, zoomH, S.fZoom);
-}
-/* camera-settle zoom once the array has landed */
-function postFoldZoom(numSegs, segUnits) {
-  if (numSegs <= 1) return S.fZoom;
-  const altarW = $id('fa').clientWidth;
-  const avail = availHeight('fa');
-  return Math.min((altarW * 0.72) / (numSegs * S.unitW), (avail * 0.92) / (segUnits * S.unitH), 1.5);
-}
-/* which side the accordion lands on (verified analytically — no DOM measuring) */
-function foldLandsLeft(numPieces) {
-  const falls = numPieces - 1;
-  return (falls % 2 === 1) ? (S.foldDir < 0) : (S.foldDir > 0);
-}
-
-function renderSegs(opts = {}) {
-  clearObeliskIdleHints();
-  const stage = $id('fo');
-  stage.innerHTML = '';
-  if (S.segs.length === 0) return;
-
-  const uH = S.unitH, uW = S.unitW, numSegs = S.segs.length;
-  const arrayW = numSegs * uW;
-  stage.style.visibility = 'visible';
-  stage.style.width = arrayW + 'px';
-  stage.classList.toggle('obelisk-pillar', numSegs === 1);
-  stage.classList.toggle('seg-array', numSegs > 1);
-
-  const canonicalMargin = -arrayW / 2;
-  const canonicalZoom = numSegs === 1 ? S.fZoom : postFoldZoom(numSegs, S.segs[0].units);
-  stage.style.setProperty('--hzs', String(clamp(0.9 / canonicalZoom, 1, 2.6)));
-
-  const isSolved = S.fDone.has(S.fNum);
-  const glassCount = S.segs.filter(s => s.units === 1).length;
-
-  S.segs.forEach((seg, i) => {
-    const h = seg.units * uH;
-    const el = makeBlock(seg.units, uW, h);
-    el.classList.toggle('blk-pillar', numSegs === 1);
-    if (el.classList.contains('glass-cube')) {
-      const idxAmongOnes = S.segs.slice(0, i + 1).filter(s => s.units === 1).length - 1;
-      applyGlassReflectY(el, idxAmongOnes, glassCount);
-    }
-    if (numSegs === 1) {
-      if (!isPrime(seg.units) && seg.units > 1) {
-        properFactors(seg.units).forEach(f => {
-          const zone = document.createElement('div');
-          zone.className = 'hz';
-          zone.style.top = (f * uH) + 'px';
-          zone.addEventListener('pointerdown', e => { e.stopPropagation(); zone.classList.remove('nudge'); });
-          zone.addEventListener('pointerup', e => { e.stopPropagation(); doFold(f, -1, zone); });
-          el.appendChild(zone);
-        });
-      }
-    } else if (i === S.handleIndex) {
-      el.addEventListener('pointerdown', e => {
-        el.querySelector('.drag-hint-bar')?.remove();
-        if (!S.folding) { e.preventDefault(); haptic(12); beginUnspool(); }
-      });
-    }
-    stage.appendChild(el);
-  });
-
-  if (opts.fromMargin != null) {
-    /* piece(s) start where the physics left them, then the camera settles them home */
-    stage.style.marginLeft = opts.fromMargin + 'px';
-    const fromZoom = opts.fromZoom ?? S.currentZoom.fa;
-    S._settleTw?.cancel();
-    S._settleTw = tween({ delay: opts.settleDelay ?? 240, dur: 760, ease: 'p3out',
-      update: e => {
-        stage.style.marginLeft = lerp(opts.fromMargin, canonicalMargin, e) + 'px';
-        setZoomImmediate('fa', lerp(fromZoom, canonicalZoom, e));
-      } });
-  } else {
-    stage.style.marginLeft = canonicalMargin + 'px';
-    setZoomImmediate('fa', canonicalZoom);
-  }
-  scheduleObeliskIdleHints();
-}
-
-// ════════════════════════════════════════
-// FOLD PHYSICS — nested hinge tree, accordion cascade
-// ════════════════════════════════════════
-function buildNestTree(numPieces, segH, uW, foldDir, startFolded) {
-  const hinges = [];
-  const pieceUnits = S.segSize || S.fNum;
-  function build(level) {
-    const container = document.createElement('div');
-    container.style.cssText = `position:absolute;bottom:0;left:0;width:${uW}px;height:0;`;
-    const blk = makeAnimBlock(pieceUnits, uW, segH);
-    blk.style.position = 'absolute';
-    blk.style.bottom = '0';
-    blk.style.left = '0';
-    container.appendChild(blk);
-    if (level < numPieces - 1) {
-      const hw = document.createElement('div');
-      const depth = numPieces - 1 - level;
-      const dir = depth % 2 === 0 ? -foldDir : foldDir;
-      const origin = dir < 0 ? '0% 100%' : '100% 100%';
-      const rot = dir < 0 ? -180 : 180;
-      hw.style.cssText = `position:absolute;bottom:${segH}px;left:0;width:${uW}px;height:0;transform-origin:${origin};`;
-      if (startFolded) hw.style.transform = `rotate(${rot}deg)`;
-      const child = build(level + 1);
-      hw.appendChild(child);
-      container.appendChild(hw);
-      hinges.push({ hw, rot, dir, depth });
-    }
-    return container;
-  }
-  return { root: build(0), hinges };
-}
-
-function doFold(f, swipeSide, clickedZone) {
-  if (S.folding || S.segs.length !== 1) return;
-  const totalUnits = S.segs[0].units;
-  if (totalUnits % f !== 0) return;
-  S.folding = true; haptic(50);
-  clearObeliskIdleHints();
-  if (clickedZone) clickedZone.style.display = 'none';
-
-  const numPieces = totalUnits / f;
-  const uH = S.unitH, uW = S.unitW, segH = f * uH;
-  S.foldDir = swipeSide;
-  S.segSize = f;
-
-  const stage = $id('fo');
-  stage.style.visibility = 'hidden';
-  const zoomEl = $id('fz');
-
-  const overlay = document.createElement('div');
-  overlay.className = 'anim-overlay';
-  overlay.style.marginLeft = `${-uW / 2}px`;
-  zoomEl.appendChild(overlay);
-
-  const sweepZoom = calcSweepZoom(numPieces, f);
-  if (sweepZoom < S.currentZoom.fa - 0.005) zoomTo('fa', sweepZoom, { dur: 520, ease: 'p2out' });
-
-  const { root, hinges } = buildNestTree(numPieces, segH, uW, S.foldDir, false);
-  overlay.appendChild(root);
-  const sorted = [...hinges].sort((a, b) => a.depth - b.depth);
-
-  let landed = 0;
-  sorted.forEach((item, i) => {
-    tween({ delay: i * 150, dur: 1150, ease: 'bounceout',
-      start: () => haptic(24),
-      update: e => { item.hw.style.transform = `rotate(${item.rot * e}deg)`; },
-      done: () => {
-        landed++;
-        if (landed === sorted.length) finishFold(f, numPieces, overlay, sweepZoom);
-      } });
-  });
-  if (sorted.length === 0) finishFold(f, numPieces, overlay, sweepZoom);
-}
-
-function finishFold(f, numPieces, overlay, sweepZoom) {
-  const uW = S.unitW;
-  thud('fa');
-
-  const isNewFactor = !S.fDisc.has(f);
-  const isNewPrime = isPrime(f) && !S.primeDex.has(f);
-  if (isNewFactor) S.fDisc.add(f);
-  if (isNewPrime) S.trayIdentityReady = false;
-
-  renderFT();
-  checkFSolved({ deferVision: isNewPrime });
-
-  S.segs = [];
-  for (let i = 0; i < numPieces; i++) S.segs.push({ units: f });
-
-  const landsLeft = foldLandsLeft(numPieces);
-  S.handleIndex = landsLeft ? 0 : numPieces - 1;
-  S.handleInverted = (numPieces - 1) % 2 === 1;
-  S.folding = false;
-
-  /* analytic landing: accordion spans cols 0..n-1 (right) or -(n-1)..0 (left) from the root */
-  const landedMargin = landsLeft ? (-uW / 2 - (numPieces - 1) * uW) : (-uW / 2);
-  renderSegs({ fromMargin: landedMargin, fromZoom: sweepZoom });
-  overlay.remove();
-
-  if (isNewFactor) {
-    after(60, () => {
-      const newItems = document.querySelectorAll('#ft .fs');
-      const newTrayItem = Array.from(newItems).find(el => (el.dataset.f == f) && !el.dataset.beamed);
-      if (newTrayItem) {
-        newTrayItem.dataset.beamed = 'true';
-        newTrayItem.animate([
-          { opacity: 0, filter: 'brightness(5) blur(14px)', transform: 'translateY(-50px) scale(1.5)' },
-          { opacity: 1, filter: 'brightness(1) blur(0px)', transform: 'translateY(0) scale(1)' },
-        ], { duration: REDUCED ? 400 : 1100, easing: 'cubic-bezier(0.22,0.8,0.3,1)' });
-      }
-    });
-  }
-
-  if (isNewPrime) {
-    after(isPrime(f) ? 950 : 250, () => launchTrinketDrop(f, numPieces, () => {
-      S.trayIdentityReady = true;
-      renderFT();
-      flushDeferredRoomCelebration();
-    }));
-  } else buildDex('altar-dex-vp');
-}
-
-// ════════════════════════════════════════
-// UNSPOOL — grab the free end, roll the accordion back into the monolith
-// ════════════════════════════════════════
-let US = null;
-
-function beginUnspool() {
-  if (S.folding || S.segs.length <= 1) return;
-  clearObeliskIdleHints();
-  S.folding = true;
-  S._settleTw?.cancel();
-  const stage = $id('fo');
-  const uW = S.unitW, numSegs = S.segs.length, segH = S.segs[0].units * S.unitH;
-
-  const curMargin = parseFloat(stage.style.marginLeft) || (-numSegs * uW / 2);
-  const landsLeft = foldLandsLeft(numSegs);
-  const rootIndex = landsLeft ? numSegs - 1 : 0;
-  const rootMargin = curMargin + rootIndex * uW;
-
-  stage.style.visibility = 'hidden';
-  const overlay = document.createElement('div');
-  overlay.className = 'anim-overlay';
-  overlay.style.marginLeft = rootMargin + 'px';
-  const zoomEl = $id('fz');
-  zoomEl.appendChild(overlay);
-
-  const { root, hinges } = buildNestTree(numSegs, segH, uW, S.foldDir, true);
-  overlay.appendChild(root);
-  const sorted = [...hinges].sort((a, b) => a.depth - b.depth);
-
-  const overlap = 0.5;
-  const n = sorted.length;
-  const windowSize = 1 / (1 + (n - 1) * (1 - overlap));
-  const starts = sorted.map((_, i) => i * (1 - overlap) * windowSize);
-
-  const totalDragDist = (numSegs - 1) * segH * 1.2;
-  const startZoom = S.currentZoom.fa;
-  const centerSign = landsLeft ? 1 : -1;
-  const avail = availHeight('fa');
-
-  US = { overlay, sorted, starts, windowSize, totalDragDist, startY: null, startX: null, active: true, startZoom, centerSign, rootMargin, segH, numSegs, avail };
-
-  const onMove = e => {
-    if (!US || !US.active) return;
-    e.preventDefault();
-    const t = e.touches ? e.touches[0] : e;
-    if (US.startY === null) { US.startY = t.clientY; US.startX = t.clientX; }
-    const dragY = US.startY - t.clientY;
-    const dragX = (t.clientX - US.startX) * US.centerSign;
-    const combined = dragY + Math.max(0, dragX) * 0.4;
-    const progress = clamp(combined / US.totalDragDist, 0, 1);
-    US.sorted.forEach(({ hw, rot }, i) => {
-      const hProg = clamp((progress - US.starts[i]) / US.windowSize, 0, 1);
-      hw.style.transform = `rotate(${rot * (1 - hProg)}deg)`;
-    });
-    /* fit-aware zoom: keep the rising tower in frame the whole way */
-    const raisedH = US.segH * (1 + (US.numSegs - 1) * progress);
-    const zFit = clamp(US.avail / raisedH, S.fZoom, US.startZoom);
-    setZoomImmediate('fa', zFit);
-  };
-  const onUp = e => {
-    if (!US || !US.active) return;
-    const t = e.changedTouches ? e.changedTouches[0] : e;
-    if (US.startY === null) { cancelUS(onMove, onUp); return; }
-    const dragY = US.startY - t.clientY;
-    const dragX = (t.clientX - US.startX) * US.centerSign;
-    const combined = dragY + Math.max(0, dragX) * 0.4;
-    const progress = combined / US.totalDragDist;
-    if (progress >= 0.85) completeUS(onMove, onUp);
-    else cancelUS(onMove, onUp);
-  };
-  document.addEventListener('pointermove', onMove, { passive: false });
-  document.addEventListener('pointerup', onUp);
-}
-
-function cancelUS(onMove, onUp) {
-  if (!US) return;
-  US.active = false;
-  const { sorted, startZoom } = US;
-  const fromRot = sorted.map(({ hw }) => {
-    const m = /rotate\(([-\d.]+)deg\)/.exec(hw.style.transform || '');
-    return m ? parseFloat(m[1]) : 0;
-  });
-  const fromZoom = S.currentZoom.fa;
-  tween({ dur: 400, ease: 'heavy',
-    update: e => {
-      sorted.forEach(({ hw, rot }, i) => { hw.style.transform = `rotate(${lerp(fromRot[i], rot, e)}deg)`; });
-      setZoomImmediate('fa', lerp(fromZoom, startZoom, e));
-    },
-    done: () => {
-      US?.overlay?.remove();
-      $id('fo').style.visibility = 'visible';
-      S.folding = false; US = null;
-      scheduleObeliskIdleHints();
-    } });
-  document.removeEventListener('pointermove', onMove);
-  document.removeEventListener('pointerup', onUp);
-}
-
-function completeUS(onMove, onUp) {
-  if (!US) return;
-  US.active = false; haptic([20, 30, 20]);
-  const { sorted, rootMargin } = US;
-  const fromRot = sorted.map(({ hw }) => {
-    const m = /rotate\(([-\d.]+)deg\)/.exec(hw.style.transform || '');
-    return m ? parseFloat(m[1]) : 0;
-  });
-  tween({ dur: 220, ease: 'backout',
-    update: e => { sorted.forEach(({ hw }, i) => { hw.style.transform = `rotate(${lerp(fromRot[i], 0, e)}deg)`; }); },
-    done: () => {
-      const fromZoom = S.currentZoom.fa;
-      US?.overlay?.remove();
-      S.segs = [{ units: S.fNum }];
-      S.folding = false; US = null;
-      renderSegs({ fromMargin: rootMargin, fromZoom, settleDelay: 80 });
-      thud('fa');
-    } });
-  document.removeEventListener('pointermove', onMove);
-  document.removeEventListener('pointerup', onUp);
-}
-
-function checkFSolved(opts) {
-  opts = opts || {};
-  const n = S.fNum;
-  if (!n || S.fDone.has(n)) return;
-  if (allFactors(n).every(f => S.fDisc.has(f))) {
-    S.fDone.add(n);
-    S.fDiscMap[n] = new Set(S.fDisc);
-    checkLvl();
-    saveState();
-    const numEl = $id('altar-numeral');
-    numEl.onclick = () => goToGrid();
-    const runVision = () => runAltarRoomSolvedVision({});
-    if (opts.deferVision) S._deferredRoomCelebration = runVision;
-    else runVision();
-  }
-}
-function checkLvl() {
-  const max = S.maxLevel * 12;
-  for (let i = 1; i <= max; i++) if (!S.fDone.has(i)) return;
-  S.maxLevel++;
-}
-
-// ════════════════════════════════════════
-// FACTOR TRAY (on the altar table)
-// ════════════════════════════════════════
-function renderFT() {
-  const tray = $id('ft');
-  tray.innerHTML = '';
-  const n = S.fNum;
-  if (!n) return;
-  const factors = allFactors(n);
-  const tts = fitTrinketSize(factors.length);
-  tray.style.setProperty('--tts', tts + 'px');
-  factors.forEach(f => {
-    const disc = S.fDisc.has(f);
-    const isIdentity = f === n;
-    let show = disc;
-    if (isIdentity && f !== 1) show = S.trayIdentityReady && (isPrime(n) || S.fDisc.has(f));
-    if (f === 1) {
-      const s = document.createElement('div');
-      s.className = 'fs glass-cube';
-      s.dataset.f = '1';
-      s.style.setProperty('--reflect-y', '52%');
-      const txt = document.createElement('div'); txt.className = 'n-mirror'; txt.textContent = '1';
-      txt.style.fontSize = Math.round(tts * 0.38) + 'px';
-      s.appendChild(txt);
-      tray.appendChild(s);
-      return;
-    }
-    if (!show) {
-      const s = document.createElement('div');
-      s.className = 'fs empty';
-      s.dataset.f = f;
-      tray.appendChild(s);
-      return;
-    }
-    if (isPrime(f)) {
-      const s = makeMirror(f, tts);
-      s.classList.add('fs');
-      s.dataset.f = f;
-      tray.appendChild(s);
-    } else {
-      const s = document.createElement('div');
-      s.className = 'fs fc';
-      s.dataset.f = f;
-      const txt = document.createElement('div'); txt.textContent = f;
-      txt.style.fontSize = Math.round(tts * 0.42) + 'px';
-      s.appendChild(txt);
-      tray.appendChild(s);
-    }
-  });
-}
-
-// ════════════════════════════════════════
-// BUILD ALTAR
-// ════════════════════════════════════════
-function enterBuild(n) {
-  syncCSSUnit();
-  layoutRoom('ba');
-  S.bNum = n; S.bStack = []; S.bProduct = 0; S.bAnimating = false;
-  const numEl = $id('build-numeral');
-  numEl.textContent = n;
-  numEl.classList.remove('solved', 'celebrate');
-  const isSolved = S.bDone.has(n);
-  if (isSolved) numEl.classList.add('solved');
-  numEl.onclick = isSolved ? () => goToGrid() : null;
-
-  const avail = availHeight('ba');
-  S.bZoom = Math.min(1, avail / (n * S.unitH));
-  setZoomImmediate('ba', S.bZoom);
-  positionBuildCeiling();
-
-  buildDex('build-dex-vp');
-  renderBuildTray(); renderBuildStage(); renderBuildLedger(); setupBuildDexDrag();
-}
-
-function positionBuildCeiling() {
-  const ceil = $id('bceil');
-  if (!ceil || !S.bNum) return;
-  ceil.style.bottom = `calc(${obeliskBase('ba')}px + ${S.bNum * S.unitH * S.bZoom}px)`;
-  ceil.style.top = 'auto';
-}
-
-function renderBuildStage() {
-  const stage = $id('bo');
-  stage.innerHTML = '';
-  stage.style.visibility = 'visible';
-  if (S.bProduct === 0) {
-    stage.classList.remove('obelisk-pillar', 'seg-array');
-    stage.style.width = S.unitW + 'px';
-    stage.style.marginLeft = `${-S.unitW / 2}px`;
-    return;
-  }
-  stage.classList.add('obelisk-pillar');
-  stage.classList.remove('seg-array');
-  const uH = S.unitH, uW = S.unitW, h = S.bProduct * uH;
-  const el = makeBlock(S.bProduct, uW, h);
-  el.classList.add('blk-pillar');
-  stage.style.width = uW + 'px';
-  stage.style.marginLeft = `${-uW / 2}px`;
-
-  if (S.bStack.length > 0) {
-    const prev = S.bStack[S.bStack.length - 1].prevProduct;
-    if (prev > 0) {
-      const zone = document.createElement('div');
-      zone.className = 'bundo-zone';
-      zone.style.top = (prev * uH) + 'px';
-      const mark = document.createElement('div'); mark.className = 'bundo-mark';
-      zone.appendChild(mark);
-      zone.addEventListener('pointerdown', e => { e.preventDefault(); undoBuild(); });
-      el.appendChild(zone);
-    }
-  }
-  stage.appendChild(el);
-}
-
-function renderBuildTray() {
-  const tray = $id('bt');
-  tray.innerHTML = '';
-  const n = S.bNum;
-  if (!n) return;
-  const expectedPrimes = getPrimeFactors(n);
-  const placedPrimes = S.bStack.filter(e => e.p !== 1).map(e => e.p);
-  const tts = fitTrinketSize(Math.max(4, expectedPrimes.length));
-  tray.style.setProperty('--tts', tts + 'px');
-
-  expectedPrimes.forEach((expectedP, i) => {
-    if (i < placedPrimes.length) {
-      const p = placedPrimes[i];
-      const s = makeMirror(p, tts);
-      s.classList.add('fs');
-      s.dataset.f = p;
-      if (i === placedPrimes.length - 1) {
-        s.classList.add('last');
-        s.style.touchAction = 'none';
-        s.addEventListener('pointerdown', e => {
-          if (S.bAnimating) return;
-          e.preventDefault();
-          s.setPointerCapture(e.pointerId);
-          const startY = e.clientY; let removed = false;
-          const onMove = ev => { if (ev.clientY - startY > 20 && !removed) { removed = true; cleanup(); undoBuild(); } };
-          const onUp = () => cleanup();
-          const cleanup = () => { s.removeEventListener('pointermove', onMove); s.removeEventListener('pointerup', onUp); };
-          s.addEventListener('pointermove', onMove, { passive: false });
-          s.addEventListener('pointerup', onUp);
-        });
-      }
-      tray.appendChild(s);
-    } else {
-      const s = document.createElement('div');
-      s.className = 'fs empty';
-      tray.appendChild(s);
-    }
-  });
-}
-
-function renderBuildLedger() {
-  const led = $id('bl');
-  led.innerHTML = '';
-  if (S.bStack.length <= 1) return;
-  S.bStack.forEach((entry, i) => {
-    if (i > 0) { const x = document.createElement('span'); x.className = 'ledger-times'; x.textContent = '×'; led.appendChild(x); }
-    const t = document.createElement('div'); t.className = 'ledger-factor'; t.textContent = entry.p; led.appendChild(t);
-  });
-  const eq = document.createElement('span'); eq.className = 'ledger-eq'; eq.textContent = '='; led.appendChild(eq);
-  const prod = document.createElement('div'); prod.className = 'ledger-product'; prod.textContent = S.bProduct; led.appendChild(prod);
-}
-
-function setupBuildDexDrag() {
-  const vp = $id('build-dex-vp');
-  if (!vp) return;
-  vp.querySelectorAll('.dex-slot[data-n]').forEach(slot => {
-    const n = parseInt(slot.dataset.n);
-    if (!isPrime(n) || !S.primeDex.has(n)) return;
-    const trinket = slot.querySelector('.mirror-trinket');
-    if (!trinket) return;
-    trinket.style.touchAction = 'none';
-    trinket.style.cursor = 'grab';
-    trinket.addEventListener('pointerdown', e => {
-      if (S.bAnimating) return;
-      e.preventDefault(); e.stopPropagation();
-      trinket.setPointerCapture(e.pointerId);
-      startBuildDrag(e, n, trinket);
-    }, { passive: false });
-  });
-}
-
-function startBuildDrag(e, p, sourceEl) {
-  const size = 44;
-  const dexRect = $id('build-dex-container').getBoundingClientRect();
-  const drag = makeMirror(p, size);
-  drag.classList.add('drag-ghost');
-  drag.style.left = (e.clientX - size / 2) + 'px';
-  drag.style.top = (e.clientY - size / 2) + 'px';
-  document.body.appendChild(drag);
-  sourceEl.style.opacity = '0.35';
-  const onMove = ev => {
-    drag.style.left = (ev.clientX - size / 2) + 'px';
-    drag.style.top = (ev.clientY - size / 2) + 'px';
-  };
-  const onUp = ev => {
-    sourceEl.removeEventListener('pointermove', onMove);
-    sourceEl.removeEventListener('pointerup', onUp);
-    sourceEl.removeEventListener('pointercancel', onUp);
-    sourceEl.style.opacity = '';
-    drag.remove();
-    if (ev.clientY < dexRect.top - 10) placeBuildPrime(p);
-  };
-  sourceEl.addEventListener('pointermove', onMove, { passive: true });
-  sourceEl.addEventListener('pointerup', onUp);
-  sourceEl.addEventListener('pointercancel', onUp);
-}
-
-function triggerShatter(rectElement, contactY) {
-  haptic([60, 30, 60, 20, 80]);
-  const rect = rectElement.getBoundingClientRect();
-  const cx = rect.left + rect.width / 2;
-  const cy = contactY != null ? contactY : rect.top;
-  const spawn = (cls, w, h, spread, dur) => {
-    const piece = document.createElement('div');
-    piece.className = 'shatter-piece ' + cls;
-    const dx = (Math.random() - 0.5) * spread * 2;
-    const dy = -(Math.random() * spread * 0.6) + (Math.random() - 0.5) * spread * 0.8;
-    piece.style.cssText = `width:${w}px;height:${h}px;left:${cx + ((Math.random() - 0.5) * rect.width * 0.4)}px;top:${cy + ((Math.random() - 0.5) * 12)}px;--tx:translate(${dx}px,${dy}px);--rot:${(Math.random() - 0.5) * 720}deg;animation:shatterFly ${dur}s ease-out forwards;position:fixed;`;
-    document.body.appendChild(piece);
-    setTimeout(() => piece.remove(), dur * 1000 + 50);
-  };
-  for (let i = 0; i < 8; i++) spawn('shard', Math.random() * 8 + 3, Math.random() * 12 + 4, 250, 0.5 + Math.random() * 0.3);
-  for (let i = 0; i < 12; i++) spawn('spark', Math.random() * 5 + 2, Math.random() * 5 + 2, 300, 0.4 + Math.random() * 0.4);
-  for (let i = 0; i < 18; i++) spawn('ember', Math.random() * 3 + 1, Math.random() * 3 + 1, 350, 0.3 + Math.random() * 0.5);
-  const flash = document.createElement('div');
-  flash.style.cssText = `position:fixed;left:${cx - 40}px;top:${cy - 40}px;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,0.9) 0%,rgba(255,200,80,0.6) 30%,rgba(255,100,20,0.3) 60%,transparent 80%);pointer-events:none;z-index:8600;opacity:1;transition:all 0.3s ease-out;`;
-  document.body.appendChild(flash);
-  requestAnimationFrame(() => { flash.style.transform = 'scale(3)'; flash.style.opacity = '0'; });
-  setTimeout(() => flash.remove(), 350);
-}
-
-function placeBuildPrime(p) {
-  if (S.bAnimating) return;
-  const n = S.bNum, prevProduct = S.bProduct, newProduct = prevProduct === 0 ? p : prevProduct * p;
-  S.bStack.push({ p, prevProduct });
-  S.bProduct = newProduct;
-  S.bAnimating = true;
-  renderBuildTray(); renderBuildLedger();
-
-  if (prevProduct === 0) {
-    if (newProduct > n) {
-      animateBuildFirstPrimeOvershoot(p, n, () => {
-        S.bStack.pop(); S.bProduct = 0; S.bAnimating = false;
-        renderBuildTray(); renderBuildStage(); renderBuildLedger();
-      });
-    } else {
-      animateBuildFirstPrime(p, n, () => {
-        S.bAnimating = false;
-        renderBuildTray(); renderBuildStage(); renderBuildLedger();
-        if (newProduct === n) checkBuildSolved();
-      });
-    }
-  } else if (newProduct > n) {
-    animateBuildOvershoot(prevProduct, p, newProduct, n, () => {
-      S.bStack.pop(); S.bProduct = prevProduct; S.bAnimating = false;
-      renderBuildTray(); renderBuildStage(); renderBuildLedger();
-    });
-  } else {
-    animateBuildHinge(prevProduct, p, newProduct, n, () => {
-      S.bAnimating = false;
-      renderBuildTray(); renderBuildStage(); renderBuildLedger();
-      if (newProduct === n) checkBuildSolved();
-    });
-  }
-}
-
-/* First mirror: count out p glass units, flash-fuse into the prime monolith. */
-function animateBuildFirstPrime(p, target, onComplete) {
-  const stage = $id('bo');
-  const uH = S.unitH, uW = S.unitW;
-  stage.innerHTML = '';
-  stage.style.width = uW + 'px';
-  stage.style.marginLeft = `${-uW / 2}px`;
-  stage.style.visibility = 'visible';
-  stage.classList.add('obelisk-pillar');
-
-  const blocks = [];
-  for (let i = 0; i < p; i++) {
-    const blk = makeBlock(1, uW, uH, false, false);
-    applyGlassReflectY(blk, i, p);
-    blk.style.position = 'absolute';
-    blk.style.bottom = `${i * uH}px`;
-    blk.style.left = '0';
-    blk.style.transform = 'scale(0)';
-    stage.appendChild(blk);
-    blocks.push(blk);
-  }
-  haptic(15);
-  blocks.forEach((blk, i) => {
-    tween({ delay: i * 160, dur: 480, ease: 'backout',
-      update: e => { blk.style.transform = `scale(${e})`; },
-      done: i === p - 1 ? () => {
-        const flash = document.createElement('div');
-        flash.style.cssText = `position:absolute; bottom:0; left:0; width:${uW}px; height:${p * uH}px; z-index:100; opacity:0; border-radius:4px; pointer-events:none; background:#FF8C00; box-shadow:0 0 60px 20px rgba(255,215,0,0.8);`;
-        stage.appendChild(flash);
-        haptic([40, 60]);
-        tween({ dur: 320, ease: 'p2inout',
-          update: e => { flash.style.opacity = String(Math.sin(e * Math.PI)); },
-          done: () => { flash.remove(); onComplete(); } });
-      } : null });
-  });
-}
-
-/* First mirror too tall: units stack until one hits the ceiling — shatter, revert. */
-function animateBuildFirstPrimeOvershoot(p, target, onRevert) {
-  const stage = $id('bo');
-  const uH = S.unitH, uW = S.unitW;
-  stage.innerHTML = '';
-  stage.style.width = uW + 'px';
-  stage.style.marginLeft = `${-uW / 2}px`;
-  stage.style.visibility = 'visible';
-
-  const hitIndex = target; /* 0-based cube index that pierces the ceiling */
-  const blocks = [];
-  for (let i = 0; i <= Math.min(hitIndex, p - 1); i++) {
-    const blk = makeBlock(1, uW, uH, false, false);
-    applyGlassReflectY(blk, i, p);
-    blk.style.position = 'absolute';
-    blk.style.bottom = `${i * uH}px`;
-    blk.style.left = '0';
-    blk.style.transform = 'scale(0)';
-    stage.appendChild(blk);
-    blocks.push(blk);
-  }
-  haptic(15);
-  blocks.forEach((blk, i) => {
-    const isHit = i === hitIndex;
-    tween({ delay: i * 160, dur: isHit ? 300 : 480, ease: isHit ? 'p2out' : 'backout',
-      update: e => { blk.style.transform = `scale(${e})`; },
-      done: isHit ? () => {
-        after(50, () => {
-          const ceilEl = $id('bceil');
-          const contactY = ceilEl ? ceilEl.getBoundingClientRect().top : undefined;
-          triggerShatter(stage, contactY);
-          after(400, () => { stage.innerHTML = ''; onRevert(); });
-        });
-      } : null });
-  });
-}
-
-/* Mirror multiplication: the stack sees itself p-1 more times.
-   Ghost reflections hinge up out of the stack, solidify, fuse. */
-function animateBuildHinge(prevH, p, finalH, target, cb) {
-  const stage = $id('bo');
-  const uH = S.unitH, uW = S.unitW, segH = prevH * uH;
-  stage.style.visibility = 'hidden';
-
-  const overlay = document.createElement('div');
-  overlay.className = 'anim-overlay';
-  overlay.style.marginLeft = `${-uW / 2}px`;
-  $id('bz').appendChild(overlay);
-
-  const isBaseComposite = !isPrime(prevH);
-  const base = makeAnimBlock(prevH, uW, segH, isBaseComposite ? 'blk-c' : 'blk-p');
-  base.style.position = 'absolute'; base.style.bottom = '0'; base.style.left = '0'; base.style.zIndex = '10';
-  overlay.appendChild(base);
-
-  /* the mirror activates: a sheen sweeps the existing stack */
-  const mf = document.createElement('div');
-  mf.className = 'mirror-flash';
-  base.appendChild(mf);
-  setTimeout(() => mf.remove(), 700);
-
-  const copies = p - 1, phaseDur = 620, pause = 160, leadIn = 320;
-  const arms = [];
-  for (let i = 0; i < copies; i++) {
-    const pivotBottom = (i + 1) * segH;
-    const hw = document.createElement('div');
-    hw.style.cssText = `position:absolute;bottom:${pivotBottom}px;left:0;width:${uW}px;height:0;transform-origin:50% 0%;transform:rotate(180deg);z-index:${5 - i};visibility:hidden;`;
-    const blk = makeAnimBlock(prevH, uW, segH, 'blk-p');
-    blk.classList.add('reflection');
-    blk.style.position = 'absolute'; blk.style.bottom = '0'; blk.style.left = '0';
-    hw.appendChild(blk);
-    overlay.appendChild(hw);
-    arms.push({ hw, blk });
-  }
-
-  arms.forEach(({ hw, blk }, i) => {
-    tween({ delay: leadIn + i * (phaseDur + pause), dur: phaseDur, ease: 'p2inout',
-      start: () => { hw.style.visibility = 'visible'; haptic(20); },
-      update: e => { hw.style.transform = `rotate(${180 * (1 - e)}deg)`; },
-      done: () => { blk.classList.remove('reflection'); haptic(12); } });
-  });
-
-  const allLandedTime = leadIn + copies * (phaseDur + pause) + 320;
-  after(allLandedTime, () => {
-    const totalH = finalH * uH;
-    const flash = document.createElement('div');
-    flash.style.cssText = `position:absolute; bottom:0; left:0; width:${uW}px; height:${totalH}px; z-index:100; opacity:0; border-radius:4px; pointer-events:none; background:#ffffff; box-shadow:0 0 50px 20px rgba(255,255,255,0.9);`;
-    overlay.appendChild(flash);
-    haptic([40, 60]);
-    tween({ dur: 320, ease: 'p2inout',
-      update: e => { flash.style.opacity = String(Math.sin(e * Math.PI)); },
-      done: () => {
-        overlay.remove();
-        stage.style.visibility = 'visible';
-        renderBuildStage();
-        thud('ba');
-        cb && cb();
-      } });
-  });
-}
-
-/* Multiplication overshoot: a reflection can't fit under the ceiling — partial hinge, shatter. */
-function animateBuildOvershoot(prevH, p, finalH, target, cb) {
-  const stage = $id('bo');
-  const uH = S.unitH, uW = S.unitW, segH = prevH * uH, ceilPx = target * uH;
-  stage.style.visibility = 'hidden';
-
-  const overlay = document.createElement('div');
-  overlay.className = 'anim-overlay';
-  overlay.style.marginLeft = `${-uW / 2}px`;
-  $id('bz').appendChild(overlay);
-
-  const isBaseComposite = !isPrime(prevH);
-  const base = makeAnimBlock(prevH, uW, segH, isBaseComposite ? 'blk-c' : 'blk-p');
-  base.style.position = 'absolute'; base.style.bottom = '0'; base.style.left = '0'; base.style.zIndex = '10';
-  overlay.appendChild(base);
-
-  const mf = document.createElement('div');
-  mf.className = 'mirror-flash';
-  base.appendChild(mf);
-  setTimeout(() => mf.remove(), 700);
-
-  const copies = p - 1, phaseDur = 620, pause = 160, leadIn = 320;
-  const arms = [];
-  for (let i = 0; i < copies; i++) {
-    const pivotBottom = (i + 1) * segH;
-    const hw = document.createElement('div');
-    hw.style.cssText = `position:absolute;bottom:${pivotBottom}px;left:0;width:${uW}px;height:0;transform-origin:50% 0%;transform:rotate(180deg);z-index:${5 - i};visibility:hidden;`;
-    const blk = makeAnimBlock(prevH, uW, segH, 'blk-p', false);
-    blk.classList.add('reflection');
-    blk.style.position = 'absolute'; blk.style.bottom = '0'; blk.style.left = '0';
-    hw.appendChild(blk);
-    overlay.appendChild(hw);
-    arms.push(hw);
-  }
-
-  /* find the reflection that strikes the ceiling */
-  let collisionArm = -1, collisionAngle = 0;
-  for (let i = 0; i < copies; i++) {
-    const pivotY = (i + 1) * segH;
-    const headroom = ceilPx - pivotY;
-    if (headroom >= segH) continue;
-    collisionAngle = Math.acos(clamp(headroom / segH, -1, 1)) * (180 / Math.PI);
-    collisionArm = i;
-    break;
-  }
-  const safeCount = collisionArm >= 0 ? collisionArm : copies;
-
-  for (let i = 0; i < safeCount; i++) {
-    tween({ delay: leadIn + i * (phaseDur + pause), dur: phaseDur, ease: 'p2inout',
-      start: () => { arms[i].style.visibility = 'visible'; haptic(20); },
-      update: e => { arms[i].style.transform = `rotate(${180 * (1 - e)}deg)`; } });
-  }
-
-  if (collisionArm >= 0) {
-    const fraction = (180 - collisionAngle) / 180;
-    const collisionDur = Math.max(140, Math.round(phaseDur * fraction));
-    tween({ delay: leadIn + collisionArm * (phaseDur + pause), dur: collisionDur, ease: 'p2inout',
-      start: () => { arms[collisionArm].style.visibility = 'visible'; haptic(20); },
-      update: e => { arms[collisionArm].style.transform = `rotate(${lerp(180, collisionAngle, e)}deg)`; },
-      done: () => {
-        after(30, () => {
-          arms.forEach(a => { a.style.display = 'none'; });
-          const ceilEl = $id('bceil');
-          const contactY = ceilEl ? ceilEl.getBoundingClientRect().top : undefined;
-          triggerShatter(overlay.getBoundingClientRect ? base : overlay, contactY);
-          after(400, () => { overlay.remove(); stage.style.visibility = 'visible'; cb && cb(); });
-        });
-      } });
-  }
-}
-
-function undoBuild() {
-  if (S.bAnimating || S.bStack.length === 0) return;
-  const entry = S.bStack[S.bStack.length - 1], p = entry.p, prevProduct = entry.prevProduct;
-  if (prevProduct === 0) {
-    S.bStack.pop(); S.bProduct = 0; haptic(20);
-    renderBuildTray(); renderBuildStage(); renderBuildLedger();
-    return;
-  }
-  S.bAnimating = true; haptic(20);
-  const stage = $id('bo');
-  const uW = S.unitW, segH = prevProduct * S.unitH;
-  stage.style.visibility = 'hidden';
-
-  const overlay = document.createElement('div');
-  overlay.className = 'anim-overlay';
-  overlay.style.marginLeft = `${-uW / 2}px`;
-  $id('bz').appendChild(overlay);
-
-  const wasBaseComposite = !isPrime(prevProduct) || (S.bStack.length > 2);
-  const base = makeAnimBlock(prevProduct, uW, segH, wasBaseComposite ? 'blk-c' : 'blk-p');
-  base.style.position = 'absolute'; base.style.bottom = '0'; base.style.left = '0';
-  overlay.appendChild(base);
-
-  const copies = p - 1, phaseDur = 350, pause = 60;
-  const arms = [];
-  for (let i = 0; i < copies; i++) {
-    const pivotBottom = (i + 1) * segH;
-    const hw = document.createElement('div');
-    hw.style.cssText = `position:absolute;bottom:${pivotBottom}px;left:0;width:${uW}px;height:0;transform-origin:50% 0%;transform:rotate(0deg);`;
-    const blk = makeAnimBlock(prevProduct, uW, segH, 'blk-p', false);
-    blk.style.position = 'absolute'; blk.style.bottom = '0'; blk.style.left = '0';
-    hw.appendChild(blk);
-    overlay.appendChild(hw);
-    arms.push(hw);
-  }
-  const reversedArms = [...arms].reverse();
-  reversedArms.forEach((hw, i) => {
-    tween({ delay: i * (phaseDur + pause), dur: phaseDur, ease: 'p2inout',
-      start: () => haptic(15),
-      update: e => {
-        hw.style.transform = `rotate(${180 * e}deg)`;
-        if (e > 0.6) hw.firstChild.classList.add('reflection');
-      } });
-  });
-  after(reversedArms.length * (phaseDur + pause) + 160, () => {
-    overlay.remove();
-    S.bStack.pop(); S.bProduct = prevProduct;
-    stage.style.visibility = 'visible';
-    S.bAnimating = false;
-    renderBuildTray(); renderBuildStage(); renderBuildLedger();
-  });
-}
-
-function checkBuildSolved() {
-  const n = S.bNum;
-  if (!n || S.bDone.has(n)) return;
-  S.bDone.add(n);
-  saveState();
-  const numEl = $id('build-numeral');
-  numEl.onclick = () => goToGrid();
-  after(300, () => {
-    showAffirm();
-    numEl.classList.add('celebrate');
-    haptic([20, 25, 20, 25, 40]);
-    after(1100, () => { numEl.classList.remove('celebrate'); numEl.classList.add('solved'); });
-  });
-}
-
-// ════════════════════════════════════════
-// RESIZE
-// ════════════════════════════════════════
-let _resizeTO = null;
-window.addEventListener('resize', () => {
-  clearTimeout(_resizeTO);
-  _resizeTO = setTimeout(() => {
-    ['fa', 'ba'].forEach(layoutRoom);
-    if (!$id('altar-screen').classList.contains('hidden') && S.fNum) {
-      const avail = availHeight('fa');
-      S.fZoom = Math.min(1, avail / (S.fNum * S.unitH));
-      if (!S.folding) renderSegs();
-      renderFT();
-    }
-    if (!$id('build-screen').classList.contains('hidden') && S.bNum) {
-      const avail = availHeight('ba');
-      S.bZoom = Math.min(1, avail / (S.bNum * S.unitH));
-      if (!S.bAnimating) { setZoomImmediate('ba', S.bZoom); renderBuildStage(); }
-      positionBuildCeiling();
-      renderBuildTray();
-    }
-  }, 120);
+$('gmt-factor').addEventListener('click', () => { S.gridMode = 'factor'; $('gmt-factor').classList.add('active'); $('gmt-build').classList.remove('active'); renderGrid(); });
+$('gmt-build').addEventListener('click', () => { S.gridMode = 'build'; $('gmt-build').classList.add('active'); $('gmt-factor').classList.remove('active'); renderGrid(); });
+$('home-btn').addEventListener('click', () => go('grid'));
+$('reset-btn').addEventListener('click', () => {
+  if (!confirm('Reset all Prime Altar progress?')) return;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  S.primeDex = new Set(); S.fDone = new Set([1]); S.bDone = new Set([1]); S.fDiscMap = {};
+  renderGrid();
 });
 
 // ════════════════════════════════════════
-// INIT
+// LOOP (60fps target: one scene pass + one tiny HUD pass; adaptive resolution)
 // ════════════════════════════════════════
-window.S = S; /* debug/testing handle */
-loadState();
-S.fDone.add(1);
-buildDex('altar-dex-vp');
-buildDex('grid-vp');
-layoutRoom('fa');
-layoutRoom('ba');
-const hasHistory = S.primeDex.size > 0 || S.fDone.size > 1 || S.bDone.size > 1;
-if (hasHistory) {
-  $id('altar-screen').classList.add('hidden');
-  $id('grid-screen').classList.remove('hidden');
-  renderGrid();
-  buildDex('grid-vp');
-} else {
-  requestAnimationFrame(() => { layoutRoom('fa'); enterAltar(12); });
+let last = performance.now(), elapsed = 0, ema = 16.7, slow = 0, fast = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!running || !room) { last = now; return; }
+  const raw = Math.max(0.0001, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, raw);
+  elapsed += dt;
+
+  // adaptive pixel ratio governor (never above DPR_MAX ≤ 2)
+  ema = ema * 0.92 + raw * 1000 * 0.08;
+  if (ema > 21) { if (++slow > 40 && dpr > 0.6) { dpr = Math.max(0.6, dpr * 0.85); slow = 0; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); } fast = 0; }
+  else if (ema < 14.5) { if (++fast > 240 && dpr < DPR_MAX) { dpr = Math.min(DPR_MAX, dpr * 1.1); fast = 0; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); } slow = 0; }
+  else { slow = 0; fast = 0; }
+
+  stepTweens(dt);
+  room.update(elapsed);
+  updaters.forEach((f) => f(dt, elapsed));
+  shatter.update(raw);
+  if (shelf) shelf.update(dt, elapsed);
+  watchObelisk();
+
+  camX = lerp(camX, camTargetX, 1 - Math.pow(0.002, dt));
+  shake *= Math.pow(0.02, dt);
+  const sh = shake > 0.002 ? shake : 0;
+  camera.position.set(camX + (Math.random() - 0.5) * sh, camInfo.camY + (Math.random() - 0.5) * sh, camInfo.camZ);
+
+  renderer.clear();
+  renderer.render(scene, camera);
+  renderer.clearDepth();
+  renderer.render(hudScene, hudCam);
 }
+
+// ════════════════════════════════════════
+// BOOT
+// ════════════════════════════════════════
+(async function boot() {
+  loadState(); S.fDone.add(1); S.bDone.add(1);
+  await loadFont();
+  buildModules();
+  resize();
+  room.stageAnchor.add(content);
+  // test/debug handle
+  window.__PA = { S, THREE, get ctx() { return ctx; }, get camera() { return camera; }, get room() { return room; }, get camInfo() { return camInfo; }, get hudInfo() { return hudInfo; },
+    go, enterFactor, enterBuild, placeBuildPrime, undoBuild, factorTap, worldToPx, get shelf() { return shelf; }, get shatter() { return shatter; }, get dpr() { return dpr; }, renderer, scene };
+  requestAnimationFrame(frame);
+  const hasHistory = S.primeDex.size > 0 || S.fDone.size > 1 || S.bDone.size > 1;
+  if (hasHistory) { $('grid-screen').classList.remove('hidden'); renderGrid(); }
+  else { $('home-btn').hidden = false; running = true; enterFactor(12).catch((e) => console.error(e)); }
+  window.__PA_READY = true;
+})();
 </script>
 </body>
 </html>
