@@ -187,6 +187,9 @@ export function mount(ctx) {
     #heights button:before{content:"";position:absolute;inset:6px 8px auto;height:3px;background:var(--color);border-radius:2px}
     #heights button[aria-pressed=true]{color:#16161a;box-shadow:0 0 0 1.5px var(--color),0 2px 5px #463f321c}
     :host(:not([active])) #heights,:host([moving]) #heights{display:none}
+    @media(min-width:720px) and (max-height:540px){
+      #heights{bottom:var(--garden-footer-clearance,30px);left:calc(50% + 90px)}
+    }
     @media(max-width:540px){
       .accessory .toolbar{gap:4px}.toolbar .move-grip,.toolbar .turn-grip{width:46px;height:46px}
       .toolbar .strip{gap:1px}.strip .put-away{margin:0}

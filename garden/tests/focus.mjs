@@ -1,0 +1,217 @@
+// Real dock launches, taps, drags, camera changes, resize and keyboard exits.
+// Use GARDEN_URL=file:///.../Tool-Garden.html for a network-disabled run.
+// With "roster", visit every dockable tool. An id runs just that entry.
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { catalog } from '../catalog.js';
+const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
+const base = new URL('../', import.meta.url);
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || undefined,
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+const sizes = process.env.WIDTH ? [[+process.env.WIDTH, +process.env.HEIGHT]] : [[1920, 1080], [390, 844], [844, 390]];
+const VOLUME = 'volume-space', BOARD = 'array-architect-3d', FRAME = 'ten-frame';
+const filter = process.argv.slice(2);
+const snapshot = (v) => v.tools.map(({ id, seat, state, position, yaw, scale }) => ({ id, seat, state, position, yaw, scale }));
+let failures = 0;
+
+async function run(width, height, touch) {
+  const mode = touch ? 'touch' : 'mouse';
+  const label = mode + '-' + width + 'x' + height;
+  const page = await browser.newPage({
+    viewport: { width, height }, hasTouch: touch, isMobile: touch,
+    reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce', offline: !!process.env.GARDEN_URL,
+  });
+  page.setDefaultTimeout(20000);
+  const cdp = await page.context().newCDPSession(page);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message.slice(0, 250)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 250)); });
+  if (!process.env.GARDEN_URL) await page.route('**/*', async (route) => {
+    const u = new URL(route.request().url());
+    if (u.origin !== 'http://garden.test') return route.abort();
+    const file = new URL(u.pathname.slice(1) || 'index.html', base);
+    assert.ok(file.href.startsWith(base.href));
+    await route.fulfill({ path: fileURLToPath(file) });
+  });
+  const view = () => page.evaluate(() => garden.inspect());
+  const tool = async (id) => (await view()).tools.find((t) => t.id === id);
+  const docks = () => page.evaluate(() => garden.docks());
+  const camera = () => page.evaluate(() => garden.room().camera);
+  const point = (id, ...p) => page.evaluate(([id, p]) => garden.point(id, ...p), [id, p]);
+  const next = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))));
+  const shot = async (name) => {
+    if (process.env.OUTPUT) await page.screenshot({ path: resolve(process.env.OUTPUT, label + '-' + name + '.png') });
+  };
+  const press = (s) => touch ? page.locator(s).tap() : page.locator(s).click();
+  const tap = ({ x, y }) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  const fingers = (type, points) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: points.map(({ x, y }, i) => ({ x, y, id: i + 1 })),
+  });
+  async function drag(a, b) {
+    if (touch) {
+      await fingers('touchStart', [a]);
+      for (let i = 1; i <= 6; i++)
+        await fingers('touchMove', [{ x: a.x + (b.x - a.x) * i / 6, y: a.y + (b.y - a.y) * i / 6 }]);
+      await fingers('touchEnd', []);
+    } else {
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y, { steps: 6 });
+      await page.mouse.up();
+    }
+    await next();
+  }
+  async function choose(id, out = true) {
+    if (await page.locator('#picker').isHidden()) await page.keyboard.press('g');
+    await press('#picker button[data-id="' + id + '"]');
+    await page.waitForFunction(([id, out]) => {
+      const t = garden.inspect().tools.find((t) => t.id === id);
+      return out ? t && !t.moving : !t;
+    }, [id, out]);
+    await next();
+  }
+  async function launch(id) {
+    const slot = (await docks()).slots[0];
+    assert.equal(slot.tool, null);
+    await tap(await page.evaluate((p) => garden.world(...p), slot.pos));
+    await page.locator('#picker').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#picker').getAttribute('aria-label'), 'Choose a tool for this dock');
+    await choose(id);
+    assert.equal((await tool(id)).seat, 0);
+    assert.equal((await view()).focused, null, 'launch itself is not a second tap');
+  }
+  async function finished(id) {
+    await page.waitForFunction((id) => garden.inspect().focused === id, id);
+    await next();
+    if (process.env.MOTION) await page.waitForTimeout(250);
+  }
+  async function checkFit(id) {
+    const rect = (await tool(id)).rect;
+    const { width: w, height: h } = page.viewportSize();
+    assert.ok(rect.l >= 0 && rect.r <= w && rect.top >= 0 && rect.b <= h, id + ' clipped ' + JSON.stringify(rect));
+    assert.ok(Math.max(rect.w / w, rect.h / h) >= 0.57, id + ' too small ' + JSON.stringify(rect));
+    assert.ok(Math.abs(rect.x - w / 2) < w * 0.16 && Math.abs(rect.y - h / 2) < h * 0.21, id + ' off centre ' + JSON.stringify(rect));
+    const button = await page.locator('#focusDone').boundingBox();
+    assert.ok(button.x <= 20 && button.y <= 20 && button.width >= 86 && button.height >= 48);
+    const boxes = await page.locator('[focused] :is(.accessory,.under,.slate):visible').evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect().toJSON()));
+    for (const r of boxes) {
+      assert.ok(r.left >= -1 && r.right <= w + 1 && r.top >= -1 && r.bottom <= h + 1, 'clipped control ' + JSON.stringify(r));
+      assert.ok(r.left >= button.x + button.width || r.top >= button.y + button.height, 'covered Done');
+    }
+  }
+  async function open(id, target) {
+    const before = await view();
+    const hardware = await camera();
+    const pads = await docks();
+    await tap(target);
+    await finished(id);
+    const after = await view();
+    assert.equal(after.active, id);
+    assert.notDeepEqual(after.camera, before.camera);
+    assert.deepEqual(snapshot(after), snapshot(before), 'entry changed a tool');
+    assert.deepEqual(after.tools.filter((t) => t.visible).map((t) => t.id), [id]);
+    assert.equal((await docks()).visible, false);
+    assert.equal(hardware, await camera());
+    assert.equal(await page.locator('canvas').count(), 1);
+    assert.equal(await page.locator('iframe').count(), 0);
+    assert.equal(await page.locator('#docks:visible,#finish:visible,.move-grip:visible,.turn-grip:visible,.seat-dock:visible,.put-away:visible').count(), 0);
+    await shot(id);
+    await checkFit(id);
+    return async (escape = false) => {
+      const edited = await view();
+      if (escape) await page.keyboard.press('Escape');
+      else await press('#focusDone');
+      await finished(null);
+      const back = await view();
+      assert.deepEqual(back.camera, before.camera, 'camera was not restored exactly');
+      assert.equal(back.active, before.active, 'previous selection');
+      assert.deepEqual(snapshot(back), snapshot(edited), 'exit lost an edit or moved a tool');
+      assert.deepEqual(await docks(), pads);
+      assert.equal(hardware, await camera());
+      assert.ok(back.tools.every((t) => t.visible));
+      assert.ok(await page.locator('#focusDone').isHidden());
+    };
+  }
+  try {
+    await page.goto((process.env.GARDEN_URL || 'http://garden.test/') + '?test');
+    await page.waitForFunction(() => !!window.garden);
+    await press('#dockToggle');
+    if (filter.length) {
+      const entries = catalog.filter((t) => t.dockable && (filter.includes('roster') || filter.includes(t.id)));
+      assert.ok(entries.length);
+      for (const { id } of entries) {
+        await launch(id);
+        await page.keyboard.press('Escape');
+        await next();
+        const t = await tool(id);
+        const p = id === VOLUME || id === 'number-line' ? t.targets.x :
+          id === 'exponent-understander' ? await point(id, 0, 0, 0) :
+          { x: t.rect.x, y: Math.max(4, t.rect.y) };
+        const close = await open(id, p);
+        await close();
+        await choose(id, false);
+        console.log('PASS', label, id);
+      }
+    } else {
+      await launch(VOLUME);
+      const stable = (await view()).camera;
+      await drag((await tool(VOLUME)).targets.x, await point(VOLUME, 7, -0.22, 0.25));
+      assert.equal((await tool(VOLUME)).state.n, 7, 'docked bead did not drag');
+      assert.equal((await view()).focused, null);
+      assert.deepEqual((await view()).camera, stable);
+      await choose(FRAME);
+      const other = await tool(FRAME);
+      await shot('before');
+      const close = await open(VOLUME, (await tool(VOLUME)).targets.x);
+      await page.keyboard.press('g');
+      await tap({ x: width - 3, y: height - 3 });
+      assert.ok(await page.locator('#picker').isHidden());
+      assert.equal((await view()).active, VOLUME);
+      await drag((await tool(VOLUME)).targets.x, await point(VOLUME, 9, -0.22, 0.25));
+      assert.equal((await tool(VOLUME)).state.n, 9, 'drag whilst focused');
+      const size = width > height ? { width: 390, height: 844 } : { width: 844, height: 390 };
+      await page.setViewportSize(size);
+      await next();
+      await checkFit(VOLUME);
+      await page.setViewportSize({ width, height });
+      await next();
+      const eye = (await view()).camera;
+      await drag({ x: 6, y: height - 15 }, { x: 89, y: height - 23 });
+      assert.notDeepEqual((await view()).camera, eye, 'orbit whilst focused');
+      await close();
+      assert.deepEqual((await tool(FRAME)).state, other.state);
+      await shot('returned');
+      await choose(FRAME, false);
+      await choose(VOLUME, false);
+      await launch(BOARD);
+      await page.keyboard.press('Escape');
+      await next();
+      const cell = () => point(BOARD, 3.5, -8.5, 0);
+      const back = await open(BOARD, await cell());
+      await tap(await cell());
+      const math = (await tool(BOARD)).state;
+      assert.deepEqual([math.x, math.y], [4, 8]);
+      await back(true);
+      assert.equal((await view()).active, null);
+      assert.deepEqual((await tool(BOARD)).state, math);
+      console.log('PASS', label, 'dock, drag, Focus, resize, other tool, edit, Done, Escape, exact camera');
+    }
+    assert.deepEqual(errors, []);
+  } catch (e) {
+    failures++;
+    console.error('FAIL', label, e.stack.slice(0, 850), errors.slice(0, 4));
+    const v = await view().catch(() => null);
+    console.log('room', v?.active, v?.focused, v?.tools.map((t) => [t.id, t.seat, t.rect]));
+    await shot('failed').catch(() => {});
+  } finally { await page.close(); }
+}
+try {
+  for (const [w, h] of sizes)
+    for (const touch of [false, true])
+      if (!process.env.ONLY || process.env.ONLY === (touch ? 'touch' : 'mouse')) await run(w, h, touch);
+} finally { await browser.close(); }
+process.exitCode = failures ? 1 : 0;

@@ -519,3 +519,18 @@ select {
     height: 40px;
   }
 }
+
+:host([focused]) :is(.move-grip, .turn-grip, .seat-dock, .put-away) {
+  display: none;
+}
+:host([focused]) .header-controls {
+  max-width: calc(100vw - 40px);
+}
+:host([focused]) .strip {
+  max-width: calc(100vw - 24px);
+}
+@media (min-width: 740px) and (max-height: 540px) {
+  :host([focused]) .accessory {
+    flex-direction: row;
+  }
+}

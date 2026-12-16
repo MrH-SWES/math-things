@@ -105,11 +105,11 @@ function sphere(v) {
 }
 const cameraOf = (v) => v.camera.slice(0, 3).concat(v.camera.slice(7));
 
-const mouse = (type, x, y, button = 'left', buttons = 0) =>
-  send('Input.dispatchMouseEvent', { type, x, y, button, buttons, clickCount: 1 });
+const mouse = (type, x, y, button = 'left', buttons = 0, modifiers = 0) =>
+  send('Input.dispatchMouseEvent', { type, x, y, button, buttons, modifiers, clickCount: 1 });
 const fingers = (type, pts) =>
   send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(({ x, y }, i) => ({ x, y, id: i + 1 })) });
-async function drag(a, b, button = 'left') {
+async function drag(a, b, button = 'left', modifiers = 0) {
   const steps = 8;
   if (touch) {
     await fingers('touchStart', [a]);
@@ -119,10 +119,10 @@ async function drag(a, b, button = 'left') {
   } else {
     const mask = button === 'right' ? 2 : 1;
     await mouse('mouseMoved', a.x, a.y);
-    await mouse('mousePressed', a.x, a.y, button, mask);
+    await mouse('mousePressed', a.x, a.y, button, mask, modifiers);
     for (let i = 1; i <= steps; i++)
-      await mouse('mouseMoved', a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, button, mask);
-    await mouse('mouseReleased', b.x, b.y, button, 0);
+      await mouse('mouseMoved', a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, button, mask, modifiers);
+    await mouse('mouseReleased', b.x, b.y, button, 0, modifiers);
   }
   await sleep(700); // let damping settle
 }
@@ -170,64 +170,71 @@ const shot = async (name) => {
 };
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b} (±${tol})`);
 
+async function panFloor(a, b, modifiers = 0) {
+  if (!touch) return drag(a, b, modifiers ? 'left' : 'right', modifiers);
+  return twoFingers((f) => [0, -44].map((dy) => ({ x: a.x + f * (b.x - a.x), y: a.y + dy + f * (b.y - a.y) })));
+}
 async function panVsOrbit() {
   await summon(ids.volume);
   const before = await view();
   assert.equal(before.active, ids.volume);
   const s0 = sphere(before);
-  // One finger / primary button on empty floor pans.
-  await drag({ x: W * 0.12, y: H * 0.8 }, { x: W * 0.3, y: H * 0.72 });
-  const panned = await view();
-  const s1 = sphere(panned);
-  assert.ok(Math.hypot(...s1.target.map((n, i) => n - s0.target[i])) > 0.5, 'drag did not pan');
-  near(s1.r, s0.r, s0.r * 0.01, 'pan distance');
-  near(s1.az, s0.az, 0.01, 'pan azimuth');
-  near(s1.el, s0.el, 0.01, 'pan elevation');
-  assert.equal(panned.active, ids.volume, 'a drag hid the controls');
-  assert.equal(await ev(`document.querySelector('#picker').hidden`), true, 'a drag opened the picker');
-  assert.deepEqual(panned.tools[0].state, before.tools[0].state);
+  const a = { x: W * 0.09, y: H * 0.78 }, b = { x: W * 0.22, y: H * 0.74 };
+  await drag(a, b);
+  // End the previous orbit's inertia before sampling its heading. Rendering
+  // 700 ms on a software GPU may cover only a handful of damping frames.
+  for (const key of ['g', 'Escape']) {
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key });
+  }
+  const s1 = sphere(await view());
+  assert.ok(Math.abs(s1.az - s0.az) > 0.05, 'primary drag did not orbit');
+  assert.deepEqual(s1.target, s0.target, 'orbit moved the target');
+  near(s1.r, s0.r, 1e-6, 'orbit keeps distance');
+  const checkPan = async (prev, label) => {
+    const v = await view(), s = sphere(v);
+    assert.ok(Math.hypot(...s.target.map((n, i) => n - prev.target[i])) > 0.5, label + ' did not pan');
+    near(s.r, prev.r, 1e-6, label + ' distance');
+    near(s.az, prev.az, 1e-6, label + ' azimuth');
+    near(s.el, prev.el, 1e-6, label + ' elevation');
+    assert.equal(v.active, ids.volume, 'a drag hid the controls');
+    assert.equal(await ev('document.querySelector("#picker").hidden'), true, 'a drag opened the picker');
+    assert.deepEqual(v.tools[0].state, before.tools[0].state);
+    return s;
+  };
+  await panFloor(a, b);
+  const s2 = await checkPan(s1, touch ? 'two fingers' : 'right-drag');
   if (touch) {
-    // Two fingers travelling together orbit.
-    const together = (f) => [
-      { x: W * 0.3 + f * W * 0.18, y: H * 0.8 },
-      { x: W * 0.3 + 70 + f * W * 0.18, y: H * 0.8 },
-    ];
-    await twoFingers(together);
-    const s2 = sphere(await view());
-    assert.ok(Math.abs(s2.az - s1.az) > 0.05, 'two fingers together did not orbit');
-    near(s2.r, s1.r, 1e-6, 'orbit keeps distance');
-    // Start slowly, then accelerate with a small span change. Individual
-    // pointer events for a single frame arrive at different times.
+    // A slow start and uneven travel should not be mistaken for a pinch.
+    // Keep the pair clear of the Docks bar on a landscape phone.
     await twoFingers((f) => [
-      { x: W * 0.32 + (f === 0.125 ? 1.5 : f * 56), y: H * 0.86 - f * 16 },
-      { x: W * 0.32 + 70 + (f === 0.125 ? 1.5 : f * 63), y: H * 0.86 - f * 13 },
+      { x: W * 0.09 + (f === 0.125 ? 1.5 : f * 56), y: H * 0.79 - f * 16 },
+      { x: W * 0.09 + 70 + (f === 0.125 ? 1.5 : f * 63), y: H * 0.79 - f * 13 },
     ]);
-    const orbited = sphere(await view());
-    assert.ok(Math.abs(orbited.az - s2.az) > 0.05, 'uneven orbit did not turn');
-    near(orbited.r, s2.r, 1e-6, 'uneven orbit keeps distance');
+    const panned = await checkPan(s2, 'uneven pair');
     // A pinch zooms and does not orbit.
     const pinch = (f) => [
-      { x: W / 2 - 40 - f * 60, y: H * 0.8 },
-      { x: W / 2 + 40 + f * 60, y: H * 0.8 },
+      { x: W / 2 - 40 - f * 60, y: H * 0.7 },
+      { x: W / 2 + 40 + f * 60, y: H * 0.7 },
     ];
     await twoFingers(pinch);
     const s3 = sphere(await view());
-    assert.ok(s3.r < orbited.r * 0.9, `pinch did not zoom in (${orbited.r} → ${s3.r})`);
-    near(s3.az, orbited.az, 1e-6, 'pinch azimuth');
-    near(s3.el, orbited.el, 1e-6, 'pinch elevation');
+    assert.ok(s3.r < panned.r * 0.9, `pinch did not zoom in (${panned.r} → ${s3.r})`);
+    near(s3.az, panned.az, 1e-6, 'pinch azimuth');
+    near(s3.el, panned.el, 1e-6, 'pinch elevation');
     await twoFingers((f) => [
-      { x: W / 2 - 95, y: H * 0.8 },
-      { x: W / 2 + 95 - f * 80, y: H * 0.8 },
+      { x: W / 2 - 95, y: H * 0.7 },
+      { x: W / 2 + 95 - f * 80, y: H * 0.7 },
     ]);
     const s4 = sphere(await view());
     assert.ok(s4.r > s3.r * 1.1, 'pinch with a stationary finger did not zoom out');
     near(s4.az, s3.az, 1e-6, 'anchored pinch azimuth');
     near(s4.el, s3.el, 1e-6, 'anchored pinch elevation');
   } else {
-    await drag({ x: W * 0.12, y: H * 0.8 }, { x: W * 0.3, y: H * 0.78 }, 'right');
-    const s2 = sphere(await view());
-    assert.ok(Math.abs(s2.az - s1.az) > 0.05, 'right-drag did not orbit');
-    near(s2.r, s1.r, 1e-6, 'right-drag distance');
+    await panFloor(b, a, 8);
+    const shifted = await checkPan(s2, 'shift-drag');
+    await panFloor(a, b, 2);
+    await checkPan(shifted, 'ctrl-drag');
   }
   // A real tap on bare floor still hides the controls.
   await tap(5, H - 5);
@@ -276,9 +283,12 @@ async function moveTurnRecall() {
   assert.deepEqual(cameraOf(v), cam, 'moving moved the camera');
   // Park and recall: heading, position and math come back.
   const savedMath = (await tool(ids.array)).state;
+  await shot('before-park');
   const put = await ev(
     `JSON.stringify(document.querySelector('[data-tool="${ids.array}"]').shadowRoot.querySelector('.put-away').getBoundingClientRect())`,
   );
+  const putPoint = centre(JSON.parse(put));
+  assert.equal(await ev(`document.querySelector('[data-tool="${ids.array}"]').shadowRoot.elementFromPoint(${putPoint.x}, ${putPoint.y})?.closest('button')?.className`), 'put-away', 'put-away is covered at ' + put);
   await tap(...Object.values(centre(JSON.parse(put))).slice(0, 2));
   for (let i = 0; i < 30 && (await tool(ids.array)); i++) await sleep(100);
   assert.equal(await tool(ids.array), undefined, 'tool was not parked');
@@ -300,7 +310,7 @@ async function moveTurnRecall() {
   await summon(ids.volume);
   assert.equal((await view()).tools.length, 0);
   for (let i = 0; i < 2; i++)
-    await drag({ x: W * 0.06, y: H * 0.9 }, { x: W * 0.94, y: H * 0.9 });
+    await panFloor({ x: W * 0.06, y: H * 0.9 }, { x: W * 0.94, y: H * 0.9 });
   await tap(5, H - 5);
   const panned = cameraOf(await view());
   await summon(ids.array);
@@ -356,12 +366,7 @@ async function boards() {
   }
   // World-anchored: orbiting and zooming do not carry a board along.
   const before = v.tools.map((t) => [t.position, t.yaw, t.extent]);
-  if (touch) {
-    await twoFingers((f) => [
-      { x: W * 0.3 + f * 60, y: H * 0.9 },
-      { x: W * 0.3 + 70 + f * 60, y: H * 0.9 },
-    ]);
-  } else await drag({ x: W * 0.1, y: H * 0.9 }, { x: W * 0.2, y: H * 0.88 }, 'right');
+  await drag({ x: W * 0.1, y: H * 0.9 }, { x: W * 0.1 + Math.min(W * 0.1, 62), y: H * 0.88 });
   const after = await view();
   assert.notEqual(sphere(after).az, cam.az, 'camera did not orbit');
   assert.deepEqual(after.tools.map((t) => [t.position, t.yaw, t.extent]), before, 'a board tracked the camera');
@@ -386,7 +391,7 @@ const suites = [
   ['boards', boards],
 ];
 const only = process.argv.slice(2).filter((arg) => arg !== '--offline');
-const layouts = [
+const layouts = process.env.WIDTH ? [['custom', +process.env.WIDTH, +process.env.HEIGHT, !!process.env.TOUCH]] : [
   ['landscape', 1366, 768, false],
   ['portrait', 390, 844, true],
   ['landscape-touch', 844, 390, true],

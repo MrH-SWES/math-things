@@ -1,6 +1,6 @@
 // The shared camera's focus and clip rules, for any tool that wants the room to look
 // at one thing at its own magnitude. Pure math plus two small camera writes.
-import { MathUtils } from 'three';
+import { MathUtils, Vector3 } from 'three';
 
 // Distance from a perspective camera at which a sphere of this radius fills the narrower field.
 export function frameDistance(radius, fovDeg, aspect, margin = 1.3) {
@@ -32,12 +32,105 @@ export function focusCamera(camera, controls, center, radius, baseMin = controls
   return { distance: d, target: center.clone(), position: camera.position.clone() };
 }
 
-export const takePose = (camera, controls) => ({ position: camera.position.clone(), target: controls.target.clone() });
+export const takePose = (camera, controls) => ({
+  position: camera.position.clone(),
+  quaternion: camera.quaternion.clone(),
+  target: controls.target.clone(),
+  minDistance: controls.minDistance,
+  maxDistance: controls.maxDistance,
+});
 
-export function restorePose(camera, controls, pose, baseMin) {
+export function restorePose(camera, controls, pose, baseMin = pose.minDistance) {
+  controls.settle?.();
   controls.minDistance = baseMin;
+  controls.maxDistance = pose.maxDistance;
   controls.target.copy(pose.target);
   camera.position.copy(pose.position);
-  controls.settle?.();
-  controls.update();
+  // OrbitControls.update() would convert the saved numbers to spherical
+  // coordinates and back. Keep the original pose bit for bit.
+  camera.quaternion.copy(pose.quaternion);
+  camera.updateMatrixWorld();
+}
+
+// Leave the tool in its seat. Look squarely at a board, down at a tray,
+// or obliquely across a solid so its depth and handles remain visible.
+export function frameDocked(camera, controls, tool, area) {
+  const solid = ['volume-space', 'exponent-understander'].includes(tool.id);
+  const az = tool.root.rotation.z - (solid ? Math.PI / 7 : 0);
+  const el = tool.board ? 0.02 : solid ? 0.66 : Math.PI / 2 - tool.tilt - 0.19;
+  const eye = new Vector3(Math.sin(az) * Math.cos(el), -Math.cos(az) * Math.cos(el), Math.sin(el));
+  const right = new Vector3(Math.cos(az), Math.sin(az), 0);
+  const up = new Vector3().crossVectors(eye, right);
+  const box = tool.api.bounds();
+  const center = tool.group.localToWorld(box.getCenter(new Vector3()));
+  const corners = [];
+  for (let i = 0; i < 8; i++) {
+    const p = new Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+    p.applyMatrix4(tool.group.matrixWorld).sub(center);
+    corners.push({ x: p.dot(right), y: p.dot(up), z: p.dot(eye) });
+  }
+
+  // In camera space each corner at depth z must project between slopes
+  // lo and hi. Intersect the possible offsets for all eight corners.
+  // A bounding sphere would leave a long ruler tiny on a wide screen.
+  const focal = innerHeight / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
+  function axis(key, min, max) {
+    const lo = min / focal, hi = max / focal;
+    const a = Math.max(...corners.map((p) => p[key] + hi * p.z));
+    const b = Math.min(...corners.map((p) => p[key] + lo * p.z));
+    return { distance: (a - b) / (hi - lo), offset: (d) => MathUtils.clamp(0, a - hi * d, b - lo * d) };
+  }
+  const x = axis('x', area.left - innerWidth / 2, area.right - innerWidth / 2);
+  const y = axis('y', innerHeight / 2 - area.bottom, innerHeight / 2 - area.top);
+  const d = Math.max(x.distance, y.distance, controls.minDistance);
+  controls.settle();
+  controls.target.copy(center).addScaledVector(right, x.offset(d)).addScaledVector(up, y.offset(d));
+  camera.position.copy(controls.target).addScaledVector(eye, d);
+  camera.lookAt(controls.target);
+  camera.updateMatrixWorld();
+}
+
+// Reserve the actual CSS-sized controls before framing. A phone may need
+// a second row below Done or the written record below the work surface.
+export function focusLayout(tool, frame) {
+  const { left, right, top, bottom, width, height } = frame.getBoundingClientRect();
+  const done = frame.firstElementChild.getBoundingClientRect();
+  const { accessory, under, record } = tool;
+  const gap = 10;
+  const pad = MathUtils.clamp(width * 0.015, 5, 18);
+  function place(el, start, y, scale) {
+    el.style.left = start + 'px';
+    el.style.top = y + 'px';
+    el.style.scale = scale;
+  }
+  const s = Math.min(1, width / (accessory.offsetWidth || 1));
+  const w = accessory.offsetWidth * s;
+  const row = done.right + gap + w <= right;
+  const ax = Math.max(row ? done.right + gap : left, left + (width - w) / 2);
+  const ay = row ? top : done.bottom + gap;
+  place(accessory, ax, ay, s);
+  const end = Math.max(done.bottom, ay + accessory.offsetHeight * s);
+
+  const u = Math.min(1, width / (under.offsetWidth || 1));
+  const base = bottom - under.offsetHeight * u;
+  place(under, left + (width - under.offsetWidth * u) / 2, base, u);
+  const area = { left: left + pad, right: right - pad, top: end + gap, bottom: base - gap };
+  if (record) {
+    const beside = width > height;
+    record.style.maxHeight = Math.max(40, beside ? base - end - 2 * gap : height * 0.29) + 'px';
+    const rw = record.offsetWidth, rh = record.offsetHeight;
+    if (rw && rh) {
+      if (beside) {
+        place(record, right - rw, (end + base - rh) / 2, 1);
+        area.right = right - rw - gap;
+      } else {
+        place(record, left + (width - rw) / 2, base - rh, 1);
+        area.bottom -= rh + gap;
+      }
+    }
+  }
+  // A soft keyboard or an expanded control panel can consume most of a
+  // short screen. Never invert the frustum or send the eye behind the tool.
+  area.top = Math.min(area.top, area.bottom - Math.max(64, 0.28 * height));
+  return area;
 }

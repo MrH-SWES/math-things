@@ -4,12 +4,15 @@ import { support } from './support.js';
 import { place, footprint } from './placement.js';
 import { catalog } from './catalog.js';
 import { createDocks } from './docks.js';
-import { focusCamera, restorePose, takePose } from './focus.js';
+import { focusCamera, focusLayout, frameDocked, restorePose, takePose } from './focus.js';
 import { snapYaw, startSnap, stepYaw, wrapPi } from './yaw-snap.js';
 
 const V3 = THREE.Vector3,
   clamp = THREE.MathUtils.clamp;
 const canvas = document.querySelector('canvas');
+const roomLabel = canvas.getAttribute('aria-label');
+const focusFrame = document.querySelector('#focus');
+const done = document.querySelector('#focusDone');
 const hint = document.querySelector('#hint'),
   picker = document.querySelector('#picker');
 let room;
@@ -26,7 +29,7 @@ const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 const styles = new CSSStyleSheet();
 const store = new Map();
 const live = () => [...store.values()].filter((t) => t.root.parent);
-let active,
+let active, focus,
   dirty = true,
   loading = false;
 const invalidate = () => {
@@ -37,6 +40,7 @@ canvas.addEventListener('webglcontextrestored', invalidate);
 controls.addEventListener('change', invalidate);
 window.addEventListener('resize', () => {
   room.resize();
+  if (focus) focus.fit = true;
   active?.fire('resize');
   invalidate();
 });
@@ -110,6 +114,68 @@ function select(t) {
   }
   invalidate();
 }
+
+// The old view fades over the new one. No temporary camera or changes
+// to a tool's materials (many of which are shared between tools).
+function changeView(change) {
+  if (reduced.matches || !document.startViewTransition) {
+    change();
+    invalidate();
+  } else {
+    document.startViewTransition(() => {
+      change();
+      draw(live());
+    });
+  }
+}
+function enterFocus(tool) {
+  if (focus || tool.seat === undefined || !tool.out || loading) return;
+  leaveHover();
+  controls.settle();
+  const pose = takePose(camera, controls);
+  const previous = active;
+  changeView(() => {
+    focus = { tool, pose, previous, fit: true };
+    document.body.dataset.focus = tool.id;
+    focusFrame.hidden = false;
+    tool.host.setAttribute('focused', '');
+    tool.host.hidden = false;
+    select(tool);
+    for (const t of live()) t.root.visible = t === tool;
+    docks.setFocused(true);
+    canvas.setAttribute('aria-label', tool.name + '. Press Escape to return to the Garden.');
+    canvas.focus({ preventScroll: true });
+  });
+}
+function exitFocus() {
+  if (!focus) return;
+  if (owner || navigation.size) {
+    // Keep an in-flight drag in its own coordinate frame through release.
+    focus.exiting = true;
+    return;
+  }
+  const { tool, pose, previous } = focus;
+  leaveHover();
+  changeView(() => {
+    focus = null;
+    delete document.body.dataset.focus;
+    focusFrame.hidden = true;
+    tool.host.removeAttribute('focused');
+    if (tool.record) tool.record.style.scale = '';
+    for (const t of live()) t.root.visible = true;
+    select(previous);
+    docks.setFocused(false);
+    restorePose(camera, controls, pose);
+    canvas.setAttribute('aria-label', roomLabel);
+    canvas.focus({ preventScroll: true });
+  });
+}
+done.addEventListener('click', exitFocus);
+document.addEventListener('keydown', (e) => {
+  if (!focus || e.key !== 'Escape') return;
+  stop(e);
+  exitFocus();
+}, true);
 
 function makeControls(t, markup, css) {
   const host = (t.host = document.createElement('div'));
@@ -242,7 +308,7 @@ function makeControls(t, markup, css) {
   accessory.append(toolbar);
   for (const el of ui.querySelectorAll('.record,.quantity,.problem,.estimate,.typer,.steppers,.dock,#equations')) {
     if (el.closest('.strip')) continue;
-    if (el.id === 'record' && /^(fair-share|partial-quotients)/.test(t.id)) {
+    if (el.id === 'record' && /^(fair-share|partial-quotients|addition-machine|subtraction-machine)/.test(t.id)) {
       t.record = el;
       el.classList.add('slate');
       continue;
@@ -439,10 +505,10 @@ function sideSpace(a, w, h, used) {
 // The camera can put a second board directly under the usual toolbar.
 // Look just above, below or beside each visible work surface. Keep the
 // nearest clear location, falling back to the least covered area.
-function boardSpace(a, w, h, others) {
+function boardSpace(a, w, h, others, above) {
   const left = (x) => clamp(x, 6, innerWidth - w - 6);
   const top = (y) => clamp(y, 6, innerHeight - h - 6);
-  const preferred = { l: left(a.x - w / 2), top: top(a.top - h - 14) };
+  const preferred = { l: left(a.x - w / 2), top: top(above ? a.top - h - 14 : a.b + 14) };
   const regions = [a, ...others.filter(visible)];
   let best;
   function tryAt(x, y) {
@@ -452,20 +518,22 @@ function boardSpace(a, w, h, others) {
     for (const b of regions) {
       const dx = Math.max(0, Math.min(l + w, b.r + 5) - Math.max(l, b.l - 5));
       const dy = Math.max(0, Math.min(t + h, b.b + 5) - Math.max(t, b.top - 5));
-      covered += dx * dy;
+      // A control hidden behind Docks is unreachable. Avoid that first,
+      // even if it means covering a little more of an instrument.
+      covered += dx * dy + (b.blocksInput && dx && dy ? innerWidth * innerHeight * regions.length : 0);
     }
     const score = covered + Math.hypot(l - preferred.l, t - preferred.top);
     if (!best || score < best.score) best = { l, top: t, score };
   }
   tryAt(preferred.l, preferred.top);
   if (best.score === 0) return best;
-  const xs = [preferred.l, ...regions.flatMap((b) => [b.l - w - 14, b.r + 14])];
-  const ys = [preferred.top, a.y - h / 2, ...regions.flatMap((b) => [b.top - h - 14, b.b + 14])];
+  const xs = [preferred.l, 6, innerWidth - w - 6, ...regions.flatMap((b) => [b.l - w - 14, b.r + 14])];
+  const ys = [preferred.top, a.y - h / 2, 6, innerHeight - h - 6, ...regions.flatMap((b) => [b.top - h - 14, b.b + 14])];
   for (const x of xs) for (const y of ys) tryAt(x, y);
   return best;
 }
 async function summon(spec, dock) {
-  if (loading || owner) return;
+  if (focus || loading || owner) return;
   loading = true;
   try {
     const t = store.get(spec.id) ?? (await mount(spec));
@@ -512,7 +580,7 @@ function animate(t) {
   invalidate();
 }
 function dismiss(t) {
-  if (owner || !t.out) return;
+  if (focus || owner || !t.out) return;
   if (hover === t) leaveHover();
   t.host.shadowRoot.activeElement?.blur();
   docks.release(t);
@@ -535,6 +603,11 @@ function stepReveal(t, now) {
   }
 }
 function project(t) {
+  if (focus) {
+    t.host.toggleAttribute('back', !!t.tilt && t.ctx.eye().z < 0);
+    t.api.project?.();
+    return;
+  }
   let a = rect(t);
   if (!visible(a) && t === active) {
     if (t.api.find) a = { x: innerWidth / 2, y: 0, top: 0, b: 1, l: 0, r: innerWidth };
@@ -565,11 +638,16 @@ function project(t) {
     // A neighbour's controls can otherwise land directly on the bead
     // when a wall is standing at the back of a narrow room.
     const avoidRail = above && live().some((o) => o !== t && o.out && o.api.wall && visible(rect(o)));
-    if (above && (t.board || avoidRail || a.top < h * s + 20)) {
+    const bar = docks.bar.getBoundingClientRect();
+    const blockedBelow = !above && a.b + 14 + h * s > bar.top;
+    if (blockedBelow || (above && (t.board || avoidRail || a.top < h * s + 20))) {
       const others = live()
         .filter((o) => o !== t && o.out)
         .map((o) => rect(o));
-      beside = (t.board || avoidRail ? boardSpace : sideSpace)(a, w * s, h * s, others);
+      others.push({ l: bar.left, r: bar.right, top: bar.top, b: bar.bottom, blocksInput: true });
+      beside = t.board || avoidRail || blockedBelow
+        ? boardSpace(a, w * s, h * s, others, above)
+        : sideSpace(a, w * s, h * s, others);
     }
     el.style.scale = s;
     el.style.left = (beside ? beside.l : clamp(a.x - (w * s) / 2, 5, innerWidth - w * s - 5)) + 'px';
@@ -598,6 +676,7 @@ function loop(now) {
   if (!owner && controls.advance(now)) dirty = true;
   const all = live();
   for (const t of all) {
+    if (focus && t !== focus.tool) continue;
     if (t.animating) {
       stepReveal(t, now);
       dirty = true;
@@ -607,8 +686,23 @@ function loop(now) {
     if (t.api.tick?.(now, dt, change) || change) dirty = true;
     if (change) groundTool(t, t.api.bounds());
   }
-  if (!dirty) return;
+  if (dirty) draw(all);
+}
+function draw(all) {
   dirty = false;
+  if (focus) {
+    const { tool } = focus;
+    const area = focusLayout(tool, focusFrame);
+    const box = tool.api.bounds();
+    const resized = !focus.box?.equals(box) || Object.keys(area).some((k) => area[k] !== focus.area[k]);
+    if ((focus.fit || resized) && !owner && !navigation.size) {
+      frameDocked(camera, controls, tool, area);
+      focus.box = box.clone();
+      focus.area = area;
+      focus.fit = false;
+    }
+    all = [tool];
+  }
   room.updateProjection();
   docks.sync();
   const bounds = new THREE.Box3();
@@ -646,7 +740,7 @@ function closePicker() {
   canvas.focus({ preventScroll: true });
 }
 function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
-  if (owner || loading || (dock !== undefined && !docks.available(dock))) return;
+  if (focus || owner || loading || (dock !== undefined && !docks.available(dock))) return;
   pickerDock = dock;
   controls.settle();
   leaveHover();
@@ -723,7 +817,7 @@ const docks = createDocks({
   invalidate,
   reduced,
   atFloor,
-  busy: () => !!owner || navigation.size > 0 || !picker.hidden || loading,
+  busy: () => !!focus || !!owner || navigation.size > 0 || !picker.hidden || loading,
   occupied: () => live().filter((t) => t.out).map((t) => footprint(t)),
   notice(text) {
     const el = document.querySelector('#notice');
@@ -818,7 +912,7 @@ function hit(e) {
   const candidates = [];
   const rims = new THREE.Raycaster(r.origin, r.direction);
   for (const t of live()) {
-    if (!t.out || t.animating) continue;
+    if (!t.out || t.animating || !t.root.visible) continue;
     const local = r.clone().applyMatrix4(t.group.matrixWorld.clone().invert());
     if (t.api.includes && !t.api.includes(local, x, y)) {
       // Armed free-play blocks can claim bare floor, but actual tool geometry wins.
@@ -873,7 +967,7 @@ function down(e) {
   const previous = owner?.pending || (owner?.tool?.api.roomPinch && owner.lastTouch);
   if (previous?.pointerType === 'touch' && e.pointerType === 'touch') {
     // A large instrument can fill the view. Hand the untouched pair to
-    // the room's own orbit/pinch gesture without sending either point to it.
+    // the room's own pan/pinch gesture without sending either point to it.
     const first = previous;
     if (!owner.pending) owner.tool.fire('pointercancel', first);
     owner = null;
@@ -895,13 +989,14 @@ function down(e) {
       controls.settle();
       // When menus are tucked away, a tap always just shows them. With
       // another menu open, a direct hit on a cell is already an edit.
-      const direct = active && tool.api.directTap?.(e.clientX, e.clientY);
-      owner = { tool, id: e.pointerId, ids: new Set([e.pointerId]), pending: e, reveal: active !== tool && !direct };
+      const docked = !focus && tool.seat !== undefined;
+      const direct = !docked && active && tool.api.directTap?.(e.clientX, e.clientY);
+      owner = { tool, id: e.pointerId, ids: new Set([e.pointerId]), pending: e, docked, reveal: active !== tool && !direct };
       canvas.setPointerCapture(e.pointerId);
-      if (e.pointerType !== 'touch' && !owner.reveal) startMath(owner);
+      if (e.pointerType !== 'touch' && !docked && !owner.reveal) startMath(owner);
       return stop(e);
     }
-    tap = { x: e.clientX, y: e.clientY, id: e.pointerId, dock: docks.emptyAt(e.clientX, e.clientY) };
+    tap = { x: e.clientX, y: e.clientY, id: e.pointerId, dock: docks.at(e.clientX, e.clientY) };
   } else tap = null;
   navigation.add(e.pointerId);
 }
@@ -911,7 +1006,7 @@ function move(e) {
     if (e.pointerId === owner.id || owner.ids?.has(e.pointerId)) {
       if (owner.pending) {
         const first = owner.pending;
-        const slop = owner.reveal || (owner.tool.api.roomPinch && e.pointerType === 'touch') ? 4 : 0.4;
+        const slop = owner.docked || owner.reveal || (owner.tool.api.roomPinch && e.pointerType === 'touch') ? 4 : 0.4;
         if (Math.hypot(first.clientX - e.clientX, first.clientY - e.clientY) < slop) return stop(e);
         startMath(owner);
       }
@@ -978,7 +1073,9 @@ function up(e) {
       invalidate();
     }
     if (hand.pending && e.type === 'pointerup') {
-      if (hand.reveal) {
+      if (hand.docked) {
+        enterFocus(hand.tool);
+      } else if (hand.reveal) {
         select(hand.tool);
         hand.tool.api.revealTap?.(hand.pending);
       } else startMath(hand);
@@ -988,12 +1085,24 @@ function up(e) {
     if (!owner.ids?.size) owner = null;
     else owner.id = owner.ids.values().next().value;
     if (t) t.fire(e.type === 'pointerup' ? 'pointerup' : t.events.pointercancel ? 'pointercancel' : 'pointerup', e);
+    if (focus) {
+      invalidate();
+      if (focus.exiting) exitFocus();
+    }
     return stop(e);
   }
   navigation.delete(e.pointerId);
+  if (focus) {
+    tap = null;
+    if (focus.exiting) exitFocus();
+    return;
+  }
   if (e.type === 'pointerup' && tap?.id === e.pointerId && !navigation.size) {
     if (tap.dock !== undefined && docks.available(tap.dock)) {
       openPicker(e.clientX, e.clientY, tap.dock);
+    } else if (docks.occupant(tap.dock)) {
+      // The exposed rim selects a seated tool's move, turn and release controls.
+      select(docks.occupant(tap.dock));
     } else if (active) {
       controls.settle();
       select(null);
@@ -1026,7 +1135,7 @@ document.addEventListener('keydown', (e) => {
     else select(null);
     return;
   }
-  if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey) {
+  if (!focus && e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
     if (picker.hidden) {
       openPicker();
@@ -1091,11 +1200,14 @@ if (location.search.includes('test')) {
     },
     inspect: () => ({
       active: active?.id || null,
+      focused: focus?.tool.id || null,
       framing: !!controls.flight,
       camera: [...camera.position, ...camera.quaternion, ...controls.target],
       tools: live().map((t) => ({
         id: t.id,
         out: t.out,
+        visible: t.root.visible,
+        seat: t.seat ?? null,
         moving: t.animating,
         rect: rect(t),
         state: t.api.save(),

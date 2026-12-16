@@ -324,7 +324,15 @@ async function run(browser, name, which) {
       const moved = await read();
       const pose = (await get()).camera;
       const start = { x: W * 0.28, y: H * 0.77 };
-      await drag(start, { x: start.x + W * 0.12, y: start.y - 12 });
+      if (touch)
+        await pair(
+          [start, { x: start.x + 65, y: start.y }],
+          [
+            { x: start.x + 45, y: start.y },
+            { x: start.x + 110, y: start.y },
+          ],
+        );
+      else await drag(start, { x: start.x + 90, y: start.y }, true);
       const stop = async () => {
         await page.keyboard.press('g');
         await page.keyboard.press('Escape');
@@ -335,15 +343,7 @@ async function run(browser, name, which) {
       assert.notDeepEqual(panned.slice(7), pose.slice(7));
       same(panned.slice(3, 7), pose.slice(3, 7));
       same((await read()).geometry.bead, moved.geometry.bead);
-      if (touch)
-        await pair(
-          [start, { x: start.x + 65, y: start.y }],
-          [
-            { x: start.x + 45, y: start.y },
-            { x: start.x + 110, y: start.y },
-          ],
-        );
-      else await drag(start, { x: start.x + 90, y: start.y }, true);
+      await drag(start, { x: start.x + W * 0.12, y: start.y - 12 });
       await stop();
       const orbited = (await get()).camera;
       assert.notDeepEqual(orbited.slice(3, 7), panned.slice(3, 7));
@@ -353,7 +353,11 @@ async function run(browser, name, which) {
       // Hide controls and move well beyond the bead. Recover via the picker.
       await tap({ x: W * 0.83, y: H * 0.89 });
       assert.equal((await get()).active, null);
-      for (let i = 0; i < 3; i++) await drag({ x: W * 0.06, y: H * 0.82 }, { x: W * 0.92, y: H * 0.82 });
+      for (let i = 0; i < 3; i++) {
+        const edge = (x) => [0.82, 0.69].map((y) => ({ x: W * x, y: H * y }));
+        if (touch) await pair(edge(0.06), edge(0.92));
+        else await drag(edge(0.06)[0], edge(0.92)[0], true);
+      }
       await tap({ x: W * 0.06, y: H * 0.9 });
       const away = (await read()).targets.bead;
       assert.ok(away.behind || away.x < 0 || away.x > W || away.y < 0 || away.y > H, 'pan did not leave the bead');

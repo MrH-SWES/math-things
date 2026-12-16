@@ -38,6 +38,7 @@ async function run(touch) {
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: touch,
+    offline: !!process.env.GARDEN_URL,
     reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce',
   });
   const cdp = await page.context().newCDPSession(page);
@@ -608,18 +609,6 @@ async function run(touch) {
     const math = before.tools.map((t) => t.state);
     const distance = ({ camera: c }) => Math.hypot(c[0] - c[7], c[1] - c[8], c[2] - c[9]);
     const floor = { x: width * 0.09, y: height * 0.93 };
-    await drag(floor, { x: floor.x + width * 0.05, y: floor.y - height * 0.025 });
-    await wait(420);
-    await page.keyboard.press('g');
-    await page.keyboard.press('Escape');
-    const pan = await inspect();
-    assert.notDeepEqual(pan.camera.slice(-3), before.camera.slice(-3));
-    checkCamera(before.camera.slice(3, 7), pan.camera.slice(3, 7), 'pan changed angle');
-    assert.ok(Math.abs(distance(pan) - distance(before)) < 1e-7);
-    assert.deepEqual(
-      pan.tools.map((t) => t.state),
-      math,
-    );
     const shift = Math.min(50, height * 0.075);
     if (touch) {
       const pts = (d) => [
@@ -631,6 +620,18 @@ async function run(touch) {
       await fingers('touchMove', pts(shift));
       await fingers('touchEnd', []);
     } else await drag(floor, { x: floor.x + shift, y: floor.y - shift / 3 }, 'right');
+    await wait(420);
+    await page.keyboard.press('g');
+    await page.keyboard.press('Escape');
+    const pan = await inspect();
+    assert.notDeepEqual(pan.camera.slice(-3), before.camera.slice(-3));
+    checkCamera(before.camera.slice(3, 7), pan.camera.slice(3, 7), 'pan changed angle');
+    assert.ok(Math.abs(distance(pan) - distance(before)) < 1e-7);
+    assert.deepEqual(
+      pan.tools.map((t) => t.state),
+      math,
+    );
+    await drag(floor, { x: floor.x + width * 0.05, y: floor.y - height * 0.025 });
     await wait(400);
     const orb = await inspect();
     assert.notDeepEqual(orb.camera.slice(3, 7), pan.camera.slice(3, 7));

@@ -15,7 +15,13 @@
 <body>
 <header class="garden-brand">Math Things.</header>
 <main>
-<canvas tabindex="0" aria-label="Tool Garden. Tap the floor to hide controls. Tap again or press G for tools. Tap a tool to show its controls. Drag the floor to pan. Right-drag or slide two fingers together to orbit. Pinch or use the wheel to zoom."></canvas>
+<canvas tabindex="0" aria-label="Tool Garden. Tap the floor to hide controls. Tap again or press G for tools. Tap a docked tool to focus. Drag the floor to orbit. Right-drag, Shift-drag, Ctrl-drag or slide two fingers together to pan. Pinch or use the wheel to zoom."></canvas>
+<div id="focus" hidden>
+  <button id="focusDone" type="button" aria-keyshortcuts="Escape">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5 7 12l7.5 7.5"/></svg>
+    Done
+  </button>
+</div>
 <div id="hint" aria-hidden="true" hidden>Tap the floor for tools</div>
 <section id="picker" role="dialog" aria-label="Math Things" hidden></section>
 <div id="notice" role="status"></div>

@@ -9,7 +9,7 @@ const normalReach = 1800;
 export const floor = -0.14;
 export const home = new V3(-0.4045, -0.7006, 0.5878).normalize();
 
-// The pinned OrbitControls normally applies dolly *and* rotation to each
+// The pinned OrbitControls normally applies dolly *and* pan to each
 // pointermove. A browser delivers the two fingers one at a time. Decide once
 // from the pair, then call only the relevant handler for this gesture.
 class RoomControls extends OrbitControls {
@@ -71,8 +71,8 @@ class RoomControls extends OrbitControls {
 
   update(deltaTime) {
     if (this._pointers.length !== 2) return super.update(deltaTime);
-    // Follow the pair directly. A residual turn after lifting the fingers
-    // would change the heading of the next pinch on a slow device.
+    // Follow the pair directly. A residual pan after lifting the fingers
+    // would displace the anchor of the next pinch on a slow device.
     const damping = this.enableDamping;
     this.enableDamping = false;
     try {
@@ -82,10 +82,10 @@ class RoomControls extends OrbitControls {
     }
   }
 
-  _handleTouchStartDollyRotate(event) {
+  _handleTouchStartDollyPan(event) {
     this.settle();
-    super._handleTouchStartDollyRotate(event);
-    this.pair = { samples: new Set(), mode: null, anchor: this._rotateStart.clone() };
+    super._handleTouchStartDollyPan(event);
+    this.pair = { samples: new Set(), mode: null, anchor: this._panStart.clone() };
   }
 
   _updateZoomParameters(x, y) {
@@ -95,7 +95,7 @@ class RoomControls extends OrbitControls {
     super._updateZoomParameters(a ? a.x : x, a ? a.y : y);
   }
 
-  _handleTouchMoveDollyRotate(event) {
+  _handleTouchMoveDollyPan(event) {
     const [a, b] = this._pointers.map((id) => this._pointerPositions[id]);
     const pair = this.pair;
     if (!pair.mode) {
@@ -106,13 +106,13 @@ class RoomControls extends OrbitControls {
       if (pair.samples.size < 2 && event.timeStamp - pair.since < 48) return;
       pair.samples.clear();
       pair.since = null;
-      const travel = Math.hypot((a.x + b.x) / 2 - this._rotateStart.x, (a.y + b.y) / 2 - this._rotateStart.y);
+      const travel = Math.hypot((a.x + b.x) / 2 - pair.anchor.x, (a.y + b.y) / 2 - pair.anchor.y);
       const spread = Math.abs(a.distanceTo(b) - this._dollyStart.y);
       if (spread > Math.max(6, travel * 1.25)) pair.mode = 'pinch';
-      else if (travel > 4) pair.mode = 'orbit';
+      else if (travel > 4) pair.mode = 'pan';
       else return;
     }
-    if (pair.mode === 'orbit') this._handleTouchMoveRotate(event);
+    if (pair.mode === 'pan') this._handleTouchMovePan(event);
     else if (a.distanceTo(b) >= 2 && this._dollyStart.y >= 2) this._handleTouchMoveDolly(event);
   }
 }
@@ -171,9 +171,7 @@ export function createRoom(canvas) {
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 6000);
   camera.position.copy(home).multiplyScalar(Math.max(59, (camera.aspect < 1.14 ? 68 : 119) / camera.aspect));
   const controls = new RoomControls(camera, canvas);
-  controls.addEventListener('start', () => {
-    controls.flight = null;
-  });
+  controls.addEventListener('start', () => controls.settle());
   Object.assign(controls, {
     enableDamping: true,
     dampingFactor: 0.12,
@@ -185,9 +183,9 @@ export function createRoom(canvas) {
     minDistance: 1.5,
     maxDistance: normalReach,
     maxPolarAngle: Math.PI / 2 - 0.02,
-    // RoomControls splits the two-finger gesture into orbit or pinch.
-    mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
-    touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
+    // OrbitControls maps Shift/Ctrl + primary rotate to pan as well.
+    mouseButtons: { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN },
+    touches: { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN },
   });
   function resize() {
     renderer.setSize(innerWidth, innerHeight);

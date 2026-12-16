@@ -228,7 +228,7 @@ export function createDocks(env) {
     invalidate();
   }
   function paint() {
-    root.visible = state.on;
+    root.visible = state.on && !state.focused;
     if (!state.on) return;
     for (const k of SLOTS) {
       const g = state.pads.get(k);
@@ -281,12 +281,11 @@ export function createDocks(env) {
   }
   const eligible = (t) => !!t.out && !t.animating && t.dockable !== false && !t.api.wall && !t.api.find;
   const available = (k) => state.on && SLOTS.includes(k) && !state.seats.has(k);
-  function emptyAt(x, y) {
-    if (!state.on) return undefined;
+  function at(x, y) {
+    if (!state.on || state.focused) return undefined;
     const point = atFloor(x, y, floor + LIFT);
     if (!point || point.distanceTo(camera.position) >= camera.far) return undefined;
     return SLOTS.find((k) => {
-      if (!available(k)) return false;
       const { pos, psi } = frameAt(k);
       const [w, d] = state.dims.get(k) ?? DEFAULT;
       const dx = point.x - pos.x, dy = point.y - pos.y;
@@ -389,6 +388,7 @@ export function createDocks(env) {
 
   // Called every drawn frame. Cheap unless a seated tool's size changed.
   function sync() {
+    if (state.focused) return;
     toggle.setAttribute('aria-pressed', state.on);
     toggle.title = state.on ? 'Hide floor docks' : 'Show floor docks';
     for (const t of live()) {
@@ -425,6 +425,7 @@ export function createDocks(env) {
     };
     return {
       on: state.on,
+      visible: root.visible,
       yaw: state.yaw,
       radius: state.radius,
       sides: Math.round((2 * Math.PI) / STEP),
@@ -438,5 +439,11 @@ export function createDocks(env) {
     };
   }
 
-  return { enable, disable, seat, release, toggleSeat, go, sync, inspect, available, emptyAt, setFinish, get on() { return state.on; }, eligible, bar };
+  function setFocused(focused) {
+    state.focused = focused;
+    root.visible = state.on && !focused;
+    bar.inert = focused;
+  }
+  return { enable, disable, seat, release, toggleSeat, go, sync, inspect, available, at,
+    occupant: (k) => state.seats.get(k), setFocused, setFinish, get on() { return state.on; }, eligible, bar };
 }
