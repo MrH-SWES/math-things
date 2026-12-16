@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createArchitecture } from './architecture.js';
 
 const V3 = THREE.Vector3;
 const normalReach = 1800;
@@ -147,46 +148,26 @@ export function createRoom(canvas) {
   sun.shadow.bias = -0.0004;
   const floorWidth = 8000;
   const floorGeo = new THREE.PlaneGeometry(floorWidth, floorWidth);
-  const groundUniforms = {
-    uColor: { value: new THREE.Color(0xd2cbc0) },
-    uRadius: { value: 60 },
-    uWash: { value: 1 },
-  };
-  const groundSurface = new THREE.Mesh(
-    floorGeo,
-    new THREE.ShaderMaterial({
-      uniforms: groundUniforms,
-      transparent: true,
-      depthWrite: false,
-      vertexShader: `
-        varying vec2 vOffset;
-        void main() {
-          vOffset = position.xy;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColor;
-        uniform float uRadius, uWash;
-        varying vec2 vOffset;
-        void main() {
-          float dist = length(vOffset);
-          float wash = 1.0 - smoothstep(uRadius * 0.15, uRadius * 1.35, dist);
-          gl_FragColor = vec4(uColor, 0.52 * wash * uWash);
-          #include <colorspace_fragment>
-        }
-      `,
-    }),
-  );
-  groundSurface.position.z = floor;
-  groundSurface.renderOrder = -1;
+  // The sun's shadow, unchanged: a shadow-only sheet over the stone floor.
   const ground = new THREE.Mesh(
     floorGeo,
     new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.16 }),
   );
   ground.position.z = floor;
   ground.receiveShadow = true;
-  scene.add(hemi, sun, sun.target, groundSurface, ground);
+  ground.material.polygonOffset = true;
+  ground.material.polygonOffsetFactor = -1;
+  ground.material.polygonOffsetUnits = -1;
+  scene.add(hemi, sun, sun.target, ground);
+  // The room itself: world-fixed floor, luminous courts and contact shadows.
+  const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
+  const architecture = createArchitecture({ renderer, scene, floor, sunDir, reduced: reducedMotion });
+  architecture.onFinish((name, f) => {
+    ground.material.opacity = f.shadow;
+    document.documentElement.dataset.finish = name;
+  });
+  architecture.setFinish(architecture.finish);
+  let settling = false;
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 6000);
   camera.position.copy(home).multiplyScalar(Math.max(59, (camera.aspect < 1.14 ? 68 : 119) / camera.aspect));
   const controls = new RoomControls(camera, canvas);
@@ -223,7 +204,7 @@ export function createRoom(canvas) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
-  function render(box, reach) {
+  function render(box, reach, parts = []) {
     const d = camera.position.distanceTo(controls.target);
     const { radius, center } = box.getBoundingSphere(new THREE.Sphere());
     const r = Math.max(1, radius + 1);
@@ -233,18 +214,39 @@ export function createRoom(canvas) {
     const extent = Math.max(Math.abs(center.x), Math.abs(center.y)) + 2 * r;
     const span = Math.max(1, (2 * extent) / floorWidth);
     ground.scale.set(span, span, 1);
-    // Keep the matte wash local to the view, including at large X. Fade
-    // out before its finite edges are visible from a high wall band.
-    groundSurface.position.set(controls.target.x, controls.target.y, floor);
-    groundUniforms.uRadius.value = Math.min(floorWidth / 2.7, Math.max(24, d * 0.95));
-    groundUniforms.uWash.value = 1 - THREE.MathUtils.smoothstep(d, floorWidth / 4, floorWidth);
     sun.target.position.copy(center);
     sun.position.copy(center).addScaledVector(sunDir, r * 2);
     Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: r * 4 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = THREE.MathUtils.clamp((0.012 * r) / 12, 0.008, 0.15);
     sun.target.updateMatrixWorld();
+    settling = architecture.update({ camera, target: controls.target, box, parts: withDocks(parts) });
+    architecture.renderContact(architecture.contactRegion(box, controls.target, d));
     renderer.render(scene, camera);
   }
-  return { camera, controls, scene, render, resize, updateProjection, aniso: renderer.capabilities.getMaxAnisotropy() };
+  // Visible dock pads count as furniture: a court stays clear of them too.
+  function withDocks(parts) {
+    const pads = scene.getObjectByName('Docks');
+    if (!pads?.visible) return parts;
+    const all = parts.slice();
+    for (const pad of pads.children) {
+      const seam = pad.children[0];
+      if (!seam) continue;
+      seam.geometry.computeBoundingBox();
+      pad.updateMatrixWorld(true);
+      all.push([seam.geometry.boundingBox, seam.matrixWorld]);
+    }
+    return all;
+  }
+  return {
+    camera,
+    controls,
+    scene,
+    render,
+    resize,
+    updateProjection,
+    architecture,
+    settling: () => settling,
+    aniso: renderer.capabilities.getMaxAnisotropy(),
+  };
 }

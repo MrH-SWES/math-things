@@ -107,20 +107,86 @@ export function createDocks(env) {
   }
 
   // --- the pads -----------------------------------------------------------
-  const fill = new THREE.MeshBasicMaterial({ color: 0xb9ad9b, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
-  const rim = new THREE.MeshBasicMaterial({ color: 0x5b5347, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false });
-  // Brushed silver, matching the Number Line and Volume Space control beads.
-  const front = new THREE.MeshPhysicalMaterial({
-    color: 0xd8d9dd,
-    metalness: 1,
-    roughness: 0.24,
-    anisotropy: 0.8,
-    clearcoat: 0.4,
-    clearcoatRoughness: 0.2,
-  });
+  // Flush machined plates: a dark seam cut into the floor, a brushed aluminium
+  // plate, a polished radius where the plate meets the seam, and an engraved
+  // groove inside the edge the tool's front looks out of. No plinth: the top
+  // of the plate is the floor.
+  const SEAM = 0.14, RADIUS = 0.08, GROOVE = 0.11;
+  const brushed = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = 1024;
+    cv.height = 64;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#c4c6ca';
+    g.fillRect(0, 0, cv.width, cv.height);
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 2600; i++) {
+      const y = rnd() * cv.height, x = rnd() * cv.width, len = 40 + rnd() * 520;
+      const v = 150 + Math.round(rnd() * 105);
+      g.strokeStyle = `rgba(${v},${v},${v + 3},${0.05 + rnd() * 0.12})`;
+      g.lineWidth = 0.6 + rnd() * 0.8;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + len, y + (rnd() - 0.5) * 0.6);
+      g.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1 / 9, 1 / 0.6);
+    tex.anisotropy = 8;
+    return tex;
+  })();
+  const offset = (m, n) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n });
+  const contact = (m) => {
+    const A = env.architecture;
+    if (!A) return m;
+    m.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, A.uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vDockW;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvDockW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vDockW;\n' + A.contactChunk)
+        .replace(
+          '#include <aomap_fragment>',
+          `{ float cs = contactShade(vDockW);
+  reflectedLight.directDiffuse *= 1.0 - cs; reflectedLight.indirectDiffuse *= 1.0 - cs;
+  reflectedLight.directSpecular *= 1.0 - cs * 0.8; reflectedLight.indirectSpecular *= 1.0 - cs * 0.8; }
+#include <aomap_fragment>`,
+        );
+    };
+    m.customProgramCacheKey = () => 'garden-dock-' + m.name;
+    return m;
+  };
+  const seamMat = offset(new THREE.MeshBasicMaterial({ color: 0x3e3830 }), 1);
+  const plate = contact(
+    offset(
+      new THREE.MeshPhysicalMaterial({
+        name: 'plate',
+        // Part diffuse, so the plate reads as aluminium from every angle
+        // instead of mirroring whatever is dark in the studio environment.
+        color: 0xd9dce0,
+        map: brushed,
+        metalness: 0.35,
+        roughness: 0.42,
+        anisotropy: 0.85,
+        anisotropyRotation: 0,
+        envMapIntensity: 1.4,
+        clearcoat: 0.12,
+        clearcoatRoughness: 0.3,
+      }),
+      2,
+    ),
+  );
+  // The radiused edge catches more light than the brushed face.
+  const radius = contact(offset(new THREE.MeshPhysicalMaterial({ name: 'radius', color: 0xf4f5f7, metalness: 0.45, roughness: 0.18, envMapIntensity: 1.6 }), 3));
+  const groove = offset(new THREE.MeshBasicMaterial({ color: 0x55575c }), 4);
   const root = new THREE.Group();
   root.name = 'Docks';
   root.visible = false;
+  root.userData.roomFixture = true;
   scene.add(root);
   for (const k of SLOTS) {
     const g = new THREE.Group();
@@ -128,29 +194,38 @@ export function createDocks(env) {
     root.add(g);
     state.pads.set(k, g);
   }
+  function ring(w, d, r, inset) {
+    const outer = rounded(w, d, r);
+    outer.holes.push(rounded(w - 2 * inset, d - 2 * inset, Math.max(0.05, r - inset)));
+    return outer;
+  }
   function build(g, [w, d]) {
     for (const m of [...g.children]) {
       g.remove(m);
       m.geometry.dispose();
     }
     const r = Math.min(1.6, w / 6, d / 6);
-    const hole = rounded(w - 2 * RIM, d - 2 * RIM, Math.max(0.1, r - RIM));
-    const outline = rounded(w, d, r);
-    outline.holes.push(hole);
+    const pw = w - 2 * SEAM, pd = d - 2 * SEAM, pr = Math.max(0.1, r - SEAM);
+    const gl = Math.min(w * 0.4, 9);
     const parts = [
-      [new THREE.ShapeGeometry(rounded(w, d, r), 12), fill, LIFT],
-      [new THREE.ShapeGeometry(outline, 12), rim, LIFT + 0.01],
-      // A bar inside the near edge says which side the tool's front looks out of.
-      [new THREE.PlaneGeometry(Math.min(w * 0.4, 9), 0.9), front, LIFT + 0.02],
+      [new THREE.ShapeGeometry(ring(w, d, r, SEAM), 24), seamMat, 0, true],
+      [new THREE.ShapeGeometry(rounded(pw, pd, pr), 24), plate, 0, true],
+      [new THREE.ShapeGeometry(ring(pw, pd, pr, RADIUS), 24), radius, 0, true],
+      // Which side the seated tool's front looks out of.
+      [new THREE.ShapeGeometry(rounded(gl, GROOVE, GROOVE / 2), 8), groove, -d / 2 + SEAM + 0.62, false],
     ];
-    for (const [geo, mat, z] of parts) {
+    for (const [geo, mat, y, shade] of parts) {
       const m = new THREE.Mesh(geo, mat);
-      m.position.z = z;
-      m.renderOrder = -0.5;
+      m.position.set(0, y, 0.002);
+      m.receiveShadow = shade;
       g.add(m);
     }
-    g.children[2].position.y = -d / 2 + 0.45 + RIM / 2;
     g.userData.dims = [w, d];
+  }
+  function setFinish(name) {
+    seamMat.color.set(name === 'terrazzo' ? 0x08080a : 0x3e3830);
+    groove.color.set(name === 'terrazzo' ? 0x3a3b40 : 0x55575c);
+    invalidate();
   }
   function paint() {
     root.visible = state.on;
@@ -363,5 +438,5 @@ export function createDocks(env) {
     };
   }
 
-  return { enable, disable, seat, release, toggleSeat, go, sync, inspect, available, emptyAt, get on() { return state.on; }, eligible, bar };
+  return { enable, disable, seat, release, toggleSeat, go, sync, inspect, available, emptyAt, setFinish, get on() { return state.on; }, eligible, bar };
 }
