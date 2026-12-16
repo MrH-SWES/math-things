@@ -1095,8 +1095,9 @@ function mount(ctx) {
       uv = u.dot(v),
       vv = v.dot(v),
       den = uu * vv - uv * uv;
-    const t = den > 1e-12 ? clamp((uv * v.dot(w) - vv * u.dot(w)) / den, 0, 1) : k;
-    return { t, dist };
+    // `along` is not clamped: past the end of the rail a geared drag keeps counting.
+    const along = den > 1e-12 ? (uv * v.dot(w) - vv * u.dot(w)) / den : k;
+    return { t: clamp(along, 0, 1), along, dist };
   }
   function stationAt(e) {
     aim(e);
@@ -1110,8 +1111,28 @@ function mount(ctx) {
     }
     return null;
   }
+  // Hundredths and thousandths are geared. Every piece takes the same pull a
+  // tenth takes, a tenth of the rail, whatever its size, so one or two
+  // thousandths can be placed exactly. A geared grab never jumps: it counts
+  // on from where the cube already is, and lifting and grabbing again carries
+  // on. Build 0.347 as 3 tenths, switch to hundredths for 4, then thousandths
+  // for 7: each switch keeps the amount. Coarser partitions follow the finger.
+  const PULL = 0.1;
+  const geared = (s) => scale(s) >= 100;
   let drag = null;
   const fromT = (s, t) => setValue(s, t * scale(s));
+  function pull(e) {
+    const { s } = drag,
+      d = scale(s),
+      { along } = where(e, s);
+    const want = drag.n0 + Math.round((along - drag.t0) / PULL);
+    setValue(s, want);
+    // Pulling past empty or full re-anchors, so turning back answers at once.
+    if (want < 0 || want > d) {
+      drag.n0 = clamp(want, 0, d);
+      drag.t0 = along;
+    }
+  }
   on('pointerdown', (e) => {
     camera.updateMatrixWorld();
     let best = null;
@@ -1122,10 +1143,10 @@ function mount(ctx) {
     if (best && best.dist <= (e.pointerType === 'touch' ? 49 : 35)) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      drag = { s: best.s, id: e.pointerId };
+      drag = { s: best.s, id: e.pointerId, geared: geared(best.s), t0: best.along, n0: best.s.n };
       canvas.focus?.({ preventScroll: true });
       choose(best.s);
-      fromT(best.s, best.t);
+      if (!drag.geared) fromT(best.s, best.t);
       return;
     }
     const s = stationAt(e);
@@ -1138,7 +1159,8 @@ function mount(ctx) {
   on('pointermove', (e) => {
     if (!drag || drag.id !== e.pointerId) return;
     e.preventDefault();
-    fromT(drag.s, where(e, drag.s).t);
+    if (drag.geared) pull(e);
+    else fromT(drag.s, where(e, drag.s).t);
   });
   function release(e) {
     if (drag?.id === e.pointerId) drag = null;
