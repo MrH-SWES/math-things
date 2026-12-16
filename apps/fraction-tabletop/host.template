@@ -119,6 +119,18 @@ const ctx = {
   requestRender() {
     dirty = true;
   },
+  eye: () => group.worldToLocal(camera.position.clone()),
+  view: () => ctx.eye().sub(group.worldToLocal(controls.target.clone())),
+  // A view the tool asks for on the viewer's behalf (its turn, tilt and zoom buttons).
+  frame(point, distance, elevation, { heading = 0 } = {}) {
+    const target = group.localToWorld(point.clone());
+    const c = Math.cos(elevation);
+    flight = null;
+    controls.target.copy(target);
+    camera.position.copy(target).add(new V3(Math.sin(heading) * c, -Math.cos(heading) * c, Math.sin(elevation)).multiplyScalar(distance));
+    controls.update();
+    dirty = true;
+  },
   project: (p) => p.clone().applyMatrix4(group.matrixWorld).project(camera),
   screen(p) {
     const v = ctx.project(p);
@@ -260,6 +272,7 @@ function loop(now) {
     dirty = true;
   }
   if (controls.update()) dirty = true;
+  if (api.tick?.(now)) dirty = true;
   if (!dirty) return;
   dirty = false;
   render();

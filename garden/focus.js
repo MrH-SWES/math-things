@@ -63,8 +63,8 @@ export function focusBoxes(tool) {
 // or obliquely across a solid so its depth and handles remain visible.
 export function frameTool(camera, controls, tool, area, launchBox) {
   const solid = ['volume-space', 'exponent-understander'].includes(tool.id);
-  const az = tool.root.rotation.z - (solid ? Math.PI / 7 : 0);
-  const el = tool.board ? 0.02 : solid ? 0.66 : Math.PI / 2 - tool.tilt - 0.19;
+  const az = tool.root.rotation.z + (tool.api.focusHeading ?? (solid ? -Math.PI / 7 : 0));
+  const el = tool.api.focusElevation ?? (tool.board ? 0.02 : solid ? 0.66 : Math.PI / 2 - tool.tilt - 0.19);
   const eye = new Vector3(Math.sin(az) * Math.cos(el), -Math.cos(az) * Math.cos(el), Math.sin(el));
   const right = new Vector3(Math.cos(az), Math.sin(az), 0);
   const up = new Vector3().crossVectors(eye, right);

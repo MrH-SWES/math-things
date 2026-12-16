@@ -38,6 +38,11 @@ const invalidate = () => {
 const sizes = new ResizeObserver(invalidate);
 canvas.addEventListener('webglcontextrestored', invalidate);
 controls.addEventListener('change', invalidate);
+// Once the viewer turns or zooms a focused tool, that view is theirs. Edits to
+// the tool's controls must not snap it back to the opening frame.
+controls.addEventListener('start', () => {
+  if (focus) focus.held = true;
+});
 window.addEventListener('resize', () => {
   room.resize();
   if (focus) focus.fit = true;
@@ -94,7 +99,7 @@ function turnRing(t, c) {
   const r = Math.max(2, 0.5 * Math.hypot(half.x, t.board ? half.z : half.y) + 1.5);
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(r - 0.12, r, 96),
-    new THREE.MeshBasicMaterial({ color: 0x6f63d6, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ color: 0xa2a6ad, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }),
   );
   ring.position.set(c.x, c.y, floor + 0.03);
   ring.renderOrder = 5;
@@ -359,6 +364,8 @@ async function mount(spec) {
     // World geometry, selection and camera ownership stay with the room.
     frame(point, distance, elevation = Math.PI / 6, { heading = 0, immediate = false } = {}) {
       if (t.out && !owner && !navigation.size) {
+        // A view the viewer asked the tool for is theirs to keep in Focus.
+        if (focus?.tool === t) focus.held = true;
         controls.frame(
           group.localToWorld(point.clone()),
           root.rotation.z + heading,
@@ -749,7 +756,12 @@ function draw(all) {
     const box = tool.api.bounds();
     const resized = !focus.box?.equals(box) || Object.keys(area).some((k) => area[k] !== focus.area[k]);
     if ((focus.fit || resized) && !owner && !navigation.size) {
-      frameTool(camera, controls, tool, area);
+      // A viewer's own turn or zoom survives edits that only reflow the
+      // controls. A new window size or a tool that grew is framed afresh.
+      if (focus.fit || !focus.held || !focus.box?.equals(box)) {
+        frameTool(camera, controls, tool, area);
+        focus.held = false;
+      }
       focus.box = box.clone();
       focus.area = area;
       focus.fit = false;

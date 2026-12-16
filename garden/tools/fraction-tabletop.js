@@ -7,6 +7,13 @@ import { DECIMAL_UNIT_COLORS, decimalEnamelBounds } from '../decimal-geometry.js
 // 0.6 + 0.7 = 1.3. Place-value pieces nest physically: a tenth is a slice of
 // the cube, a hundredth is a stick broken from that slice, and a thousandth is
 // a small cube broken from that stick. Coordinates are local to group.
+//
+// Every cube carries its own card: fraction or decimal, and the size of its
+// pieces. Re-cutting is exact or refused: 1/2 becomes 3/6, but asked for
+// fifths it wiggles "uh uh" and stays 1/2. The total appears only when every
+// cube is cut into the same size of piece, so a common denominator is
+// something students find (with fraction bars or a times table in the next
+// dock) and then test here.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -23,11 +30,6 @@ const icon = (extra) =>
 
 const MARKUP = `<div class="strip">
 <div class="header-controls">
-<div class="seg" role="group" aria-label="Number representation for the selected cube">
-<button class="seg-btn mode-label active" id="fractionMode" type="button" aria-pressed="true">Fractions</button>
-<button class="seg-btn mode-label" id="decimalMode" type="button" aria-pressed="false">Decimals</button>
-</div>
-<select id="partition" aria-label="Choose how to slice the selected cube"></select>
 <div class="pv-toggle-wrap" id="bundleBox" hidden>${BUNDLE_ICON}
 <label class="pv-pill" title="Group by place value: ten thousandths make a hundredth, ten hundredths make a tenth">
 <input type="checkbox" id="bundle" checked aria-label="Place-value grouping: ten small pieces join into the next larger piece">
@@ -36,7 +38,6 @@ const MARKUP = `<div class="strip">
 </div>
 <div class="tools" role="group" aria-label="Cubes on the table">
 <button class="tool" type="button" id="addCube" title="Put another one cube on the table" aria-label="Put another one cube on the table">${icon('<path d="M19.5 14.5v7M16 18h7"/>')}</button>
-<button class="tool" type="button" id="dropCube" title="Take the selected cube off the table" aria-label="Take the selected cube off the table">${icon('<path d="M16 18h7"/>')}</button>
 </div>
 </div>
 </div>
@@ -44,15 +45,22 @@ const MARKUP = `<div class="strip">
 <div class="rec-expr" id="sumExpr"></div>
 <div class="rec-expr prod" id="prod" hidden></div>
 </div>
-<div class="tools steppers" role="group" aria-label="Add and remove pieces in the selected cube">
+<div class="tools steppers" role="group" aria-label="Pieces in the selected cube, and the view">
 <button class="tool" type="button" id="less" aria-label="Remove one piece">−</button>
 <button class="tool" type="button" id="more" aria-label="Add one piece">+</button>
 <button class="tool" type="button" id="clear" aria-label="Empty the selected cube">↺</button>
+<span class="sep" aria-hidden="true"></span>
+<button class="tool" type="button" id="tiltUp" title="Tilt to look down from higher" aria-label="Tilt to look down from higher"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M12 15V5M8 9l4-4 4 4"/></svg></button>
+<button class="tool" type="button" id="tiltDown" title="Tilt to look from lower, more from the front" aria-label="Tilt to look from lower, more from the front"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M12 9v10M8 15l4 4 4-4"/></svg></button>
+<button class="tool" type="button" id="turnLeft" title="Turn the table left" aria-label="Turn the table left"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 13a7 7 0 1 0 2.2-6.2"/><path d="M4 4v4.5h4.5"/></svg></button>
+<button class="tool" type="button" id="turnRight" title="Turn the table right" aria-label="Turn the table right"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5 13a7 7 0 1 1-2.2-6.2"/><path d="M20 4v4.5h-4.5"/></svg></button>
+<button class="tool" type="button" id="zoomIn" title="Move closer" aria-label="Move closer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/></svg></button>
+<button class="tool" type="button" id="zoomOut" title="Move farther away" aria-label="Move farther away"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5"/></svg></button>
 </div>
 <div id="labels"></div>
 <div class="sr-only" id="announce" aria-live="polite" role="status" aria-atomic="true"></div>`;
 
-const CSS = `.record{flex-direction:column;gap:0}
+const CSS = `.record{flex-direction:column;gap:0;padding:2px 6px;border:1px solid #fff9;border-radius:16px;background:#f9f9f8e0;box-shadow:0 2px 6px #463f3210,0 10px 27px #463f320c;backdrop-filter:blur(16px)}
 #sumExpr{flex-wrap:wrap;max-width:min(94vw,860px);row-gap:2px}
 .term,.total{font:inherit;font-weight:700;height:auto;min-height:44px;min-width:0;padding:2px 7px;font-size:1em;line-height:1}
 .term{color:#86868b}
@@ -70,7 +78,19 @@ const CSS = `.record{flex-direction:column;gap:0}
 .tag .eq{color:#97979b;font-weight:500}
 .tag .alt{color:#86868b}
 .tag.sel{color:#1d1d1f;background:#fff;box-shadow:0 0 0 2px #1d1d1f1f,0 5px 14px #463f322a}
-#addCube:disabled,#dropCube:disabled{opacity:.3}`;
+#addCube:disabled{opacity:.3}
+.steppers .sep{width:1px;align-self:stretch;margin:4px 5px;background:#d1d1d6}
+.total.unlike{color:#c7c7cc}
+.card{position:absolute;left:0;top:0;transform:translate(-50%,10px);pointer-events:auto;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:5px;border-radius:14px;border:1px solid #fff9;background:#f9f9f8e8;box-shadow:0 2px 8px #463f321c;font:500 13px Lexend,system-ui,sans-serif;color:#1d1d1f}
+.card .seg{gap:2px;background:#e9e9ec;border-radius:10px;padding:2px}
+.card .seg-btn{flex:1;height:34px;min-width:0;font-size:13px;padding:0 10px;border-radius:8px}
+.card .row{display:flex;gap:4px;align-items:center}
+.card select{flex:1;height:34px;min-width:0;font-size:13px}
+.card .drop{height:34px;min-width:34px;font-size:17px}
+.card.sel{border-color:#fff;background:#fff;box-shadow:0 0 0 2px #1d1d1f1f,0 5px 14px #463f322a}
+.card.nope{animation:nope .5s}
+@keyframes nope{0%,100%{translate:0}14%{translate:-7px}28%{translate:6px}42%{translate:-5px}57%{translate:4px}71%{translate:-2px}}
+@media (prefers-reduced-motion:reduce){.card.nope{animation:none;box-shadow:0 0 0 2px #dc143c}}`;
 
 const TRAY_D = 0.14,
   BAND = 0.9,
@@ -92,7 +112,8 @@ const FX0 = -0.45,
   PITCH_Y = FY1 - FY0 + 0.4,
   PER_ROW = 5,
   MOST = 10;
-const FRACTIONS = FRACTION_DENOMINATORS,
+// Thousandths are a place value too, so a fraction may be written over 1000 here.
+const FRACTIONS = [...FRACTION_DENOMINATORS, 1000],
   DECIMALS = [10, 100, 1000];
 const PV = {
   ones: DECIMAL_UNIT_COLORS.one,
@@ -112,8 +133,10 @@ const NAMES = {
   12: 'Twelfths',
   16: 'Sixteenths',
   100: 'Hundredths',
+  1000: 'Thousandths',
 };
 const DEC_NAMES = { 10: 'Tenths (0.1)', 100: 'Hundredths (0.01)', 1000: 'Thousandths (0.001)' };
+const PIECES = (d) => NAMES[d].toLowerCase();
 const FONT = 'Lexend, system-ui, sans-serif';
 const places = (d) => Math.round(Math.log10(d));
 const gcd = (a, b) => {
@@ -211,7 +234,9 @@ export function mount(ctx) {
   // ── Stations: one cube, its bead, its ruler, its tray ──
   const stations = [];
   let chosen = null,
-    showTotal = true;
+    showTotal = true,
+    bundle = true;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const scale = (s) => (s.mode === 'fraction' ? s.fractionDen : s.decimalDen);
   const value = (s) => s.n / scale(s);
 
@@ -221,9 +246,7 @@ export function mount(ctx) {
       fractionDen: from.fractionDen ?? 4,
       decimalDen: from.decimalDen ?? 10,
       n: from.n ?? 0,
-      bundle: from.bundle ?? true,
     };
-    s.anchor = from.anchor ?? value(s);
     const g = (s.group = new THREE.Group());
     g.userData.station = s;
     const bed = (s.bed = new THREE.Mesh(bedGeometry, trayMat));
@@ -254,6 +277,9 @@ export function mount(ctx) {
     s.ghost.add(new THREE.LineSegments(ghostLines, ghostLine));
     s.ghost.renderOrder = 1;
     s.pieces = new THREE.Group();
+    // The cube body wiggles as one when a re-cut would leave leftovers.
+    s.body = new THREE.Group();
+    s.body.add(s.full, s.ghost, s.pieces);
     s.bead = new THREE.Group();
     const sphere = new THREE.Mesh(beadGeometry, chrome);
     sphere.castShadow = true;
@@ -264,13 +290,31 @@ export function mount(ctx) {
       ring.position.x = off;
       s.bead.add(ring);
     });
-    g.add(bed, zone, band, rail, hub, s.full, s.ghost, s.pieces, s.bead);
+    g.add(bed, zone, band, rail, hub, s.body, s.bead);
     group.add(g);
     s.tag = document.createElement('button');
     s.tag.type = 'button';
     s.tag.className = 'tag';
     s.tag.addEventListener('click', () => choose(s));
-    $('labels').append(s.tag);
+    // Each cube's own card: how it is written, and the size of its pieces.
+    s.card = document.createElement('div');
+    s.card.className = 'card';
+    s.card.innerHTML = `<div class="seg" role="group"><button type="button" class="seg-btn" data-m="fraction">Fraction</button><button type="button" class="seg-btn" data-m="decimal">Decimal</button></div><div class="row"><select></select><button type="button" class="drop">×</button></div>`;
+    s.card.addEventListener('pointerdown', () => choose(s));
+    for (const b of s.card.querySelectorAll('[data-m]'))
+      b.addEventListener('click', () => {
+        choose(s);
+        changeMode(s, b.dataset.m);
+      });
+    s.sizes = s.card.querySelector('select');
+    s.sizes.addEventListener('change', () => {
+      const d = Number(s.sizes.value);
+      choose(s);
+      recut(s, d);
+    });
+    s.drop = s.card.querySelector('.drop');
+    s.drop.addEventListener('click', () => dropCube(s));
+    $('labels').append(s.tag, s.card);
     return s;
   }
   function layout() {
@@ -309,11 +353,11 @@ export function mount(ctx) {
       };
       const sticks = (i, count) => {
         for (let j = 0; j < count; j++)
-          if (d === 1000 && !s.bundle) smalls(i, j, 10);
+          if (d === 1000 && !bundle) smalls(i, j, 10);
           else put(stickGeometry, PV.hundredths, sx(i), 0, lay(j));
       };
       for (let i = 0; i < whole; i++)
-        if (d === 10 || s.bundle) put(tenthGeometry, PV.tenths, sx(i), 0, 0);
+        if (d === 10 || bundle) put(tenthGeometry, PV.tenths, sx(i), 0, 0);
         else sticks(i, 10);
       if (d === 100) sticks(whole, rest);
       if (d === 1000) {
@@ -470,9 +514,16 @@ export function mount(ctx) {
   totalBtn.className = 'total';
   totalBtn.title = 'Tap to hide or show the total';
   totalBtn.addEventListener('click', () => {
+    if (!alike()) {
+      // Uh uh: every cube wiggles, pointing at the size on its card.
+      for (const s of stations) refuse(s);
+      announce.textContent = 'The cubes have different sizes of pieces. Cut every cube into the same size to add.';
+      return;
+    }
     showTotal = !showTotal;
     renderRecord();
   });
+  const alike = () => new Set(stations.map(scale)).size === 1;
   const fitInput = (el) => {
     el.style.width = Math.max(1, el.value.length) * 0.64 + 0.14 + 'em';
   };
@@ -533,18 +584,27 @@ export function mount(ctx) {
       }
       fitInput(decIn);
     }
-    const t = total();
-    totalBtn.innerHTML = showTotal ? t.html : '<span>?</span>';
+    // Only pieces of one size can be put together: no common size, no total.
+    const t = alike() ? total() : null;
+    totalBtn.innerHTML = t && showTotal ? t.html : '<span>?</span>';
     totalBtn.classList.toggle('veiled', !showTotal);
-    totalBtn.setAttribute('aria-label', showTotal ? `Total ${t.words}. Hide the total` : 'Total hidden. Show the total');
+    totalBtn.classList.toggle('unlike', !t);
+    totalBtn.setAttribute(
+      'aria-label',
+      !t
+        ? 'No total yet: the cubes have different sizes of pieces. Cut every cube into the same size to add.'
+        : showTotal
+          ? `Total ${t.words}. Hide the total`
+          : 'Total hidden. Show the total',
+    );
     // Equal groups: when every cube holds the same amount, the sum is also a product.
     const first = stations[0];
     const same =
       stations.length > 1 &&
       first.n > 0 &&
       stations.every((s) => s.mode === first.mode && scale(s) === scale(first) && s.n === first.n);
-    prod.hidden = !same;
-    if (same)
+    prod.hidden = !same || !t;
+    if (same && t)
       prod.innerHTML = `<span>${stations.length}</span><span class="op">×</span>${termHTML(first)}<span class="op">=</span>${
         showTotal ? t.html : '<span>?</span>'
       }`;
@@ -558,54 +618,78 @@ export function mount(ctx) {
     return t;
   }
 
-  // ── Controls for the selected cube ──
-  const parts = $('partition'),
-    bundleInput = $('bundle'),
+  // ── Each cube's card, and the strip ──
+  const bundleInput = $('bundle'),
     bundleBox = $('bundleBox');
-  function updateChoices() {
-    const s = chosen;
-    parts.replaceChildren();
-    for (const d of s.mode === 'fraction' ? FRACTIONS : DECIMALS) {
-      const option = document.createElement('option');
-      option.value = String(d);
-      option.textContent = s.mode === 'decimal' ? DEC_NAMES[d] : NAMES[d];
-      parts.appendChild(option);
+  function updateCard(s) {
+    const key = s.mode + scale(s);
+    if (s.cardKey !== key) {
+      s.cardKey = key;
+      s.sizes.replaceChildren(
+        ...(s.mode === 'fraction' ? FRACTIONS : DECIMALS).map((d) => {
+          const option = document.createElement('option');
+          option.value = String(d);
+          option.textContent = s.mode === 'decimal' ? DEC_NAMES[d] : NAMES[d];
+          return option;
+        }),
+      );
     }
-    parts.value = String(scale(s));
-    bundleBox.hidden = scale(s) < 100;
-    bundleInput.checked = s.bundle;
-    for (const m of ['fraction', 'decimal']) {
-      const button = $(m + 'Mode'),
-        on = m === s.mode;
-      button.setAttribute('aria-pressed', String(on));
-      button.classList.toggle('active', on);
+    s.sizes.value = String(scale(s));
+    const i = stations.indexOf(s) + 1;
+    s.sizes.setAttribute('aria-label', `Size of the pieces in cube ${i}`);
+    for (const b of s.card.querySelectorAll('[data-m]')) {
+      const on = b.dataset.m === s.mode;
+      b.setAttribute('aria-pressed', String(on));
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-label', `Write cube ${i} as a ${b.dataset.m}`);
     }
+    s.drop.hidden = stations.length <= 1;
+    s.drop.title = `Take cube ${i} off the table`;
+    s.drop.setAttribute('aria-label', s.drop.title);
+    s.card.classList.toggle('sel', s === chosen);
+  }
+  function refreshControls() {
+    for (const s of stations) updateCard(s);
+    bundleBox.hidden = !stations.some((s) => scale(s) >= 100);
+    bundleInput.checked = bundle;
     $('addCube').disabled = stations.length >= MOST;
-    $('dropCube').disabled = stations.length <= 1;
   }
   const announce = $('announce');
   function render(s, ruler = true) {
     buildPieces(s);
     if (ruler) drawRuler(s);
     const t = renderRecord();
-    announce.textContent = `Cube ${stations.indexOf(s) + 1} holds ${termWords(s)}. Total ${showTotal ? t.words : 'hidden'}.`;
+    announce.textContent = `Cube ${stations.indexOf(s) + 1} holds ${termWords(s)}. ${
+      !alike() ? 'The cubes have different sizes of pieces.' : showTotal ? 'Total ' + t.words + '.' : 'Total hidden.'
+    }`;
     requestRender();
   }
   function choose(s) {
     if (chosen === s) return;
     chosen = s;
-    updateChoices();
+    refreshControls();
     renderRecord();
     requestRender();
   }
+  // Uh uh: the cube wiggles and its card shakes; nothing changes.
+  function refuse(s, words) {
+    s.nope = performance.now();
+    s.card.classList.remove('nope');
+    void s.card.offsetWidth;
+    s.card.classList.add('nope');
+    clearTimeout(s.nopeTimer);
+    s.nopeTimer = setTimeout(() => s.card.classList.remove('nope'), 700);
+    updateCard(s);
+    if (words) announce.textContent = words;
+    requestRender();
+  }
 
-  // ── The working number (from Fraction & Decimal Space) ──
-  // `anchor` is the amount last chosen by dragging, stepping or typing. Changing
-  // the partition or the reading never moves it, so a round trip comes home.
+  // ── The working number ──
+  // A cube's amount is always exact. Re-cutting it into another size of piece,
+  // or writing it the other way, happens only when no piece would be left over.
   function setValue(s, n) {
     const d = scale(s);
     n = clamp(Math.round(n), 0, d);
-    s.anchor = n / d;
     if (s.n === n) return;
     s.n = n;
     render(s);
@@ -614,67 +698,48 @@ export function mount(ctx) {
     s.n = n;
     render(s);
   }
-  function nearest(v, d) {
-    const n = Math.round(v * d + 1e-9);
-    return v > 0 && v < 1 ? clamp(n, 1, d - 1) : n;
-  }
-  const SNAP = 0.03,
-    SNAP_REL = 0.12,
-    SIMPLEST = FRACTIONS.filter((d) => d !== 100);
-  function simplestFraction(v, s) {
-    if (v <= 1e-9 || v >= 1 - 1e-9) return { n: Math.round(v) * s.fractionDen, d: s.fractionDen };
-    const tol = Math.min(SNAP, SNAP_REL * v, SNAP_REL * (1 - v)) + 1e-9;
-    for (const within of [1e-9, tol])
-      for (const d of SIMPLEST) {
-        const n = Math.round(v * d);
-        if (n > 0 && n < d && Math.abs(n / d - v) <= within) return { n, d };
-      }
-    return { n: Math.round(v * 100), d: 100 };
-  }
-  // Fractions → decimals: keep the decimal partition when the value fits it,
-  // else the first of hundredths or thousandths that is exact (1/8 → 0.125).
-  function nearestDecimal(v, s) {
-    const d = exact(v, s.decimalDen) ? s.decimalDen : exact(v, 100) ? 100 : exact(v, 1000) ? 1000 : Math.max(100, s.decimalDen);
-    return { n: nearest(v, d), d };
-  }
   function step(s, dir) {
     setValue(s, s.n + dir);
   }
-  parts.addEventListener('change', () => {
-    const s = chosen,
-      d = Number(parts.value);
-    if (!(s.mode === 'fraction' ? FRACTIONS : DECIMALS).includes(d)) return;
+  function recut(s, d) {
+    const v = value(s);
+    if (d === scale(s) || !(s.mode === 'fraction' ? FRACTIONS : DECIMALS).includes(d)) return updateCard(s);
+    if (!exact(v, d)) return refuse(s, `${termWords(s)} cannot be cut into ${PIECES(d)} without a piece left over.`);
     if (s.mode === 'fraction') s.fractionDen = d;
     else s.decimalDen = d;
-    updateChoices();
-    show(s, nearest(s.anchor, d));
-  });
-  function changeMode(next) {
-    const s = chosen;
-    if (next === s.mode) return;
-    s.mode = next;
-    const f = next === 'fraction' ? simplestFraction(s.anchor, s) : nearestDecimal(s.anchor, s);
-    if (next === 'fraction') s.fractionDen = f.d;
-    else s.decimalDen = f.d;
-    updateChoices();
-    show(s, f.n);
+    refreshControls();
+    show(s, Math.round(v * d));
   }
-  $('fractionMode').addEventListener('click', () => changeMode('fraction'));
-  $('decimalMode').addEventListener('click', () => changeMode('decimal'));
+  // Written as a fraction, the same pieces keep their size: 0.30 is 30/100.
+  // Written as a decimal, the cube needs tenths, hundredths or thousandths.
+  function changeMode(s, next) {
+    if (next === s.mode) return updateCard(s);
+    const v = value(s),
+      d = scale(s);
+    if (next === 'fraction') {
+      s.fractionDen = d;
+    } else {
+      const to = DECIMALS.includes(d) ? d : DECIMALS.find((e) => exact(v, e));
+      if (!to) return refuse(s, `${termWords(s)} has no exact decimal in tenths, hundredths or thousandths.`);
+      s.decimalDen = to;
+    }
+    s.mode = next;
+    refreshControls();
+    show(s, Math.round(v * scale(s)));
+  }
   bundleInput.addEventListener('change', () => {
-    chosen.bundle = bundleInput.checked;
-    render(chosen, false);
+    bundle = bundleInput.checked;
+    for (const s of stations) buildPieces(s);
+    requestRender();
   });
 
   // Typing: the cube refills to match.
-  const whole = (str) => (/^\d{1,3}$/.test(str.trim()) ? Number(str) : NaN);
+  const whole = (str) => (/^\d{1,4}$/.test(str.trim()) ? Number(str) : NaN);
   function setFraction(n, d) {
     const s = chosen;
     s.fractionDen = d;
-    updateChoices();
-    n = clamp(n, 0, d);
-    s.anchor = n / d;
-    show(s, n);
+    refreshControls();
+    show(s, clamp(n, 0, d));
   }
   numIn.addEventListener('input', () => {
     const n = whole(numIn.value),
@@ -711,8 +776,7 @@ export function mount(ctx) {
       typed = (m[2] || '').length;
     const d = typed === 3 ? 1000 : typed === 2 ? Math.max(100, s.decimalDen) : s.decimalDen;
     s.decimalDen = d;
-    updateChoices();
-    s.anchor = Math.round(v * d) / d;
+    refreshControls();
     show(s, Math.round(v * d));
   });
   for (const el of [numIn, denIn, decIn]) {
@@ -746,6 +810,22 @@ export function mount(ctx) {
       if (performance.now() - pressed > 900) fn();
     });
   }
+  // ── The view, one finger at a time ──
+  // Projector touch boards miss two-finger gestures, so turning, tilting and
+  // zooming are buttons too. Each press is a small step; holding repeats.
+  function look(rise, turn, zoom) {
+    if (!ctx.frame || !ctx.view) return;
+    const v = ctx.view(),
+      target = ctx.eye().sub(v);
+    const elevation = clamp(Math.atan2(v.z, Math.hypot(v.x, v.y)) + rise, 0.12, 1.45);
+    ctx.frame(target, v.length() * zoom, elevation, { heading: Math.atan2(v.x, -v.y) + turn, immediate: true });
+  }
+  holdable($('tiltUp'), () => look(0.05, 0, 1));
+  holdable($('tiltDown'), () => look(-0.05, 0, 1));
+  holdable($('turnLeft'), () => look(0, -0.07, 1));
+  holdable($('turnRight'), () => look(0, 0.07, 1));
+  holdable($('zoomIn'), () => look(0, 0, 0.94));
+  holdable($('zoomOut'), () => look(0, 0, 1 / 0.94));
   holdable($('less'), () => step(chosen, -1));
   holdable($('more'), () => step(chosen, 1));
   $('clear').addEventListener('click', () => setValue(chosen, 0));
@@ -754,30 +834,29 @@ export function mount(ctx) {
   function addCube() {
     if (stations.length >= MOST) return;
     const like = chosen;
-    const s = makeStation({ mode: like.mode, fractionDen: like.fractionDen, decimalDen: like.decimalDen, bundle: like.bundle });
+    const s = makeStation({ mode: like.mode, fractionDen: like.fractionDen, decimalDen: like.decimalDen });
     stations.push(s);
     layout();
     chosen = s;
-    updateChoices();
+    refreshControls();
     render(s);
   }
-  function dropCube() {
+  function dropCube(s = chosen) {
     if (stations.length <= 1) return;
-    const s = chosen,
-      i = stations.indexOf(s);
+    const i = stations.indexOf(s);
     stations.splice(i, 1);
     for (const m of s.pieces.children) m.dispose();
     group.remove(s.group);
     s.tex.dispose();
     s.bandMat.dispose();
     s.tag.remove();
+    s.card.remove();
     layout();
-    chosen = stations[Math.min(i, stations.length - 1)];
-    updateChoices();
+    if (chosen === s) chosen = stations[Math.min(i, stations.length - 1)];
+    refreshControls();
     render(chosen, false);
   }
-  $('addCube').addEventListener('click', addCube);
-  $('dropCube').addEventListener('click', dropCube);
+  $('addCube').addEventListener('click', () => addCube());
 
   // ── Hands on the beads ──
   function projected(s, x) {
@@ -909,7 +988,7 @@ export function mount(ctx) {
   for (const n of [6, 7]) stations.push(makeStation({ mode: 'decimal', decimalDen: 10, n }));
   layout();
   chosen = stations[0];
-  updateChoices();
+  refreshControls();
   for (const s of stations) render(s);
   // Rulers are printed in Lexend; reprint once the face has arrived.
   document.fonts?.load(`800 100px ${FONT}`).then(() => {
@@ -922,8 +1001,9 @@ export function mount(ctx) {
     bounds() {
       const last = stations[stations.length - 1];
       const cols = Math.min(stations.length, PER_ROW);
+      // In front of the trays: room for each cube's card.
       return new THREE.Box3(
-        new V3(FX0, last.oy + FY0, -TRAY_D),
+        new V3(FX0, last.oy + FY0 - 0.55, -TRAY_D),
         new V3((cols - 1) * PITCH_X + FX1, FY1, 1),
       );
     },
@@ -933,22 +1013,42 @@ export function mount(ctx) {
         const a = ctx.screen(tagPoint.set(s.ox, s.oy, 0)),
           b = ctx.screen(tagPoint.set(s.ox + 1, s.oy, 0));
         const p = ctx.screen(tagPoint.set(s.ox + 0.5, s.oy + 0.55, 1.16));
-        s.tag.hidden = p.behind || Math.hypot(b.x - a.x, b.y - a.y) < 64;
+        const size = Math.hypot(b.x - a.x, b.y - a.y);
+        s.tag.hidden = p.behind || size < 64;
         s.tag.style.left = p.x + 'px';
         s.tag.style.top = p.y + 'px';
+        const c = ctx.screen(tagPoint.set(s.ox + 0.5, s.oy + FY0, 0));
+        s.card.hidden = c.behind || size < 80;
+        s.card.style.left = c.x + 'px';
+        s.card.style.top = c.y + 'px';
       }
     },
+    // The uh-uh wiggle of a refused re-cut.
+    tick(now) {
+      let moving = false;
+      for (const s of stations) {
+        if (!s.nope) continue;
+        const e = (now - s.nope) / 520;
+        if (e >= 1 || reduced.matches) {
+          s.nope = 0;
+          s.body.position.x = 0;
+        } else {
+          s.body.position.x = Math.sin(e * Math.PI * 6) * 0.035 * (1 - e);
+          moving = true;
+        }
+      }
+      return moving;
+    },
+    // A tray of cubes is read from in front and above, not from overhead.
+    focusElevation: 0.66,
+    // From the sun's side, like Volume Space's solids, so the faces in view
+    // catch the light instead of sitting in the pieces' own shade.
+    focusHeading: -Math.PI / 7,
     save: () => ({
       chosen: stations.indexOf(chosen),
       showTotal,
-      cubes: stations.map(({ mode, fractionDen, decimalDen, n, bundle, anchor }) => ({
-        mode,
-        fractionDen,
-        decimalDen,
-        n,
-        bundle,
-        anchor,
-      })),
+      bundle,
+      cubes: stations.map(({ mode, fractionDen, decimalDen, n }) => ({ mode, fractionDen, decimalDen, n })),
     }),
     targets: () =>
       Object.fromEntries(stations.map((s, i) => ['bead' + i, s.bead.position.clone().add(s.group.position)])),
