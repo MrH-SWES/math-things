@@ -82,6 +82,10 @@ export function createDocks(env) {
   }
   const allDims = () => new Map(SLOTS.map((k) => [k, dimsFor(k)]));
   const same = (a, b) => a && a.length === b.length && a.every((n, i) => Math.abs(n - b[i]) < 0.05);
+  // A longer ruler or a second picture made in Focus must not move
+  // anyone on return. Resume normal layout on the next change in the
+  // room (another size change or seating a tool).
+  const held = new Map();
 
   // Place a tool: yaw to the dock's heading and its footprint's centre on the pad.
   function settle(t, k) {
@@ -98,6 +102,7 @@ export function createDocks(env) {
     return t.api.bounds().getCenter(new V3()).applyMatrix4(t.group.matrixWorld);
   }
   function layout() {
+    held.clear();
     const dims = allDims();
     state.radius = Math.max(state.radius, solve(dims));
     for (const [k, t] of state.seats) settle(t, k);
@@ -315,6 +320,7 @@ export function createDocks(env) {
   // Releasing only forgets the seat. Nothing moves, and the neighbours keep their spacing.
   function release(t) {
     if (t?.seat === undefined) return;
+    held.delete(t);
     if (state.seats.get(t.seat) === t) state.seats.delete(t.seat);
     delete t.seat;
     if (!state.seats.size) state.radius = solve(new Map(SLOTS.map((k) => [k, DEFAULT])));
@@ -401,9 +407,10 @@ export function createDocks(env) {
       b.setAttribute('aria-label', b.title);
     }
     if (state.seats.size && !busy()) {
-      const now = allDims();
-      let moved = [...now].some(([k, d]) => !same(state.dims.get(k), d));
+      let moved = false;
       for (const [k, t] of state.seats) {
+        if (held.get(t)?.equals(t.api.bounds())) continue;
+        if (!same(state.dims.get(k), dimsFor(k))) moved = true;
         const c = centreOf(t),
           p = frameAt(k).pos;
         if (Math.hypot(c.x - p.x, c.y - p.y) > 0.75) moved = true;
@@ -439,7 +446,8 @@ export function createDocks(env) {
     };
   }
 
-  function setFocused(focused) {
+  function setFocused(focused, returning) {
+    if (returning) held.set(returning, returning.api.bounds().clone());
     state.focused = focused;
     root.visible = state.on && !focused;
     bar.inert = focused;

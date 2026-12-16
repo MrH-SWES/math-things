@@ -1,4 +1,4 @@
-"""Recheck the v1 roster and flag changes to the source environment for review."""
+"""Check the Garden roster and flag changes to the source environment for review."""
 from pathlib import Path
 import re
 
@@ -20,8 +20,10 @@ def volume_room(source):
 
 
 def roster():
-    return set(re.findall(r"""\[\s*['"]([a-z0-9-]+)['"]\s*,""",
-                          (garden / "catalog.js").read_text(encoding="utf8")))
+    rows = re.findall(r"""^\s*\[['"]([a-z0-9-]+)['"]\s*,""",
+                      (garden / "catalog.js").read_text(encoding="utf8"), re.M)
+    assert len(set(rows)) == len(rows), "Duplicate picker entry"
+    return set(rows)
 
 
 three = re.compile(r"WebGLRenderer|RoomEnvironment|three@|\bTHREE\.")
@@ -40,26 +42,34 @@ for path in sorted(apps.rglob("*")):
         excluded.add(slug)
         print("OUT ", path.relative_to(apps.parent))
 
-reviewed = {"nets", "puzzle-cube", "slicing-solids", "solids", "prime-altar-preview"}
+reviewed = {"nets", "puzzle-cube", "slicing-solids", "solids", "prime-altar-preview", "prime-altar-v2"}
 assert excluded == reviewed, f"Review changes in Three.js candidates: {excluded ^ reviewed}"
 # Apps whose source has no Three.js of its own and were built by hand as native Garden tools.
 # They share the room, the unit and the camera; they are not evidence about the studio.
-native = {"number-line", "ten-frame", "rekenrek", "plates-and-bags", "place-value-blocks-original", "quadrilateral-jig", "fraction-lab"}
-for slug in native & roster():
+native = {"number-line", "ten-frame", "rekenrek", "plates-and-bags", "place-value-blocks-original", "quadrilateral-jig", "fraction-lab", "the-dial"}
+machines = {"addition-machine", "subtraction-machine"}
+for slug in native:
     assert (apps / slug / "index.html").is_file(), slug
     assert slug not in included | excluded, f"{slug} now has its own renderer: review"
-assert included | (native & roster()) == roster(), f"Check Garden catalog: {(included | native) ^ roster()}"
+expected = included | native | machines
+assert expected == roster(), f"Check Garden catalog: {expected ^ roster()}"
 instruments = list((garden / "tools").glob("*.js"))
 # Prime Altar is intentionally parked but its complete native source is kept.
 parked = {"prime-altar"}
 assert roster().isdisjoint(parked)
 assert roster() | parked == {p.stem for p in instruments}
-for path in instruments:
+for path in [*instruments, garden / "algorithm-machine.js"]:
     src = path.read_text(encoding="utf8")
-    assert f"apps/{path.stem}/index.html" in src, path
-    assert (garden / "thumbnails" / (path.stem + ".webp")).is_file(), path
-    assert "export function mount(ctx)" in src, path
+    if path in instruments:
+        if path.stem in machines:
+            assert "from '../algorithm-machine.js'" in src, path
+        else:
+            assert f"apps/{path.stem}/index.html" in src, path
+        assert (garden / "thumbnails" / (path.stem + ".webp")).is_file(), path
+        assert "export function mount(ctx)" in src, path
+    else:
+        assert "export function mountMachine(ctx, kind)" in src
     assert not re.search(r"new (?:THREE\.)?(?:WebGLRenderer|Scene|\w+Camera|OrbitControls)\(|"
                          r"requestAnimationFrame\(|<iframe|canvas.addEventListener\(", src), path
 
-print(f"{len(list(apps.rglob('index.html')))} entry points, {len(roster())} Garden tools ({len(native & roster())} native)")
+print(f"{len(list(apps.rglob('index.html')))} entry points, {len(roster())} Garden tools ({len(native)} native adaptations, {len(machines)} new machines)")

@@ -38,7 +38,7 @@ async function run(touch) {
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: touch,
-    offline: !!process.env.GARDEN_URL,
+    offline: process.env.GARDEN_URL?.startsWith('file:'),
     reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce',
   });
   const cdp = await page.context().newCDPSession(page);
@@ -470,7 +470,19 @@ async function run(touch) {
       for (let n = 1; n <= 6; n++) await fingers('touchMove', pair(spread / Math.pow(amount, n / 6 / 1.1)));
       await fingers('touchEnd', []);
     } else {
-      await page.mouse.move(width * 0.5, height * 0.5);
+      // A scrollable record can sit across the middle of a phone.
+      // Wheel over the nearest exposed canvas, never through the slate.
+      const at = await page.evaluate(() => {
+        const canvas = document.querySelector('canvas');
+        for (let d = 0; d < Math.max(innerWidth, innerHeight) / 2; d += 8) {
+          for (const [dx, dy] of [[0, d], [0, -d], [d, 0], [-d, 0]]) {
+            const x = innerWidth / 2 + dx, y = innerHeight / 2 + dy;
+            if (document.elementFromPoint(x, y) === canvas) return { x, y };
+          }
+        }
+      });
+      assert.ok(at, 'no clear canvas for the room wheel');
+      await page.mouse.move(at.x, at.y);
       await page.mouse.wheel(0, (Math.log(amount) * 100) / (-1.1 * Math.log(0.95)));
     }
     await wait(500);

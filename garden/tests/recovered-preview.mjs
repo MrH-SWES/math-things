@@ -11,7 +11,7 @@ const id = 'place-value-blocks-original';
 const touch = !!process.env.TOUCH;
 const width = +(process.env.WIDTH || (touch ? 390 : 1366));
 const height = +(process.env.HEIGHT || (touch ? 844 : 768));
-const page = await browser.newPage({viewport:{width,height},hasTouch:touch,reducedMotion:'reduce'});
+const page = await browser.newPage({viewport:{width,height},hasTouch:touch,reducedMotion:'reduce',offline:URL.startsWith('file:')});
 page.setDefaultTimeout(9000);
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));

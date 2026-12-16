@@ -1137,7 +1137,7 @@ export function mount(ctx) {
       const sx = shakeX(t.shake, now);
       if (sx) moving = true;
       t.g.position.set(t.cur.x + sx, t.cur.y, t.cur.z);
-      t.g.scale.setScalar(t.s * (1 + 0.14 * call));
+      t.pulse = t.s * (1 + 0.14 * call);
       if (Math.abs(t.dim - t.dimTo) > 0.003) {
         t.dim += (t.dimTo - t.dim) * k;
         moving = true;
@@ -1195,6 +1195,9 @@ export function mount(ctx) {
 
   return {
     bounds: () => bounds,
+    prepare() {
+      for (const t of tokens) if (t) ctx.sizeHandle(t.g, 3.5, 30, t.pulse);
+    },
     bankAnchor: () => new V3((bounds.min.x + bounds.max.x) / 2, bounds.max.y, 0),
     save: () => ({
       a: S.a,

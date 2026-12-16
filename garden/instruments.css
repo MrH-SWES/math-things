@@ -357,6 +357,7 @@ select {
 .slate {
   display: block;
   position: absolute;
+  width: max-content;
   pointer-events: auto;
   font:
     700 clamp(16px, 1.65vw, 24px)/1.15 Lexend,

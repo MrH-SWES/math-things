@@ -22,7 +22,7 @@ async function run(width, height, touch) {
   const label = mode + '-' + width + 'x' + height;
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch: touch, isMobile: touch,
-    reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce', offline: !!process.env.GARDEN_URL,
+    reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce', offline: process.env.GARDEN_URL?.startsWith('file:'),
   });
   page.setDefaultTimeout(20000);
   const cdp = await page.context().newCDPSession(page);
@@ -130,11 +130,64 @@ async function run(width, height, touch) {
       assert.deepEqual(back.camera, before.camera, 'camera was not restored exactly');
       assert.equal(back.active, before.active, 'previous selection');
       assert.deepEqual(snapshot(back), snapshot(edited), 'exit lost an edit or moved a tool');
-      assert.deepEqual(await docks(), pads);
+      // Edits can grow the working surface. The *pad*, yaw and root
+      // beneath it, and every other station, must still be identical.
+      const layout = (d) => ({ ...d, slots: d.slots.map((s) =>
+        s.tool?.id === id ? { ...s, tool: { id, yaw: s.tool.yaw } } : s) });
+      assert.deepEqual(layout(await docks()), layout(pads));
       assert.equal(hardware, await camera());
       assert.ok(back.tools.every((t) => t.visible));
       assert.ok(await page.locator('#focusDone').isHidden());
     };
+  }
+  async function workInFocus(id) {
+    const targets = (await tool(id)).targets;
+    const hit = async (p) => {
+      await tap(p);
+      await next();
+    };
+    switch (id) {
+      case 'quadrilateral-jig': {
+        const corner = targets['0'], before = (await tool(id)).state.points;
+        await drag(corner, { x: corner.x + 26, y: corner.y + 12 });
+        const after = (await tool(id)).state.points;
+        assert.notDeepEqual(after[0], before[0]);
+        assert.deepEqual(after.slice(1), before.slice(1));
+        break;
+      }
+      case 'plates-and-bags': {
+        await hit(targets.plate0);
+        await press('[focused] #bB');
+        await next();
+        if (process.env.MOTION) await page.waitForTimeout(750);
+        await hit((await tool(id)).targets.bag0);
+        const { B, done } = (await tool(id)).state;
+        assert.deepEqual(B.placed, [0]);
+        assert.deepEqual(done.P.c, [1, 0, 0]);
+        assert.equal(done.B.r, 9);
+        break;
+      }
+      case 'the-dial':
+        await drag(targets.deg0, targets.deg90);
+        assert.equal((await tool(id)).state.time, '12:15');
+        break;
+      case 'addition-machine':
+        await hit(targets.lane0m);
+        assert.equal((await tool(id)).state.phase, 'fuse');
+        await hit((await tool(id)).targets.puck0);
+        assert.deepEqual((await tool(id)).state.written.sum[0], 5);
+        break;
+      case 'subtraction-machine':
+        await hit(targets.lane0m);
+        assert.equal((await tool(id)).state.calling, 1);
+        await hit((await tool(id)).targets.puck1);
+        assert.deepEqual((await tool(id)).state.written.vals[0], [2, 12]);
+        break;
+      default:
+        return;
+    }
+    assert.equal((await view()).focused, id);
+    await shot(id + '-edited');
   }
   try {
     await page.goto((process.env.GARDEN_URL || 'http://garden.test/') + '?test');
@@ -152,6 +205,7 @@ async function run(width, height, touch) {
           id === 'exponent-understander' ? await point(id, 0, 0, 0) :
           { x: t.rect.x, y: Math.max(4, t.rect.y) };
         const close = await open(id, p);
+        await workInFocus(id);
         await close();
         await choose(id, false);
         console.log('PASS', label, id);
@@ -179,6 +233,12 @@ async function run(width, height, touch) {
       await checkFit(VOLUME);
       await page.setViewportSize({ width, height });
       await next();
+      const input = page.locator('[focused] #fx');
+      await input.fill('35');
+      await next();
+      assert.equal((await tool(VOLUME)).state.n, 35, 'extend ruler beyond its pad');
+      await checkFit(VOLUME);
+      await shot('long-ruler');
       const eye = (await view()).camera;
       await drag({ x: 6, y: height - 15 }, { x: 89, y: height - 23 });
       assert.notDeepEqual((await view()).camera, eye, 'orbit whilst focused');

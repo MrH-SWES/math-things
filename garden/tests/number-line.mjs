@@ -17,7 +17,10 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || undefined,
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
-const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, reducedMotion: 'reduce' });
+const page = await browser.newPage({
+  viewport: { width, height }, hasTouch: touch, reducedMotion: 'reduce',
+  offline: process.env.GARDEN_URL?.startsWith('file:'),
+});
 const cdp = await page.context().newCDPSession(page);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack?.slice(0, 400)));

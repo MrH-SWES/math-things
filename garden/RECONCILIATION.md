@@ -1,5 +1,7 @@
 # Private Tool Garden reconciliation
 
+This note records the earlier 16-tool checkpoint. See the [Garden README](README.md) for the current roster, Focus, camera gestures, whole bags and verification commands.
+
 ## What changed
 
 Base: published Garden at `c8b94dd`. Retain that build's room camera, gestures, upright boards, shared unit code, decimal shapes, and all existing registered tools except Prime Altar. The older Claude checkpoint `3154294` supplied the Plates & Bags model and native module; its overlapping room, board and decimal edits were not applied wholesale. The separate floor checkpoint `0c14099` supplied the warm matte ground and active-picker removal. Prime Altar source and standalone app remain intact. The active catalog has 16 tools, including Plates & Bags. No standalone apps or homepage changed.

@@ -49,7 +49,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROME||undefine
 const touch=!!process.env.TOUCH;
 const width=+(process.env.WIDTH||(touch?390:1920));
 const height=+(process.env.HEIGHT||(touch?844:1080));
-const page=await browser.newPage({viewport:{width,height},hasTouch:touch,reducedMotion:'reduce'});
+const url=process.env.GARDEN_URL||pathToFileURL(resolve('garden/Tool-Garden.html')).href;
+const page=await browser.newPage({viewport:{width,height},hasTouch:touch,reducedMotion:'reduce',offline:url.startsWith('file:')});
 page.setDefaultTimeout(12000);
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
@@ -68,7 +69,6 @@ async function summon(id, out=true){
   },[id,out]);
 }
 try{
-  const url=process.env.GARDEN_URL||pathToFileURL(resolve('garden/Tool-Garden.html')).href;
   await page.goto(url+'?test');
   await page.waitForFunction(()=>!!window.garden);
   const cam=(await inspect()).camera;

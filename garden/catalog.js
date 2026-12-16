@@ -21,6 +21,9 @@ export const catalog = [
   ['plates-and-bags', 'Plates & Bags', 0],
   ['place-value-blocks-original', 'Place Value Blocks', 0],
   ['quadrilateral-jig', 'Quadrilateral Jig', upright, true],
+  ['the-dial', 'The Dial', upright, true],
+  ['addition-machine', 'Addition Machine', 0.49],
+  ['subtraction-machine', 'Subtraction Machine', 0.49],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({

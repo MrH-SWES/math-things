@@ -21,6 +21,7 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 const page = await browser.newPage({
+  offline: process.env.GARDEN_URL?.startsWith('file:'),
   viewport: { width, height },
   hasTouch: touch,
   reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce',

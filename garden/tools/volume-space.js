@@ -1452,6 +1452,9 @@ export function mount(ctx) {
   return {
     bounds: contentBox,
     unitMesh: () => slots[0].mesh,
+    prepare() {
+      for (const b of Object.values(beads)) ctx.sizeHandle(b.group, 2 * BEAD_R, 18, b.scale);
+    },
     // A low tray and a narrow standing rail are not a solid wall the
     // height of the ruler. Keep the space above the empty track usable.
     solids() {

@@ -25,7 +25,9 @@ async function run(touch) {
   const mode = touch ? 'touch' : 'mouse';
   const width = +process.env.WIDTH || (touch ? 1024 : 1366),
     height = +process.env.HEIGHT || 768;
+  const url = process.env.GARDEN_URL || new URL('../Tool-Garden.html', import.meta.url).href;
   const page = await browser.newPage({
+    offline: url.startsWith('file:'),
     viewport: { width, height },
     hasTouch: touch,
     reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce',
@@ -34,7 +36,7 @@ async function run(touch) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.setDefaultTimeout(7000);
-  await page.goto(process.env.GARDEN_URL + '?test');
+  await page.goto(url + '?test');
   await page.waitForFunction(() => !!window.garden);
   const inspect = () => page.evaluate(() => window.garden.inspect());
   const tool = async () => (await inspect()).tools.find((t) => t.id === ID);

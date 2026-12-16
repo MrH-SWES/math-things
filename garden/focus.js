@@ -52,33 +52,54 @@ export function restorePose(camera, controls, pose, baseMin = pose.minDistance) 
   camera.updateMatrixWorld();
 }
 
+// An open tray, its upright rail and a stack of cubes fill only part
+// of their enclosing box. Use the actual parts for the projected outline.
+export function focusBoxes(tool) {
+  const parts = tool.api.surfaces ?? tool.api.solids?.();
+  return parts?.length > 1 ? parts : [tool.api.bounds()];
+}
+
 // Leave the tool in its seat. Look squarely at a board, down at a tray,
 // or obliquely across a solid so its depth and handles remain visible.
-export function frameDocked(camera, controls, tool, area) {
+export function frameTool(camera, controls, tool, area, launchBox) {
   const solid = ['volume-space', 'exponent-understander'].includes(tool.id);
   const az = tool.root.rotation.z - (solid ? Math.PI / 7 : 0);
   const el = tool.board ? 0.02 : solid ? 0.66 : Math.PI / 2 - tool.tilt - 0.19;
   const eye = new Vector3(Math.sin(az) * Math.cos(el), -Math.cos(az) * Math.cos(el), Math.sin(el));
   const right = new Vector3(Math.cos(az), Math.sin(az), 0);
   const up = new Vector3().crossVectors(eye, right);
-  const box = tool.api.bounds();
-  const center = tool.group.localToWorld(box.getCenter(new Vector3()));
+  const center = tool.group.localToWorld((launchBox ?? tool.api.bounds()).getCenter(new Vector3()));
   const corners = [];
-  for (let i = 0; i < 8; i++) {
-    const p = new Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
-    p.applyMatrix4(tool.group.matrixWorld).sub(center);
-    corners.push({ x: p.dot(right), y: p.dot(up), z: p.dot(eye) });
+  for (const box of launchBox ? [launchBox] : focusBoxes(tool)) {
+    for (let i = 0; i < 8; i++) {
+      const p = new Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+      p.applyMatrix4(tool.group.matrixWorld).sub(center);
+      corners.push({ x: p.dot(right), y: p.dot(up), z: p.dot(eye) });
+    }
   }
 
   // In camera space each corner at depth z must project between slopes
-  // lo and hi. Intersect the possible offsets for all eight corners.
+  // lo and hi. Intersect the possible offsets for every corner.
   // A bounding sphere would leave a long ruler tiny on a wide screen.
   const focal = innerHeight / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
   function axis(key, min, max) {
     const lo = min / focal, hi = max / focal;
     const a = Math.max(...corners.map((p) => p[key] + hi * p.z));
     const b = Math.min(...corners.map((p) => p[key] + lo * p.z));
-    return { distance: (a - b) / (hi - lo), offset: (d) => MathUtils.clamp(0, a - hi * d, b - lo * d) };
+    function offset(d) {
+      // Centre the silhouette in screen space, constrained by the
+      // toolbar, slate and safe area. Perspective makes the two visible
+      // extremes depend on depth as well as the offset.
+      let low = a - hi * d, high = b - lo * d;
+      for (let i = 0; i < 20 && high - low > 1e-6; i++) {
+        const mid = (low + high) / 2;
+        const slopes = corners.map((p) => (p[key] - mid) / (d - p.z));
+        if (Math.min(...slopes) + Math.max(...slopes) > 0) low = mid;
+        else high = mid;
+      }
+      return (low + high) / 2;
+    }
+    return { distance: (a - b) / (hi - lo), offset };
   }
   const x = axis('x', area.left - innerWidth / 2, area.right - innerWidth / 2);
   const y = axis('y', innerHeight / 2 - area.bottom, innerHeight / 2 - area.top);

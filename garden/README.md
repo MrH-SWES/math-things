@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-This build combines the [reconciled Garden](RECONCILIATION.md), the room-scale wall, eight docks, and the tools restored from the earlier 17-tool preview. The docked and undocked instruments use the same world units.
+The Garden has 22 Math Things. Twenty can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -13,18 +13,19 @@ python3 -m http.server 4193 --bind 127.0.0.1 --directory garden
 ## In the room
 
 - **Summon** a tool by tapping or clicking the empty floor and choosing a thumbnail. **G** opens the same picker from the keyboard.
-- **Hide the controls** with one tap on empty floor. The math stays in place. Tap a tool to show its controls without making an edit. Tap empty floor again while the controls are hidden to open the picker. **Esc** closes the picker or hides controls.
+- **Hide the controls** with one tap on empty floor. The math stays in place. Tap a loose tool or the exposed edge of an occupied dock to show its controls. Tap empty floor again while the controls are hidden to open the picker. **Esc** closes the picker or hides controls.
+- **Focus** by tapping a docked tool. The tool fills the available view in its own orientation. The other tools and docks fade out and stop receiving input. Dragging a piece directly in the room still edits it. Press **Done** at the top left or **Esc** to return to the exact previous view and selection. Your edits stay with the tool.
 - **Move a whole tool** by dragging its four-arrow grip. Drag the round arrow to turn it in place. On an upright board, swipe that arrow sideways.
 - **Change the math** by dragging a bead, rail or piece. With controls visible, you can tap a printed Array Board cell directly, even when another tool is selected.
 - **Put a tool away** with its **×** or choose its thumbnail marked **−**. Bring it back from the picker. It keeps its work and heading, and returns to its spot if clear.
-- **Pan** by dragging empty floor with one finger or the left mouse button. **Orbit** by sliding two fingers together or dragging with the right button. **Zoom** with a pinch or the wheel. Lift your fingers to switch between orbit and zoom.
+- **Orbit** by dragging empty floor with one finger or the left mouse button. **Pan** by sliding two fingers together, right-dragging or holding Shift or Ctrl while left-dragging. **Zoom** with a pinch or the wheel. Lift your fingers to switch between pan and pinch.
 - **Zooming Number Line** starts at 1. Drag the metal bead or its flag. Spread two fingers over 1 or use the wheel to reveal tenths. The three colored bars open **Wall heights** at 100. Choose a height along the bottom, then use the curved arrow to return to the view you left. The target button and **Find bead** in the floor picker bring the current bead into close view.
 
 Every fresh load begins empty. Tools keep their state for the life of this tab. Reloading starts a new room. Nothing is saved remotely or written to browser storage.
 
 ## Roster and provenance
 
-The [reconciliation notes](RECONCILIATION.md) describe the base Garden at `c8b94dd`, the warm floor and the Plates & Bags adaptation. All wall changes live under `garden/`. The standalone apps, homepage and deployment setup are unchanged.
+The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. The current build starts with the 19-tool Garden at `a29316e` and the flagship finishes at `12db2b5`. The standalone apps, homepage and deployment setup are unchanged.
 
 | Tool | Original source | Representative browser check |
 | --- | --- | --- |
@@ -46,18 +47,27 @@ The [reconciliation notes](RECONCILIATION.md) describe the base Garden at `c8b94
 | Rekenrek | [apps/rekenrek/index.html](../apps/rekenrek/index.html) | Slide the beads |
 | Place Value Blocks | [apps/place-value-blocks-original/index.html](../apps/place-value-blocks-original/index.html) | Place, remove or tip blocks without leaving the shared room |
 | Quadrilateral Jig | [apps/quadrilateral-jig/index.html](../apps/quadrilateral-jig/index.html) | Drag a locked shape, test triangle constraints and use the labels-off quiz |
-| Plates & Bags | [apps/plates-and-bags/index.html](../apps/plates-and-bags/index.html) | Drag a cube into a holder, switch modes and summon Volume Space |
+| Plates & Bags | [apps/plates-and-bags/index.html](../apps/plates-and-bags/index.html) | Deal counters onto plates, place sealed bags in whole groups and refuse an overflowing bag |
+| The Dial | [apps/the-dial/index.html](../apps/the-dial/index.html) | Drag the minute hand through a full turn, measure elapsed time and compare parts of an hour |
+| Addition Machine | [Shared machine](algorithm-machine.js) | Combine each column, fuse ten and carry into the next place, including 999 + 999 |
+| Subtraction Machine | [Shared machine](algorithm-machine.js) | Break a hundred and a ten to subtract through the zero in 402 − 157 |
+
+### Working with groups
+
+In **Plates & Bags**, 12 ÷ 3 can mean sharing 12 among three plates or finding how many bags of three fit on the tray. Each picture keeps its own work. Finish both to compare them. A whole bag that would overfill the tray shakes and stays on the shelf.
+
+Both **machines** accept positive numbers up to 999. For subtraction the second number must fit within the first. Start with the ones. Tap a column to combine or take away. When a group must be made or broken, use the metal puck. The written algorithm follows those moves, including carries and crossed-out counts. Undo steps back one physical move and its notation. **O**, **T**, **H** and **K** select a column. Hold **Shift** with the letter to use its puck.
 
 ### How the set was chosen
 
-The audit covered 83 app index files across 82 top-level app directories, the legacy number line and the app scripts, including bundled code. Sixteen app pages contain their own Three.js setup. The Prime Altar preview also bundles Three.js. Twelve share the Volume Space studio.
+The audit covers 84 app index files across 83 top-level app directories, the legacy number line and the app scripts, including bundled code. Twelve share the Volume Space studio.
 
 For this snapshot the evidence is the Volume Space lineage in source, warm three-stop backdrop, Neutral tone mapping, soft shadows, RoomEnvironment PMREM at 0.04 with environment intensity 0.36, the same hemisphere ground tint and sun color. Some tools originally looked straight at a work surface or used a different camera. The shared studio is the qualifying feature. Fair Share Estimate is included even though it is a prototype.
 
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Quadrilateral Jig and Fraction Bars are native Garden adaptations added separately to those twelve. Prime Altar is parked outside the active catalog.
+- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Quadrilateral Jig, Fraction Bars and The Dial are native Garden adaptations. The two machines share a new Garden module. Prime Altar remains parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 
@@ -91,13 +101,13 @@ This is a workflow proof. A numeric target and a paged rack replace the standalo
 
 Press **Docks** at the bottom of the screen to show eight optional floor docks. The stations are 45° apart and face inward like a wraparound monitor setup. Each dock is a flush, machined brushed-aluminum plate set into the floor. It has a dark seam, a polished radiused edge and an engraved groove at the front. There are no plinths. You can still use other tools undocked.
 
-- **Launch from a dock:** tap an empty pad, then choose a tool. It rises already snapped to that pad. Tapping normal floor still opens the usual picker.
+- **Launch from a dock** by tapping an empty pad and choosing a tool. It rises already snapped to that pad. Tap the tool to enter Focus, or tap the bare edge of its pad to select the room controls. Hiding the pads leaves Focus available on seated tools.
 - **Seat** a tool with the dock button in its toolbar (the first button in its strip, visible only while docks are on). It goes to the nearest free dock by translation and yaw. Press it again to leave. Dragging the move grip, turning, or putting a tool away also frees its seat. Hiding docks leaves seated and unseated tools where they are. Showing the docks again restores the same ring and seat assignments.
-- **Width sets spacing.** The ring widens until neighbouring pads clear each other. Tools are never scaled; one Garden unit is one. Spacing only grows while tools stay seated and resets once no tool is seated.
+- **Width sets spacing.** The ring widens until neighbouring pads clear each other. One Garden unit is one. Spacing only grows while tools stay seated and resets once no tool is seated. A tool enlarged in Focus can extend past its old pad on return. The room keeps its layout until another size or seating change.
 - **Turn the shared camera** with the **‹** and **›** buttons beside **Docks**. They go around the full circle in either direction, skipping empty docks. The camera keeps its distance and elevation. No tool moves and no math changes. Pan, pinch, orbit, wheel and tool motion work as before.
 - The Zooming Number Line keeps its own wall and **Find bead** and is not offered a dock. Free-play Place Value Blocks is also undocked so loose blocks can sit anywhere.
 
-`garden/docks.js` holds the prototype. It uses the room's existing `controls.frame` command and does not change camera logic. `node garden/tests/docks.mjs` covers it; see the commands below.
+[`docks.js`](docks.js) uses the room's `controls.frame` command to turn between stations. [`focus.js`](focus.js) frames each tool in the same camera, leaving room for Done, the controls and the written record. It accounts for the separate pieces of an open tray or ruler. Reduced motion skips the fade.
 
 ## Architecture and finishes
 
@@ -120,7 +130,7 @@ Summon **Array Board** beside the bars and open the grid-shaped filters control.
 
 ## Structure and scope
 
-[room.js](room.js) owns the scene, 35° perspective camera, OrbitControls, lighting, floor and renderer. It hands the floor, walls and contact shadows to [architecture.js](architecture.js). The Z-up orientation, home direction, neutral backdrop, shadow-only floor at −0.14 and materials come from Volume Space. The starting distance leaves space for the full-size prism and array. Summoning, moving and parking tools leave the camera alone.
+[room.js](room.js) owns the scene, 35° perspective camera, OrbitControls, lighting, floor and renderer. It hands the floor, walls and contact shadows to [architecture.js](architecture.js). The Z-up orientation, home direction, neutral backdrop, shadow-only floor at −0.14 and materials come from Volume Space. The starting distance leaves space for the full-size prism and array. The first launch of either machine into an empty room with docks off frames the largest problem, including space for a final carry. Changing problems then leaves the room camera still. Ordinary launches, seating, moving, parking and recall preserve the view.
 
 [units.js](units.js) defines the shared cube. One grid interval measures one world unit. Each enamel face sits 0.05 units inside its cell, giving the prism and array identical 0.90-unit edges and 1-unit center spacing. The same spacing applies to the cube grids in Division Architect and the sharing tools. Viewing angle and distance affect apparent size. Part-whole diagrams and proportional bar scales retain their own mathematical meaning.
 
@@ -146,9 +156,10 @@ python3 garden/tests/audit.py
 node garden/tests/gestures.mjs
 node garden/tests/native.mjs
 node garden/tests/plates-bags.mjs
-node garden/tests/recovered-preview.mjs
+node garden/tests/quadrilateral-jig.mjs
 node garden/tests/altar.mjs
 node garden/tests/proofs.mjs test=line,wall
+node garden/tests/focus.mjs
 node garden/tests/docks.mjs
 TOUCH=1 node garden/tests/docks.mjs
 TOUCH=1 WIDTH=844 HEIGHT=390 node garden/tests/docks.mjs
@@ -158,14 +169,38 @@ ONLY=touch WIDTH=390 HEIGHT=844 node garden/tests/acceptance.mjs
 ONLY=touch WIDTH=844 HEIGHT=390 node garden/tests/acceptance.mjs
 python3 garden/pack.py
 node garden/tests/gestures.mjs --offline
+node garden/tests/recovered-preview.mjs
 node garden/tests/reconciled-preview.mjs
 node garden/tests/decimal-geometry.mjs
+node garden/tests/equivalent-fractions.mjs
 TOUCH=1 WIDTH=390 HEIGHT=844 node garden/tests/number-line.mjs
+node garden/tests/plates-and-bags.test.mjs
+node garden/tests/quadrilateral-jig.browser.mjs
+node garden/tests/the-dial.test.mjs
+node garden/tests/algorithm-machines.test.mjs
 node garden/tests/proofs.mjs test=line,wall offline=1 motion=1
 GARDEN_URL="file://$PWD/garden/Tool-Garden.html" node garden/tests/acceptance.mjs shared-scale
 GARDEN_URL="file://$PWD/garden/Tool-Garden.html" MOTION=1 node garden/tests/acceptance.mjs
 GARDEN_URL="file://$PWD/garden/Tool-Garden.html" node garden/tests/finishes.mjs
 ```
+
+Run the full viewport and input matrix against the packed file with networking disabled.
+
+```sh
+(
+  export GARDEN_URL="file://$PWD/garden/Tool-Garden.html"
+  node garden/tests/focus.mjs
+  node garden/tests/focus.mjs roster
+  for size in 1920x1080 390x844 844x390
+  do
+    WIDTH=${size%x*} HEIGHT=${size#*x} node garden/tests/acceptance.mjs
+  done
+)
+```
+
+The Focus suite opens a docked tool while another tool is selected, checks bead drags, rotates the viewport, grows the ruler and returns with Done. It then enters the Array Board with the controls hidden and uses Escape. The roster pass opens all 20 dockable tools and exercises the two machines, Jig, Dial and both division pictures. Set `MOTION=1` to include transitions. A tool ID in place of `roster` restricts that pass to a single tool.
+
+The earlier `plates-bags.mjs` checks the retained legacy model. The active whole-bag tool is covered by `plates-and-bags.test.mjs`, the packed preview and the Focus suite.
 
 The gesture checks use Chromium directly at 1366 × 768 with a mouse and at 390 × 844 and 844 × 390 with emulated touch. They check separate pan, orbit and pinch gestures, board picking, moving and turning, pose and math recall, and the scale and opacity of the units. Use `--offline` to check the rebuilt file.
 

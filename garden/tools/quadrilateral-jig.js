@@ -41,6 +41,11 @@ const CSS = `
 .jig .cap { font-size: 9px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
 .jig[aria-pressed='true'], .tool[aria-pressed='true'] { box-shadow: 0 0 0 2px #315f7255, 0 1px 4px #30251b23; }
 .glyph { font-family: Georgia, serif; font-size: 17px; font-weight: 700; letter-spacing: -0.08em; }
+/* Outline icons, as in the source. The room's shared rule skips an svg that sets its own width. */
+#quadMode svg, #triMode svg { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+#randomShape svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
+#randomShape circle { fill: currentColor; stroke: none; }
+#resetJigs svg { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 `;
 
 // A thin flat ribbon along a polyline, drawn with round-ish overlap at each joint.

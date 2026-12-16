@@ -614,6 +614,9 @@ export function mount(ctx) {
   return {
     bounds: contentBox,
     unitMesh: () => slots.unit.mesh,
+    prepare() {
+      for (const b of Object.values(beads)) ctx.sizeHandle(b.group, 2 * BEAD_R, 18, b.scale);
+    },
     // The bed is a low tray; the open floor beside it still belongs to the room.
     solids() {
       const { min, max } = contentBox();

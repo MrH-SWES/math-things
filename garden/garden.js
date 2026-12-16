@@ -4,7 +4,7 @@ import { support } from './support.js';
 import { place, footprint } from './placement.js';
 import { catalog } from './catalog.js';
 import { createDocks } from './docks.js';
-import { focusCamera, focusLayout, frameDocked, restorePose, takePose } from './focus.js';
+import { focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
 import { snapYaw, startSnap, stepYaw, wrapPi } from './yaw-snap.js';
 
 const V3 = THREE.Vector3,
@@ -117,12 +117,18 @@ function select(t) {
 
 // The old view fades over the new one. No temporary camera or changes
 // to a tool's materials (many of which are shared between tools).
+let changingView;
 function changeView(change) {
   if (reduced.matches || !document.startViewTransition) {
     change();
     invalidate();
   } else {
+    // The browser takes the old snapshot asynchronously. During that
+    // short wait a second tap must not edit the room underneath it.
+    const pending = changingView = { cancelled: false };
     document.startViewTransition(() => {
+      changingView = null;
+      if (pending.cancelled) return;
       change();
       draw(live());
     });
@@ -148,7 +154,7 @@ function enterFocus(tool) {
   });
 }
 function exitFocus() {
-  if (!focus) return;
+  if (!focus || changingView) return;
   if (owner || navigation.size) {
     // Keep an in-flight drag in its own coordinate frame through release.
     focus.exiting = true;
@@ -164,7 +170,7 @@ function exitFocus() {
     if (tool.record) tool.record.style.scale = '';
     for (const t of live()) t.root.visible = true;
     select(previous);
-    docks.setFocused(false);
+    docks.setFocused(false, tool);
     restorePose(camera, controls, pose);
     canvas.setAttribute('aria-label', roomLabel);
     canvas.focus({ preventScroll: true });
@@ -172,6 +178,10 @@ function exitFocus() {
 }
 done.addEventListener('click', exitFocus);
 document.addEventListener('keydown', (e) => {
+  if (changingView) {
+    if (!focus && e.key === 'Escape') changingView.cancelled = true;
+    return stop(e);
+  }
   if (!focus || e.key !== 'Escape') return;
   stop(e);
   exitFocus();
@@ -377,8 +387,28 @@ async function mount(spec) {
       t.changed = true;
       invalidate();
     },
+    // A new problem can replace the whole tray in one keystroke. Keep
+    // picking and the support in step even before the next render.
+    syncBounds(box) {
+      if (!t.out) return;
+      groundTool(t, box);
+      t.root.updateMatrixWorld(true);
+      if (!focus && active === t) project(t);
+    },
     project: (p) => p.clone().applyMatrix4(group.matrixWorld).project(camera),
     screen: (p) => screen(ctx.project(p)),
+    // Screen-sized hardware is independent of the world-sized math.
+    unitsPerPixel(point) {
+      const depth = -point.clone().applyMatrix4(group.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
+      return 2 * Math.max(camera.near, depth) / (innerHeight * camera.projectionMatrix.elements[5]);
+    },
+    sizeHandle(object, diameter, pixels, pulse, inRoom = false) {
+      // Never scale the counted pieces, their parent, or the drag axes.
+      // Outside Focus the old tools keep their original room geometry.
+      const fixed = focus?.tool === t || (inRoom && active === t);
+      const scale = fixed ? ctx.unitsPerPixel(object.position) * pixels / diameter : 1;
+      object.scale.setScalar(Math.max(0.0001, scale * (pulse ?? 1)));
+    },
     eye: () => group.worldToLocal(camera.position.clone()),
     view: () => ctx.eye().sub(group.worldToLocal(controls.target.clone())),
     localRay(caster, ndc) {
@@ -414,7 +444,8 @@ async function mount(spec) {
   return t;
 }
 
-function rect(t, box = t.api.workArea || t.api.bounds()) {
+function rect(t, box) {
+  const boxes = !box && focus?.tool === t ? focusBoxes(t) : [box ?? t.api.workArea ?? t.api.bounds()];
   const xs = [],
     ys = [];
   const localToEye = new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse, t.group.matrixWorld);
@@ -426,13 +457,13 @@ function rect(t, box = t.api.workArea || t.api.bounds()) {
   }
   // Large boards may extend behind the viewer. Project their clipped
   // edges too, so the controls stay attached to the visible portion.
-  for (let i = 0; i < 8; i++) {
+  for (const box of boxes) for (let i = 0; i < 8; i++) {
     const p = new V3(
       i & 1 ? box.max.x : box.min.x,
       i & 2 ? box.max.y : box.min.y,
       i & 4 ? box.max.z : box.min.z,
     ).applyMatrix4(localToEye);
-    corners.push(p);
+    corners[i] = p;
     if (p.z <= -camera.near && p.z >= -camera.far) collect(p);
     for (const bit of [1, 2, 4])
       if (i & bit) {
@@ -505,10 +536,14 @@ function sideSpace(a, w, h, used) {
 // The camera can put a second board directly under the usual toolbar.
 // Look just above, below or beside each visible work surface. Keep the
 // nearest clear location, falling back to the least covered area.
-function boardSpace(a, w, h, others, above) {
+function obstacle(el) {
+  const { left: l, right: r, top, bottom: b } = el.getBoundingClientRect();
+  return { l, r, top, b, blocksInput: true };
+}
+function boardSpace(a, w, h, others, above, preferred) {
   const left = (x) => clamp(x, 6, innerWidth - w - 6);
   const top = (y) => clamp(y, 6, innerHeight - h - 6);
-  const preferred = { l: left(a.x - w / 2), top: top(above ? a.top - h - 14 : a.b + 14) };
+  preferred ??= { l: left(a.x - w / 2), top: top(above ? a.top - h - 14 : a.b + 14) };
   const regions = [a, ...others.filter(visible)];
   let best;
   function tryAt(x, y) {
@@ -544,11 +579,19 @@ async function summon(spec, dock) {
     if (dock !== undefined && (!docks.available(dock) || t.dockable === false || t.api.wall || t.api.find)) return;
     groundTool(t, t.api.bounds());
     if (dock === undefined) {
-      place(
-        t,
-        live().filter((o) => o !== t && o.out),
-        { camera, controls, rect, visible, atFloor, space: clearances(t) },
-      );
+      const others = live().filter((o) => o !== t && o.out);
+      const space = clearances(t);
+      place(t, others, { camera, controls, rect, visible, atFloor, space });
+      // A three-digit machine can exceed the whole initial field of view.
+      // Only on first launch into an empty room, allow space for a full
+      // carry. The room never zooms again as the numbers change.
+      if (t.api.launchBounds && !t.pose && !others.length && !docks.on) {
+        const slate = innerWidth > innerHeight ? Math.min(208, innerWidth * 0.24) : 16;
+        frameTool(camera, controls, t, {
+          left: 16, right: innerWidth - slate, top: Math.min(space.above + 10, innerHeight * 0.32),
+          bottom: innerHeight - Math.min(100, innerHeight * 0.24),
+        }, t.api.launchBounds());
+      }
       t.out = true;
     } else {
       // Seat before the first visible rise; never flash the tool at a
@@ -638,13 +681,19 @@ function project(t) {
     // A neighbour's controls can otherwise land directly on the bead
     // when a wall is standing at the back of a narrow room.
     const avoidRail = above && live().some((o) => o !== t && o.out && o.api.wall && visible(rect(o)));
-    const bar = docks.bar.getBoundingClientRect();
+    const bar = obstacle(docks.bar);
     const blockedBelow = !above && a.b + 14 + h * s > bar.top;
     if (blockedBelow || (above && (t.board || avoidRail || a.top < h * s + 20))) {
       const others = live()
         .filter((o) => o !== t && o.out)
         .map((o) => rect(o));
-      others.push({ l: bar.left, r: bar.right, top: bar.top, b: bar.bottom, blocksInput: true });
+      others.push(bar, obstacle(finishBar));
+      // Projected rail locks can extend past a board's edges. Its
+      // floating toolbar must leave all of those buttons clickable.
+      if (t.board && active === t) {
+        for (const pin of t.host.shadowRoot.querySelectorAll('.pin')) others.push(obstacle(pin));
+      }
+      if (!above) others.push(obstacle(t.accessory));
       beside = t.board || avoidRail || blockedBelow
         ? boardSpace(a, w * s, h * s, others, above)
         : sideSpace(a, w * s, h * s, others);
@@ -663,8 +712,12 @@ function project(t) {
     el.style.maxHeight = (side ? innerHeight * 0.62 : Math.max(innerHeight * 0.2, innerHeight - below - 12)) + 'px';
     const h = el.offsetHeight;
     const recordX = side ? x : below > innerHeight ? innerWidth - w - 10 : a.x - w / 2;
-    el.style.left = clamp(recordX, 8, innerWidth - w - 8) + 'px';
-    el.style.top = clamp(side ? a.y - h / 2 : below, 8, innerHeight - h - 8) + 'px';
+    const used = [docks.bar, finishBar, t.accessory, t.under].map(obstacle).filter((b) => b.b > b.top);
+    const pos = boardSpace(a, w, h, used, false, {
+      l: clamp(recordX, 8, innerWidth - w - 8), top: clamp(side ? a.y - h / 2 : below, 8, innerHeight - h - 8),
+    });
+    el.style.left = pos.l + 'px';
+    el.style.top = pos.top + 'px';
   }
 }
 
@@ -696,7 +749,7 @@ function draw(all) {
     const box = tool.api.bounds();
     const resized = !focus.box?.equals(box) || Object.keys(area).some((k) => area[k] !== focus.area[k]);
     if ((focus.fit || resized) && !owner && !navigation.size) {
-      frameDocked(camera, controls, tool, area);
+      frameTool(camera, controls, tool, area);
       focus.box = box.clone();
       focus.area = area;
       focus.fit = false;
@@ -857,6 +910,7 @@ let fingerButton,
 document.addEventListener(
   'pointerdown',
   (e) => {
+    if (changingView) return stop(e);
     if (!e.isPrimary) return;
     touchFromCanvas = e.pointerType === 'touch' && e.target === canvas;
     fingerButton = null;
@@ -1119,7 +1173,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.
 canvas.addEventListener(
   'wheel',
   (e) => {
-    if (owner || !picker.hidden) return stop(e);
+    if (owner || changingView || !picker.hidden) return stop(e);
     const t = hit(e);
     if (t?.events.wheel && !navigation.size) {
       t.fire('wheel', e);
@@ -1162,12 +1216,18 @@ if (location.search.includes('test')) {
   // Read actual rendered geometry through every ancestor, including the
   // instancing matrix. A local definition alone would miss a scaled tray.
   function unitSample(t) {
-    const mesh = t.api.unitMesh?.();
-    if (!mesh?.count) return null;
+    const singles = t.api.unitMeshes?.();
+    const mesh = singles?.[0] ?? t.api.unitMesh?.();
+    const count = singles?.length ?? mesh?.count;
+    if (!count) return null;
     mesh.updateWorldMatrix(true, false);
     mesh.geometry.computeBoundingBox();
     const box = mesh.geometry.boundingBox;
     function instance(index) {
+      if (singles) {
+        singles[index].updateWorldMatrix(true, false);
+        return singles[index].matrixWorld.clone();
+      }
       const m = new THREE.Matrix4();
       mesh.getMatrixAt(index, m);
       return m.premultiply(mesh.matrixWorld);
@@ -1179,11 +1239,11 @@ if (location.search.includes('test')) {
       corner[axis] = box.max[axis];
       return corner.applyMatrix4(first).distanceTo(box.min.clone().applyMatrix4(first));
     });
-    const pitch = mesh.count > 1 ? center.distanceTo(box.getCenter(new V3()).applyMatrix4(instance(1))) : null;
+    const pitch = count > 1 ? center.distanceTo(box.getCenter(new V3()).applyMatrix4(instance(1))) : null;
     const opaque = [mesh.material]
       .flat()
       .every((m) => !m.transparent && m.opacity === 1 && !m.transmission && m.depthWrite);
-    return { edges, pitch, opaque, center: center.toArray(), count: mesh.count };
+    return { edges, pitch, opaque, center: center.toArray(), count };
   }
   window.garden = {
     unit: (id) => unitSample(store.get(id)),
