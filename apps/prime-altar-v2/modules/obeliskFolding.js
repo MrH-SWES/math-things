@@ -41,7 +41,7 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
   const W = opts.unitSize;
   const D = opts.unitSize;
 
-  // --- Shared Prime Spiral Nebula Shader ---
+  // --- Shared Prime Ink-in-Water Swirling Fluid Fog Shader ---
   const primeUniforms = { uTime: { value: 0 } };
   const primeCoreMat = new THREE_LIB.ShaderMaterial({
     uniforms: primeUniforms,
@@ -56,17 +56,73 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
       precision mediump float;
       varying vec2 vUv;
       uniform float uTime;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash(i);
+        float b = hash(i + vec2(1.0, 0.0));
+        float c = hash(i + vec2(0.0, 1.0));
+        float d = hash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbm(vec2 p) {
+        float sum = 0.0;
+        float amp = 0.52;
+        for (int i = 0; i < 4; i++) {
+          sum += noise(p) * amp;
+          p = p * 2.03 + vec2(1.7, 9.2);
+          amp *= 0.49;
+        }
+        return sum;
+      }
+
       void main() {
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
         float a = atan(p.y, p.x);
-        float spiral = 0.5 + 0.5 * cos(3.0 * (a + log(r + 0.14) * 2.5) - uTime * 1.5);
-        float arm = pow(spiral, 1.8) * exp(-r * r * 1.6);
-        vec3 cyan = vec3(0.0, 0.88, 1.0);
-        vec3 pink = vec3(1.0, 0.14, 0.58);
-        vec3 col = mix(cyan, pink, 0.5 + 0.5 * sin(a * 2.0 - uTime * 0.8));
-        float core = exp(-r * r * 9.0);
-        gl_FragColor = vec4(col * arm * 1.5 + vec3(1.0, 0.96, 0.95) * core * 1.35, 0.96);
+        float twist = a + r * 1.55 - uTime * 0.36;
+        vec2 sp = vec2(cos(twist), sin(twist)) * r * 1.55;
+
+        vec2 q = vec2(
+          fbm(sp + vec2(0.0, uTime * 0.14)),
+          fbm(sp + vec2(5.2, -uTime * 0.11))
+        );
+        vec2 rw = vec2(
+          fbm(sp + 2.2 * q + vec2(1.7, -uTime * 0.15)),
+          fbm(sp + 2.2 * q + vec2(8.3, uTime * 0.12))
+        );
+        float f = fbm(sp + 1.8 * rw);
+
+        vec3 rosePink  = vec3(0.98, 0.24, 0.62);
+        vec3 blushPink = vec3(1.00, 0.66, 0.84);
+        vec3 cobalt    = vec3(0.16, 0.48, 0.98);
+        vec3 cyanMist  = vec3(0.24, 0.88, 1.00);
+        vec3 deepPlum  = vec3(0.24, 0.09, 0.36);
+        vec3 crimson   = vec3(0.88, 0.12, 0.28);
+        vec3 hotWhite  = vec3(1.00, 0.96, 0.99);
+
+        float pinkVsBlue = smoothstep(0.28, 0.72, rw.x);
+        float lit = smoothstep(0.18, 0.85, f);
+        vec3 pinkCurtain = mix(rosePink, blushPink, lit);
+        vec3 blueCurtain = mix(cobalt, cyanMist, lit);
+        vec3 col = mix(blueCurtain, pinkCurtain, pinkVsBlue);
+
+        col = mix(deepPlum, col, clamp(0.48 + 0.62 * lit, 0.0, 1.0));
+        float crease = smoothstep(0.58, 0.88, f) * (1.0 - lit) * 0.35;
+        col = mix(col, crimson, crease);
+
+        float coreGlow = exp(-r * r * 2.4) * 0.42;
+        float rimGlow = smoothstep(0.62, 1.05, max(abs(p.x), abs(p.y))) * 0.28;
+        col = col * (0.92 + 0.25 * lit) + hotWhite * (coreGlow + rimGlow);
+
+        gl_FragColor = vec4(col, 0.96);
       }
     `,
     transparent: true,
@@ -142,9 +198,14 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (isPrimeStyle) {
-      ctx.shadowColor = '#ffffff';
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 8;
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.92)';
+      ctx.shadowBlur = 14;
+      ctx.strokeText(txt, 128, 134);
+      ctx.shadowBlur = 4;
+      ctx.fillStyle = '#111520';
       ctx.fillText(txt, 128, 134);
     } else {
       ctx.strokeStyle = '#15191f';

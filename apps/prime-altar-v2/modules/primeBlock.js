@@ -276,7 +276,7 @@ export function createPrimeBlock(THREE, options = {}) {
   coreMesh.renderOrder = 1;
   vesselGroup.add(coreMesh);
 
-  // --- White-Hot Lexend 800 Numeral Epicenter (1:1 Square Unstretched) ---
+  // --- Obsidian Lexend 800 Numeral Epicenter with Luminous White Halo (1:1 Square Unstretched) ---
   const numCanvas = document.createElement('canvas');
   numCanvas.width = 512;
   numCanvas.height = 512;
@@ -287,11 +287,14 @@ export function createPrimeBlock(THREE, options = {}) {
   nCtx.font = `800 ${fs}px "Lexend", system-ui, sans-serif`;
   nCtx.textAlign = 'center';
   nCtx.textBaseline = 'middle';
-  nCtx.shadowColor = '#ffffff';
-  nCtx.shadowBlur = 32;
-  nCtx.fillStyle = '#ffffff';
-  nCtx.fillText(txt, 256, 266);
-  nCtx.shadowBlur = 10;
+  nCtx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  nCtx.lineWidth = 14;
+  nCtx.lineJoin = 'round';
+  nCtx.shadowColor = 'rgba(255, 255, 255, 0.92)';
+  nCtx.shadowBlur = 24;
+  nCtx.strokeText(txt, 256, 266);
+  nCtx.shadowBlur = 6;
+  nCtx.fillStyle = '#111520';
   nCtx.fillText(txt, 256, 266);
 
   const numTex = new THREE.CanvasTexture(numCanvas);
