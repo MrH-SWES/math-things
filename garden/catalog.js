@@ -9,6 +9,7 @@ export const catalog = [
   ['multiple-stacks', 'Multiple Stacks', 0],
   ['exponent-understander', 'Exponent Understander', 0],
   ['fraction-number-line', 'Fraction & Decimal Space', 0],
+  ['fraction-tabletop', 'Fraction & Decimal Tabletop', 0],
   ['fraction-pieces', 'Fraction Pieces', 0],
   ['fraction-lab', 'Fraction Bars', upright, true],
   ['partial-quotients', 'Partial Quotients', 0.49],

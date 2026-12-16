@@ -36,6 +36,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Multiple Stacks | [apps/multiple-stacks/index.html](../apps/multiple-stacks/index.html) | Stack factors 2 and 3 on 6, reject 3 on 7 |
 | Exponent Understander | [apps/exponent-understander/index.html](../apps/exponent-understander/index.html) | Compare 3⁴ = 81 with 3 × 4 = 12, expand both |
 | Fraction & Decimal Space | [apps/fraction-number-line/index.html](../apps/fraction-number-line/index.html) | Drag to ¾, switch to 0.75 |
+| Fraction & Decimal Tabletop | [apps/fraction-tabletop/index.html](../apps/fraction-tabletop/index.html) (built from this module by its build.py) | Drag two beads to 0.6 and 0.7 for 0.6 + 0.7 = 1.3; type 0.347 to see slabs, rods and thousandth cubes |
 | Fraction Bars | [apps/fraction-lab/index.html](../apps/fraction-lab/index.html) | Tap 2/5 and compare exact and rounded matches |
 | Fraction Pieces | [apps/fraction-pieces/index.html](../apps/fraction-pieces/index.html) | Snap a half into a circle and add a whole |
 | Partial Quotients | [apps/partial-quotients/index.html](../apps/partial-quotients/index.html) | For 156 ÷ 6, take 20, 5 and 1 groups, undo and type the last chunk |

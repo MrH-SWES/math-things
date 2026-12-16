@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fraction &amp; Decimal Tabletop | Math Things.</title>
+<meta name="claude:search" content="A 3D tabletop of one-cubes. Each cube has a metal bead on a rail: drag the bead and the cube slices into fractions or into tenths, hundredths and thousandths, and a running record adds up the cubes. Use it to model adding and multiplying fractions and decimals, like virtual base-ten blocks or fraction bars.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(130% 95% at 50% 40%,#fbfaf8 0%,#f3f1ed 55%,#e7e3dc 100%);font:500 14px Lexend,system-ui,sans-serif;color:#1d1d1f;user-select:none;-webkit-user-select:none;-webkit-font-smoothing:antialiased;touch-action:none}
+canvas{position:fixed;inset:0;display:block;outline:none;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;
+  padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.logo{font-weight:600;font-size:17px;letter-spacing:-.01em;color:#1d1d1f;display:flex;align-items:baseline}
+.logo-bead{width:7px;height:7px;border-radius:50%;margin-left:2px;background:radial-gradient(circle at 35% 30%,#fff,#c4c6cb 45%,#8e9096);box-shadow:0 1px 1px #0003}
+.exit{pointer-events:auto;color:#6e6e73;text-decoration:none;font-size:13px;padding:10px 4px}
+.exit:hover{color:#1d1d1f}
+#notice{position:fixed;left:50%;bottom:45%;transform:translateX(-50%);color:#74716c;text-align:center}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="Fraction and Decimal Tabletop. Drag a bead to slice its cube. Arrow keys add or remove one piece in the selected cube; square brackets choose another cube. Drag the floor to look around."></canvas>
+<header><div class="logo">Math Things<span class="logo-bead"></span></div>/*EXIT*/</header>
+<div id="notice" role="status"></div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/*PALETTE*/
+const GAP = 0.05;
+
+// ── The showroom: constants, lighting and navigation from Volume Space and the Tool Garden room ──
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+const V3 = THREE.Vector3;
+const FLOOR = -0.14;
+const HOME = new V3(-0.4045, -0.7006, 0.5878).normalize();
+const canvas = document.getElementById('stage');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+} catch (err) {
+  document.getElementById('notice').textContent = 'This Math Thing needs WebGL.';
+  throw err;
+}
+renderer.setClearColor(0, 0);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const studio = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(studio, 0.04).texture;
+  pmrem.dispose();
+  studio.dispose();
+}
+scene.environmentIntensity = 0.36;
+scene.environmentRotation.set(Math.PI / 2, 0, 0);
+const hemi = new THREE.HemisphereLight(0xffffff, 0xd6cfc4, 0.38);
+const sun = new THREE.DirectionalLight(0xfff8ee, 0.9);
+const sunDir = new V3(-0.55, -0.42, 1.25).normalize();
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.16 }));
+ground.position.z = FLOOR;
+ground.receiveShadow = true;
+scene.add(hemi, sun, sun.target, ground);
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 600);
+camera.position.copy(HOME).multiplyScalar(12);
+const group = new THREE.Group();
+group.position.z = FLOOR + 0.14;
+scene.add(group);
+
+// ── A one-tool stand-in for the Garden's ctx ──
+const handlers = {};
+const fire = (type, e) => handlers[type]?.forEach((fn) => fn(e));
+let dirty = true;
+const styles = new CSSStyleSheet();
+styles.replaceSync(/*INSTRUMENTS*/);
+let accessory, under;
+const ctx = {
+  group,
+  canvas,
+  camera,
+  MAX_ANISO: renderer.capabilities.getMaxAnisotropy(),
+  on(type, fn) {
+    (handlers[type] ??= []).push(fn);
+  },
+  controls(markup, css) {
+    const host = document.createElement('div');
+    host.setAttribute('active', '');
+    const ui = host.attachShadow({ mode: 'open' });
+    ui.adoptedStyleSheets = [styles];
+    ui.innerHTML = '<style>' + css + '</style>' + markup;
+    accessory = document.createElement('div');
+    accessory.className = 'accessory';
+    under = document.createElement('div');
+    under.className = 'under';
+    for (const el of ui.querySelectorAll('.strip,.record')) accessory.append(el);
+    for (const el of ui.querySelectorAll('.steppers')) under.append(el);
+    ui.append(accessory, under);
+    for (const type of ['click', 'input', 'change']) ui.addEventListener(type, () => (dirty = true));
+    document.body.append(host);
+    return ui;
+  },
+  requestRender() {
+    dirty = true;
+  },
+  project: (p) => p.clone().applyMatrix4(group.matrixWorld).project(camera),
+  screen(p) {
+    const v = ctx.project(p);
+    return { x: ((v.x + 1) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2, behind: v.z > 1 || v.z < -1 };
+  },
+};
+
+// The instrument gets the first touch, before navigation.
+canvas.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.button) return;
+    fire('pointerdown', e);
+    if (e.defaultPrevented) {
+      e.stopImmediatePropagation();
+      canvas.setPointerCapture(e.pointerId);
+    }
+  },
+  true,
+);
+canvas.addEventListener('pointermove', (e) => fire('pointermove', e));
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, (e) => fire(type, e));
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.composedPath()[0].matches?.('input,select,textarea')) return;
+  fire('keydown', e);
+});
+
+const controls = new OrbitControls(camera, canvas);
+Object.assign(controls, {
+  enableDamping: true,
+  dampingFactor: 0.12,
+  zoomToCursor: true,
+  screenSpacePanning: true,
+  rotateSpeed: 0.75,
+  zoomSpeed: 1.1,
+  minDistance: 1.2,
+  maxDistance: 160,
+  maxPolarAngle: Math.PI / 2 - 0.02,
+  mouseButtons: { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN },
+  touches: { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN },
+});
+controls.addEventListener('change', () => (dirty = true));
+
+/*MODULE*/
+
+const api = mount(ctx);
+
+// ── Place the controls and frame the table between them ──
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+function placeControls() {
+  const top = document.querySelector('header').getBoundingClientRect().bottom + 6;
+  for (const el of [accessory, under]) {
+    el.style.scale = 1;
+    const w = el.offsetWidth,
+      h = el.offsetHeight,
+      s = Math.min(1, (innerWidth - 16) / w);
+    el.style.scale = s;
+    el.style.left = (innerWidth - w * s) / 2 + 'px';
+    el.style.top = (el === accessory ? top : innerHeight - h * s - 14) + 'px';
+  }
+}
+let flight = null,
+  framed = '';
+function frame(animate) {
+  placeControls();
+  const box = api.bounds().clone().applyMatrix4(group.matrixWorld);
+  box.max.z += 0.45;
+  const a = accessory.getBoundingClientRect(),
+    u = under.getBoundingClientRect();
+  const W = innerWidth,
+    H = innerHeight,
+    top = a.bottom + 10,
+    bottom = H - u.top + 8;
+  renderer.setSize(W, H);
+  camera.aspect = W / H;
+  camera.setViewOffset(W, H, 0, (bottom - top) / 2, W, H);
+  camera.updateProjectionMatrix();
+  const yFit = Math.max(0.25, (H - top - bottom) / H),
+    xFit = (W - 24) / W;
+  const center = box.getCenter(new V3());
+  const probe = camera.clone();
+  const corner = new V3();
+  let lo = 1.2,
+    hi = 300;
+  for (let i = 0; i < 30; i++) {
+    const d = (lo + hi) / 2;
+    probe.position.copy(center).addScaledVector(HOME, d);
+    probe.lookAt(center);
+    probe.updateMatrixWorld();
+    let fits = true;
+    for (let k = 0; k < 8 && fits; k++) {
+      corner.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).project(probe);
+      fits = Math.abs(corner.x) <= xFit && Math.abs(corner.y) <= yFit;
+    }
+    if (fits) hi = d;
+    else lo = d;
+  }
+  const to = { pos: center.clone().addScaledVector(HOME, hi), target: center };
+  if (!animate || reduced.matches) {
+    camera.position.copy(to.pos);
+    controls.target.copy(to.target);
+    controls.update();
+    flight = null;
+  } else flight = { from: { pos: camera.position.clone(), target: controls.target.clone() }, to, t0: performance.now() };
+  dirty = true;
+}
+function render() {
+  const box = api.bounds().clone().applyMatrix4(group.matrixWorld);
+  const key = box.min.toArray().concat(box.max.toArray()).join();
+  if (key !== framed) {
+    const first = !framed;
+    framed = key;
+    frame(!first);
+  }
+  const d = camera.position.distanceTo(controls.target);
+  camera.near = THREE.MathUtils.clamp(d / 300, 0.01, 2);
+  camera.far = Math.max(300, d * 30);
+  camera.updateProjectionMatrix();
+  const { radius, center } = box.getBoundingSphere(new THREE.Sphere());
+  const r = Math.max(1, radius + 1);
+  sun.target.position.copy(center);
+  sun.position.copy(center).addScaledVector(sunDir, r * 2);
+  Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: r * 4 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = THREE.MathUtils.clamp((0.012 * r) / 12, 0.008, 0.15);
+  sun.target.updateMatrixWorld();
+  renderer.render(scene, camera);
+  api.project();
+  placeControls();
+}
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (flight) {
+    const p = Math.min(1, (now - flight.t0) / 650),
+      ease = p * p * p * (10 - 15 * p + 6 * p * p);
+    camera.position.lerpVectors(flight.from.pos, flight.to.pos, ease);
+    controls.target.lerpVectors(flight.from.target, flight.to.target, ease);
+    if (p === 1) flight = null;
+    dirty = true;
+  }
+  if (controls.update()) dirty = true;
+  if (!dirty) return;
+  dirty = false;
+  render();
+}
+addEventListener('resize', () => {
+  frame(false);
+});
+document.fonts?.ready.then(() => frame(false));
+requestAnimationFrame(loop);
+if (location.search.includes('test')) window.tabletop = { api, camera, controls, frame, point: (...p) => ctx.screen(new V3(...p)) };
+</script>
+</body>
+</html>
