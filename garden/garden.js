@@ -901,7 +901,7 @@ finishBar.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-finish]');
   if (b) setFinish(b.dataset.finish);
 });
-setFinish(new URLSearchParams(location.search).get('finish') || 'ivory');
+setFinish(new URLSearchParams(location.search).get('finish') || 'terrazzo');
 // A browser can drop the click of a quick tap following a drag, or send it
 // to a control that moved into place under a lifted finger. Resolve a button
 // tap once on release. Text fields, checkboxes and selects keep native input.

@@ -8,10 +8,10 @@
 // each 1.5 times as tall as it is half-wide. Every court is turned to face the
 // home view and set back by a quarter of its size, so its back wall stands three
 // quarters of a half-width beyond the origin and its side walls flank the work.
-// A court stands only while nothing in the room crosses its walls and the point
-// the camera looks at is inside it. Otherwise it sinks into its floor slot. The
-// courts never follow the camera: pull back and you rise out of one court and
-// see the next. Walls are single-sided, so a court seen from outside opens like
+// Only one court stands at a time: the smallest one that holds every tool, the
+// point the camera looks at and the camera itself. The others sink into the
+// floor. Courts never follow the camera: pull back past a court's walls and it
+// sinks while the next one up rises around you. Walls are single-sided, so a court seen from outside opens like
 // an architect's cutaway instead of hiding the math. The floor slabs (5 units,
 // then 50, 500 …) run parallel to the walls and land on them.
 //
@@ -186,6 +186,7 @@ export function createArchitecture({ renderer, scene, floor, sunDir, reduced }) 
     uSlot: { value: new THREE.Color() },
     uSpill: { value: 0 },
     uRough: { value: 0.5 },
+    uPix: { value: 0.001 },
     uLift: { value: 0 },
     uFine: { value: new THREE.Vector2() },
     uCoarse: { value: new THREE.Vector2() },
@@ -228,9 +229,19 @@ ${COMMON}
 ${CONTACT}
 uniform vec3 uBase, uBase2, uFleck[4], uJoint, uSlot, uEye;
 uniform vec2 uChipScale;
+uniform float uPix;
 uniform float uChipAmount, uMottle, uSlabTone, uJointMix, uJointWidth, uPolish, uSpill, uRough, uLift;
 varying vec3 vArchWorld; varying vec2 vFineP, vCoarseP;
 float archCS;
+// How much floor one pixel covers here, from the eye's distance and angle.
+// Screen-space derivatives of the pattern coordinates break down once the room
+// is pulled out to the wall's scale (float precision), which turned the stone
+// into static; this stays exact at every scale.
+float archFoot(){
+  vec3 v = uEye - vArchWorld;
+  float d = length(v);
+  return d * uPix / max(abs(v.z) / max(d, 1e-6), 0.03);
+}
 vec3 archChips(vec2 p, float scale, float amount, inout float coverage){
   vec2 q = p / scale;
   vec2 i = floor(q), f = fract(q);
@@ -240,7 +251,7 @@ vec3 archChips(vec2 p, float scale, float amount, inout float coverage){
     if (d < F1) { F2 = F1; F1 = d; id = i + g; } else if (d < F2) F2 = d;
   }
   float edge = sqrt(F2) - sqrt(F1);
-  float aa = fwidth(q.x) + fwidth(q.y);
+  float aa = 2.0 * archFoot() / scale;
   float on = step(archHash(id + 7.3), amount);
   float chip = smoothstep(0.16 - aa, 0.16 + aa, edge) * on;
   float pick = archHash(id + 19.1);
@@ -255,8 +266,8 @@ vec3 archChips(vec2 p, float scale, float amount, inout float coverage){
 // Joints at module M. Every level has the same physical width as a slab joint
 // up close; a level that spans the view may widen to about a pixel so it stays.
 float archGrid(vec2 p, float M, float jw){
-  vec2 px = fwidth(p);
-  float pm = max(px.x, px.y);
+  float pm = archFoot();
+  vec2 px = vec2(pm);
   float w = min(M * jw, max(5.0 * jw, 0.9 * pm));
   // Exact near the origin even for a five-million-unit module.
   vec2 q = abs(p - M * floor(p / M + 0.5));
@@ -270,9 +281,9 @@ vec3 archAlbedo(){
   vec2 p = vFineP;
   float lum = 1.0;
   vec2 slab = floor(p / 5.0);
-  lum += (archHash(slab + 0.37) - 0.5) * 2.0 * uSlabTone * smoothstep(5.0, 20.0, 5.0 / max(fwidth(p.x), 1e-6));
+  lum += (archHash(slab + 0.37) - 0.5) * 2.0 * uSlabTone * smoothstep(5.0, 20.0, 5.0 / max(archFoot(), 1e-6));
   float m = archNoise(p * 0.45) * 0.6 + archNoise(p * 1.9 + 4.1) * 0.4;
-  lum += (m - 0.5) * 2.0 * uMottle * (1.0 - smoothstep(0.3, 1.2, fwidth(p.x) * 1.9));
+  lum += (m - 0.5) * 2.0 * uMottle * (1.0 - smoothstep(0.3, 1.2, archFoot() * 1.9));
   vec3 col = mix(uBase2, uBase, smoothstep(0.25, 0.75, archNoise(p * 0.11 + 9.0))) * lum;
   float cov;
   vec3 c1 = archChips(p, uChipScale.x, uChipAmount * 0.75, cov);
@@ -290,18 +301,18 @@ vec3 archAlbedo(){
   j = max(j, archGrid(vCoarseP, 500000.0, uJointWidth));
   j = max(j, archGrid(vCoarseP, 5000000.0, uJointWidth));
   col = mix(col, uJoint, j * uJointMix);
-  // The slot each court's walls rise from, standing or not.
+  // The slot the standing court's walls rise from; it closes as a court sinks.
   for (int k = 0; k < ${COURTS.length}; k++) {
     float W = uCourtW[k];
     vec2 L = archLocal(vArchWorld.xy, W);
     float r = max(abs(L.x), abs(L.y));
-    float pxw = fwidth(r);
+    float pxw = archFoot();
     float w = W * 0.004;
     float d = abs(r - W - w * 0.5);
     float wd = max(w, pxw);
     float s = (1.0 - smoothstep(wd * 0.5 - pxw * 0.5, wd * 0.5 + pxw * 0.5, d)) * (w / wd);
     s *= smoothstep(4.0, 16.0, W / pxw * 0.05);
-    col = mix(col, uSlot, s * mix(0.35, 0.85, uCourtRise[k]));
+    col = mix(col, uSlot, s * 0.85 * uCourtRise[k]);
   }
   return col;
 }
@@ -574,6 +585,7 @@ float wallLine(float u, float M, float w){
 
   // ── Per frame ──
   let last = performance.now();
+  const bufSize = new THREE.Vector2();
   // Court k's own frame: x across, y forward, centred on the court.
   const local = (p, W) => [p.x * RIGHT.x + p.y * RIGHT.y, p.x * FWD.x + p.y * FWD.y + SETBACK * W];
   // Each part is a local box and its world matrix: the tool's own footprint,
@@ -604,6 +616,9 @@ float wallLine(float u, float M, float w){
     floorMesh.position.set(camera.position.x, camera.position.y, floor);
     floorMesh.scale.set(span, span, 1);
     F.uSpan.value = span;
+    // World size of one pixel at unit distance, for the floor's own antialiasing.
+    renderer.getDrawingBufferSize(bufSize);
+    F.uPix.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, bufSize.y / (camera.zoom || 1));
     const snap = (v, m) => v - Math.round(v / m) * m;
     const qx = camera.position.x * RIGHT.x + camera.position.y * RIGHT.y;
     const qy = camera.position.x * FWD.x + camera.position.y * FWD.y;
@@ -612,8 +627,17 @@ float wallLine(float u, float M, float w){
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     let moving = false;
+    // One court at a time: the smallest that holds the work, the point the camera
+    // looks at and the camera itself. Seen from inside, a room never shows another
+    // room's walls standing in it as partitions.
+    let pick = courts.length - 1;
+    for (let i = 0; i < courts.length; i++) {
+      const W = courts[i].W;
+      const [cx, cy] = local(camera.position, W);
+      if (Math.max(Math.abs(cx), Math.abs(cy)) < W * 0.92 && inside(parts, target, W)) { pick = i; break; }
+    }
     for (const c of courts) {
-      c.goal = inside(parts, target, c.W) ? 1 : 0;
+      c.goal = c.k === pick ? 1 : 0;
       if (reduced?.matches) c.rise = c.goal;
       else if (c.rise !== c.goal) {
         c.rise = THREE.MathUtils.clamp(c.rise + Math.sign(c.goal - c.rise) * dt * 1.6, 0, 1);
@@ -642,7 +666,7 @@ float wallLine(float u, float M, float w){
 
   // ── Finishes ──
   const listeners = new Set();
-  let finish = 'ivory';
+  let finish = 'terrazzo';
   function setFinish(name) {
     const f = FINISHES[name];
     if (!f) return finish;
@@ -673,7 +697,7 @@ float wallLine(float u, float M, float w){
     for (const fn of listeners) fn(name, f);
     return finish;
   }
-  setFinish('ivory');
+  setFinish('terrazzo');
 
   return {
     group,

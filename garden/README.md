@@ -112,12 +112,12 @@ Press **Docks** at the bottom of the screen to show eight optional floor docks. 
 
 ## Architecture and finishes
 
-The switch at top right changes the room between **satin ivory stone** and **polished dark terrazzo**. `?finish=terrazzo` opens on the dark floor. Switching changes only materials. The camera, every tool's position, yaw and dock seat, and all in-progress math stay as they were.
+The switch at top right changes the room between **polished dark terrazzo** (the default) and **satin ivory stone**. `?finish=ivory` opens on the light floor. Switching changes only materials. The camera, every tool's position, yaw and dock seat, and all in-progress math stay as they were.
 
 [architecture.js](architecture.js) builds the room around the shared camera.
 
 - **Floor.** The floor is fixed to the world. Its slabs are 5 units, and joints at 50, 500 and on up to 5,000,000 units fade in as you pull back. Stone flecks fade to their average color once they are smaller than a pixel. Pattern origins are snapped in double precision, so the floor stays sharp at a trillion-cube distance.
-- **Walls.** Nested luminous courts have half-widths from 60 to 18,000,000 units. Their walls are 1.5 times the half-width tall, with no ceiling. Each court faces the home heading and is set back so its walls flank the work. A court stands only while every tool's footprint and the camera target are inside it. Otherwise it sinks into its floor slot, instantly under reduced motion. Walls are one-sided, so from outside a court opens like a cutaway. The trillion cube stands inside the 18,000-unit court. At 1,000,000 the Zooming Number Line stands in front of a court that is taller than the wall.
+- **Walls.** Nested luminous courts have half-widths from 60 to 18,000,000 units. Their walls are 1.5 times the half-width tall, with no ceiling. Each court faces the home heading and is set back so its walls flank the work. Only one court stands at a time: the smallest that holds every tool's footprint, the camera target and the camera itself. The others sink into their floor slots, instantly under reduced motion, so no court's walls ever stand inside another as partitions. Walls are one-sided. The trillion cube stands inside the 18,000-unit court. At 1,000,000 the Zooming Number Line stands in front of a court that is taller than the wall.
 - **Light.** The sun and shadow map are unchanged. Contact shadows come from an orthographic height pass under the content. Its blur widens with each object's size, so a single one-cube and the trillion cube both sit down convincingly. The floor reflects only the court walls, scaled by Fresnel and the finish's polish. Aerial fog carries distant architecture into the sky color.
 - **Color.** All saturated color stays in the mathematics. The room is neutral.
 
