@@ -631,7 +631,7 @@ async function run(touch) {
       await fingers('touchMove', pts(shift / 2));
       await fingers('touchMove', pts(shift));
       await fingers('touchEnd', []);
-    } else await drag(floor, { x: floor.x + shift, y: floor.y - shift / 3 }, 'right');
+    } else await drag(floor, { x: floor.x + shift, y: floor.y - shift / 3 });
     await wait(420);
     await page.keyboard.press('g');
     await page.keyboard.press('Escape');
@@ -643,11 +643,19 @@ async function run(touch) {
       pan.tools.map((t) => t.state),
       math,
     );
-    await drag(floor, { x: floor.x + width * 0.05, y: floor.y - height * 0.025 });
+    if (touch) {
+      // Twist two fingers on the open floor to turn the room.
+      const c = { x: floor.x + 36, y: floor.y };
+      const pts = (t) => [-1, 1].map((k) => ({ x: c.x + k * 36 * Math.cos(t), y: c.y + k * 36 * Math.sin(t) }));
+      await fingers('touchStart', pts(0));
+      for (let i = 1; i <= 6; i++) await fingers('touchMove', pts((0.5 * i) / 6));
+      await fingers('touchEnd', []);
+    } else await drag(floor, { x: floor.x + width * 0.05, y: floor.y - height * 0.025 }, 'right');
     await wait(400);
     const orb = await inspect();
     assert.notDeepEqual(orb.camera.slice(3, 7), pan.camera.slice(3, 7));
-    checkCamera(pan.camera.slice(-3), orb.camera.slice(-3), 'orbit moved target');
+    // A twist turns about the fingers, so only the mouse orbit keeps its target.
+    if (!touch) checkCamera(pan.camera.slice(-3), orb.camera.slice(-3), 'orbit moved target');
     assert.ok(Math.abs(distance(pan) - distance(orb)) < 1e-7, 'orbit changed distance');
     assert.deepEqual(
       orb.tools.map((t) => t.state),

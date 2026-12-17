@@ -914,6 +914,22 @@ finishBar.addEventListener('click', (e) => {
   if (b) setFinish(b.dataset.finish);
 });
 setFinish(new URLSearchParams(location.search).get('finish') || 'terrazzo');
+// ?gpu shows what the browser's graphics report, for diagnosing a display.
+if (new URLSearchParams(location.search).has('gpu')) {
+  const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const hi = gl?.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+  const label = document.createElement('div');
+  label.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;max-width:70vw;padding:6px 9px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font:12px/1.35 system-ui,sans-serif;pointer-events:none;white-space:pre-wrap';
+  label.textContent = gl
+    ? [
+        (info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER),
+        `fragment highp: ${hi?.precision ? hi.precision + ' bits' : 'none'} · depth ${gl.getParameter(gl.DEPTH_BITS)} bits · ${gl.drawingBufferWidth}×${gl.drawingBufferHeight} @${devicePixelRatio}x`,
+        navigator.userAgent,
+      ].join('\n')
+    : 'No WebGL';
+  document.body.append(label);
+}
 // A browser can drop the click of a quick tap following a drag, or send it
 // to a control that moved into place under a lifted finger. Resolve a button
 // tap once on release. Text fields, checkboxes and selects keep native input.
@@ -1030,12 +1046,16 @@ function down(e) {
     owner.tool.fire('pointerdown', e);
     return stop(e);
   }
-  const previous = owner?.pending || (owner?.tool?.api.roomPinch && owner.lastTouch);
+  // Fingers rarely land together. A second finger soon after the first,
+  // before the first has really dragged anything, means the pair is for the
+  // room, even when the first one landed on a tool.
+  const early = owner?.tool && !owner.tool.api.multi && e.timeStamp - owner.since < 350 && owner.travel < 24;
+  const previous = owner?.pending || ((owner?.tool?.api.roomPinch || early) && owner.lastTouch);
   if (previous?.pointerType === 'touch' && e.pointerType === 'touch') {
-    // A large instrument can fill the view. Hand the untouched pair to
-    // the room's own pan/pinch gesture without sending either point to it.
+    // A large instrument can fill the view. Hand the pair to the room's own
+    // pan/pinch gesture; a tool that had started is told to let go.
     const first = previous;
-    if (!owner.pending) owner.tool.fire('pointercancel', first);
+    if (!owner.pending) owner.tool.fire(owner.tool.events.pointercancel ? 'pointercancel' : 'pointerup', first);
     owner = null;
     navigation.add(first.pointerId);
     navigation.add(e.pointerId);
@@ -1057,7 +1077,7 @@ function down(e) {
       // another menu open, a direct hit on a cell is already an edit.
       const docked = !focus && tool.seat !== undefined;
       const direct = !docked && active && tool.api.directTap?.(e.clientX, e.clientY);
-      owner = { tool, id: e.pointerId, ids: new Set([e.pointerId]), pending: e, docked, reveal: active !== tool && !direct };
+      owner = { tool, id: e.pointerId, ids: new Set([e.pointerId]), pending: e, docked, reveal: active !== tool && !direct, since: e.timeStamp, travel: 0, x0: e.clientX, y0: e.clientY, lastTouch: e };
       canvas.setPointerCapture(e.pointerId);
       if (e.pointerType !== 'touch' && !docked && !owner.reveal) startMath(owner);
       return stop(e);
@@ -1070,14 +1090,18 @@ function move(e) {
   if (blocked.has(e.pointerId)) return stop(e);
   if (owner) {
     if (e.pointerId === owner.id || owner.ids?.has(e.pointerId)) {
+      if (owner.tool && e.pointerId === owner.id) {
+        if (e.pointerType === 'touch') owner.lastTouch = e;
+        if (owner.since !== undefined) owner.travel = Math.max(owner.travel, Math.hypot(owner.x0 - e.clientX, owner.y0 - e.clientY));
+      }
       if (owner.pending) {
         const first = owner.pending;
-        const slop = owner.docked || owner.reveal || (owner.tool.api.roomPinch && e.pointerType === 'touch') ? 4 : 0.4;
+        const touch = e.pointerType === 'touch';
+        const slop = owner.docked || owner.reveal || (owner.tool.api.roomPinch && touch) ? 4 : touch ? 2 : 0.4;
         if (Math.hypot(first.clientX - e.clientX, first.clientY - e.clientY) < slop) return stop(e);
         startMath(owner);
       }
       if (owner.tool) {
-        if (e.pointerType === 'touch' && owner.tool.api.roomPinch) owner.lastTouch = e;
         owner.tool.fire('pointermove', e);
       }
       if (owner.move?.board && owner.mode === 'turn') {
@@ -1308,6 +1332,7 @@ if (location.search.includes('test')) {
     finish: (name) => (name ? setFinish(name) : room.architecture.finish),
     architecture: () => room.architecture.inspect(),
     world: (x, y, z) => screen(new V3(x, y, z).project(camera)),
+    floorAt: (x, y) => controls.floorAt(x, y)?.toArray() ?? null,
     redraw: invalidate,
     point: (id, ...p) => store.get(id).ctx.screen(new V3(...p)),
   };

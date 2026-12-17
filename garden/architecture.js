@@ -237,10 +237,18 @@ float archCS;
 // Screen-space derivatives of the pattern coordinates break down once the room
 // is pulled out to the wall's scale (float precision), which turned the stone
 // into static; this stays exact at every scale.
+float archLen(vec3 v){
+  float m = max(max(abs(v.x), abs(v.y)), max(abs(v.z), 1e-6));
+  return m * length(v / m);
+}
 float archFoot(){
+  // Scale before squaring: at the wall's scale the raw squares overflow a
+  // GPU's medium-precision floats and the whole floor turns to static.
   vec3 v = uEye - vArchWorld;
-  float d = length(v);
-  return d * uPix / max(abs(v.z) / max(d, 1e-6), 0.03);
+  float m = max(max(abs(v.x), abs(v.y)), max(abs(v.z), 1e-6));
+  vec3 u = v / m;
+  float L = length(u);
+  return m * L * uPix / max(abs(u.z) / L, 0.03);
 }
 vec3 archChips(vec2 p, float scale, float amount, inout float coverage){
   vec2 q = p / scale;
@@ -284,7 +292,9 @@ vec3 archAlbedo(){
   lum += (archHash(slab + 0.37) - 0.5) * 2.0 * uSlabTone * smoothstep(5.0, 20.0, 5.0 / max(archFoot(), 1e-6));
   float m = archNoise(p * 0.45) * 0.6 + archNoise(p * 1.9 + 4.1) * 0.4;
   lum += (m - 0.5) * 2.0 * uMottle * (1.0 - smoothstep(0.3, 1.2, archFoot() * 1.9));
-  vec3 col = mix(uBase2, uBase, smoothstep(0.25, 0.75, archNoise(p * 0.11 + 9.0))) * lum;
+  // The broad clouding, smoothed away once it is only a few pixels across.
+  float cloud = mix(0.5, archNoise(p * 0.11 + 9.0), 1.0 - smoothstep(1.2, 3.0, archFoot()));
+  vec3 col = mix(uBase2, uBase, smoothstep(0.25, 0.75, cloud)) * lum;
   float cov;
   vec3 c1 = archChips(p, uChipScale.x, uChipAmount * 0.75, cov);
   col = mix(col, c1, cov);
@@ -378,10 +388,10 @@ reflectedLight.indirectSpecular *= 1.0 - archCS;
       .replace(
         '#include <colorspace_fragment>',
         `#include <colorspace_fragment>
-gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, archFog(distance(uEye, vArchWorld)));`,
+gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, archFog(archLen(uEye - vArchWorld)));`,
       );
   };
-  floorMat.customProgramCacheKey = () => 'garden-floor-v2';
+  floorMat.customProgramCacheKey = () => 'garden-floor-v3';
   const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), floorMat);
   floorMesh.position.z = floor;
   floorMesh.renderOrder = -2;

@@ -170,9 +170,29 @@ const shot = async (name) => {
 };
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b} (±${tol})`);
 
-async function panFloor(a, b, modifiers = 0) {
-  if (!touch) return drag(a, b, modifiers ? 'left' : 'right', modifiers);
-  return twoFingers((f) => [0, -44].map((dy) => ({ x: a.x + f * (b.x - a.x), y: a.y + dy + f * (b.y - a.y) })));
+// Drag, then hold still before letting go, so a flick cannot add a glide.
+async function grab(a, b) {
+  const steps = 8;
+  if (touch) {
+    await fingers('touchStart', [a]);
+    for (let i = 1; i <= steps; i++)
+      await fingers('touchMove', [{ x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps }]);
+    await sleep(150);
+    await fingers('touchEnd', []);
+  } else {
+    await mouse('mouseMoved', a.x, a.y);
+    await mouse('mousePressed', a.x, a.y, 'left', 1);
+    for (let i = 1; i <= steps; i++) await mouse('mouseMoved', a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, 'left', 1);
+    await sleep(150);
+    await mouse('mouseReleased', b.x, b.y, 'left', 0);
+  }
+  await sleep(400);
+}
+const floorAt = (p) => ev(`JSON.stringify(window.garden.floorAt(${p.x}, ${p.y}))`).then(JSON.parse);
+const onScreen = (P) => ev(`JSON.stringify(window.garden.world(${P.join(',')}))`).then(JSON.parse);
+async function stillUnder(P, p, label, tol = 2) {
+  const s = await onScreen(P);
+  assert.ok(Math.hypot(s.x - p.x, s.y - p.y) <= tol, `${label}: floor point drifted from the finger (${s.x.toFixed(1)}, ${s.y.toFixed(1)}) vs (${p.x}, ${p.y})`);
 }
 async function panVsOrbit() {
   await summon(ids.volume);
@@ -180,17 +200,6 @@ async function panVsOrbit() {
   assert.equal(before.active, ids.volume);
   const s0 = sphere(before);
   const a = { x: W * 0.09, y: H * 0.78 }, b = { x: W * 0.22, y: H * 0.74 };
-  await drag(a, b);
-  // End the previous orbit's inertia before sampling its heading. Rendering
-  // 700 ms on a software GPU may cover only a handful of damping frames.
-  for (const key of ['g', 'Escape']) {
-    await send('Input.dispatchKeyEvent', { type: 'keyDown', key });
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', key });
-  }
-  const s1 = sphere(await view());
-  assert.ok(Math.abs(s1.az - s0.az) > 0.05, 'primary drag did not orbit');
-  assert.deepEqual(s1.target, s0.target, 'orbit moved the target');
-  near(s1.r, s0.r, 1e-6, 'orbit keeps distance');
   const checkPan = async (prev, label) => {
     const v = await view(), s = sphere(v);
     assert.ok(Math.hypot(...s.target.map((n, i) => n - prev.target[i])) > 0.5, label + ' did not pan');
@@ -202,26 +211,49 @@ async function panVsOrbit() {
     assert.deepEqual(v.tools[0].state, before.tools[0].state);
     return s;
   };
-  await panFloor(a, b);
-  const s2 = await checkPan(s1, touch ? 'two fingers' : 'right-drag');
+  const checkOrbit = async (prev, label) => {
+    for (const key of ['g', 'Escape']) {
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key });
+    }
+    const s = sphere(await view());
+    assert.ok(Math.abs(s.az - prev.az) > 0.05, label + ' did not orbit');
+    assert.deepEqual(s.target, prev.target, label + ' moved the target');
+    near(s.r, prev.r, 1e-6, label + ' keeps distance');
+    return s;
+  };
+  // One finger or the left button grabs the floor: the spot stays under it.
+  const P = await floorAt(a);
+  assert.ok(P, 'no floor under the drag');
+  await grab(a, b);
+  await stillUnder(P, b, 'floor grab');
+  let s = await checkPan(s0, touch ? 'one finger' : 'left-drag');
   if (touch) {
+    // Two fingers sliding sideways together slide the floor.
+    const mid0 = { x: W * 0.2, y: H * 0.72 }, shift = Math.min(90, W * 0.2);
+    const M = await floorAt(mid0);
+    await twoFingers((f) => [-40, 40].map((dx) => ({ x: mid0.x + dx + f * shift, y: mid0.y })));
+    await stillUnder(M, { x: mid0.x + shift, y: mid0.y }, 'two-finger slide', 3);
+    s = await checkPan(s, 'two fingers');
     // A slow start and uneven travel should not be mistaken for a pinch.
     // Keep the pair clear of the Docks bar on a landscape phone.
     await twoFingers((f) => [
-      { x: W * 0.09 + (f === 0.125 ? 1.5 : f * 56), y: H * 0.79 - f * 16 },
-      { x: W * 0.09 + 70 + (f === 0.125 ? 1.5 : f * 63), y: H * 0.79 - f * 13 },
+      { x: W * 0.09 + (f === 0.125 ? 1.5 : f * 56), y: H * 0.79 - f * 6 },
+      { x: W * 0.09 + 70 + (f === 0.125 ? 1.5 : f * 63), y: H * 0.79 - f * 4 },
     ]);
-    const panned = await checkPan(s2, 'uneven pair');
-    // A pinch zooms and does not orbit.
-    const pinch = (f) => [
-      { x: W / 2 - 40 - f * 60, y: H * 0.7 },
-      { x: W / 2 + 40 + f * 60, y: H * 0.7 },
-    ];
-    await twoFingers(pinch);
+    const panned = await checkPan(s, 'uneven pair');
+    // A pinch zooms about the fingers and does not turn or tilt.
+    const pinchAt = { x: W / 2, y: H * 0.7 };
+    const Z = await floorAt(pinchAt);
+    await twoFingers((f) => [
+      { x: pinchAt.x - 40 - f * 60, y: pinchAt.y },
+      { x: pinchAt.x + 40 + f * 60, y: pinchAt.y },
+    ]);
     const s3 = sphere(await view());
     assert.ok(s3.r < panned.r * 0.9, `pinch did not zoom in (${panned.r} → ${s3.r})`);
     near(s3.az, panned.az, 1e-6, 'pinch azimuth');
     near(s3.el, panned.el, 1e-6, 'pinch elevation');
+    await stillUnder(Z, pinchAt, 'pinch anchor', 3);
     await twoFingers((f) => [
       { x: W / 2 - 95, y: H * 0.7 },
       { x: W / 2 + 95 - f * 80, y: H * 0.7 },
@@ -230,11 +262,65 @@ async function panVsOrbit() {
     assert.ok(s4.r > s3.r * 1.1, 'pinch with a stationary finger did not zoom out');
     near(s4.az, s3.az, 1e-6, 'anchored pinch azimuth');
     near(s4.el, s3.el, 1e-6, 'anchored pinch elevation');
+    // A twist turns the room about the fingers, without zooming or tilting.
+    const T = await floorAt(pinchAt);
+    const R = Math.min(70, W * 0.18);
+    await twoFingers((f) => {
+      const t = f * 0.8;
+      return [
+        { x: pinchAt.x - R * Math.cos(t), y: pinchAt.y - R * Math.sin(t) },
+        { x: pinchAt.x + R * Math.cos(t), y: pinchAt.y + R * Math.sin(t) },
+      ];
+    });
+    const s5 = sphere(await view());
+    assert.ok(Math.abs(s5.az - s4.az) > 0.3, `twist did not turn (${s4.az} → ${s5.az})`);
+    near(s5.el, s4.el, 1e-6, 'twist elevation');
+    near(s5.r, s4.r, 1e-6, 'twist distance');
+    await stillUnder(T, pinchAt, 'twist anchor', 3);
+    // The floor turns with the fingers, not against them.
+    const tip = { x: pinchAt.x + R, y: pinchAt.y };
+    const before5 = await floorAt(tip);
+    await twoFingers((f) => {
+      const t = f * 0.5;
+      return [
+        { x: pinchAt.x - R * Math.cos(t), y: pinchAt.y - R * Math.sin(t) },
+        { x: pinchAt.x + R * Math.cos(t), y: pinchAt.y + R * Math.sin(t) },
+      ];
+    });
+    await stillUnder(before5, { x: pinchAt.x + R * Math.cos(0.5), y: pinchAt.y + R * Math.sin(0.5) }, 'twist follows the finger', 8); // perspective: only the floor angle can follow exactly
+    // Two fingers sliding up together tilt toward the horizon.
+    const s6 = sphere(await view());
+    await twoFingers((f) => [-45, 45].map((dx) => ({ x: W / 2 + dx, y: H * 0.75 - f * Math.min(120, H * 0.2) })));
+    const s7 = sphere(await view());
+    assert.ok(s7.el < s6.el - 0.05, `two fingers up did not tilt (${s6.el} → ${s7.el})`);
+    near(s7.az, s6.az, 1e-6, 'tilt azimuth');
+    near(s7.r, s6.r, 1e-6, 'tilt distance');
+    assert.deepEqual(s7.target, s6.target, 'tilt moved the target');
+    // A pair whose first finger lands on a tool still belongs to the room.
+    const tv = await view();
+    const box = tv.tools[0].rect;
+    if (box && box.width > 40) {
+      const c = centre(box);
+      const state = tv.tools[0].state;
+      await fingers('touchStart', [c]);
+      await sleep(60);
+      await fingers('touchStart', [c, { x: c.x + 60, y: c.y }]);
+      for (let i = 1; i <= 8; i++) await fingers('touchMove', [{ x: c.x - i * 6, y: c.y }, { x: c.x + 60 + i * 6, y: c.y }]);
+      await fingers('touchEnd', []);
+      await sleep(600);
+      const after = await view();
+      assert.ok(sphere(after).r < sphere(tv).r * 0.95, 'a staggered pinch that began on a tool did not zoom');
+      assert.deepEqual(after.tools[0].state, state, 'a staggered pinch edited the tool');
+    }
   } else {
-    await panFloor(b, a, 8);
-    const shifted = await checkPan(s2, 'shift-drag');
-    await panFloor(a, b, 2);
-    await checkPan(shifted, 'ctrl-drag');
+    // The right button orbits, as do Shift and Ctrl with the left.
+    let o = sphere(await view());
+    await drag(a, b, 'right');
+    o = await checkOrbit(o, 'right-drag');
+    await drag(b, a, 'left', 8);
+    o = await checkOrbit(o, 'shift-drag');
+    await drag(a, b, 'left', 2);
+    await checkOrbit(o, 'ctrl-drag');
   }
   // A real tap on bare floor still hides the controls.
   await tap(5, H - 5);
@@ -310,7 +396,7 @@ async function moveTurnRecall() {
   await summon(ids.volume);
   assert.equal((await view()).tools.length, 0);
   for (let i = 0; i < 2; i++)
-    await panFloor({ x: W * 0.06, y: H * 0.9 }, { x: W * 0.94, y: H * 0.9 });
+    await drag({ x: W * 0.06, y: H * 0.9 }, { x: W * 0.94, y: H * 0.9 });
   await tap(5, H - 5);
   const panned = cameraOf(await view());
   await summon(ids.array);
@@ -366,7 +452,11 @@ async function boards() {
   }
   // World-anchored: orbiting and zooming do not carry a board along.
   const before = v.tools.map((t) => [t.position, t.yaw, t.extent]);
-  await drag({ x: W * 0.1, y: H * 0.9 }, { x: W * 0.1 + Math.min(W * 0.1, 62), y: H * 0.88 });
+  if (touch) {
+    // Twist two fingers on the open floor to turn the room.
+    const c = { x: W / 2, y: H * 0.6 };
+    await twoFingers((f) => [-1, 1].map((k) => ({ x: c.x + k * 40 * Math.cos(f * 0.5), y: c.y + k * 40 * Math.sin(f * 0.5) })));
+  } else await drag({ x: W * 0.1, y: H * 0.9 }, { x: W * 0.1 + Math.min(W * 0.1, 62), y: H * 0.88 }, 'right');
   const after = await view();
   assert.notEqual(sphere(after).az, cam.az, 'camera did not orbit');
   assert.deepEqual(after.tools.map((t) => [t.position, t.yaw, t.extent]), before, 'a board tracked the camera');

@@ -9,14 +9,114 @@ const normalReach = 1800;
 export const floor = -0.14;
 export const home = new V3(-0.4045, -0.7006, 0.5878).normalize();
 
-// The pinned OrbitControls normally applies dolly *and* pan to each
-// pointermove. A browser delivers the two fingers one at a time. Decide once
-// from the pair, then call only the relevant handler for this gesture.
+// Maps-style navigation for a classroom touchscreen.
+//   One finger (or the left mouse button) on bare floor grabs the floor: the
+//   spot under the finger stays under the finger, and a flick glides.
+//   Two fingers: the floor between them stays put while a pinch zooms and a
+//   twist turns the room. Two fingers sliding up or down together tilt.
+//   Right mouse button (or Shift/Ctrl + left) orbits; the wheel zooms.
+const ray = new THREE.Raycaster(),
+  ndc = new THREE.Vector2(),
+  ground = new THREE.Plane(new V3(0, 0, 1), -floor),
+  hitV = new V3(),
+  stepV = new V3();
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
 class RoomControls extends OrbitControls {
   settle() {
     this.flight = null;
     this._sphericalDelta.set(0, 0, 0);
     this._panOffset.set(0, 0, 0);
+    this._scale = 1;
+  }
+
+  // The floor point under a screen position, or null near and above the
+  // horizon, where one pixel spans so much floor that a grab would fling.
+  floorAt(x, y, out = new V3()) {
+    const r = this.domElement.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    this.object.updateMatrixWorld();
+    ray.setFromCamera(ndc, this.object);
+    const p = ray.ray.intersectPlane(ground, out);
+    if (!p) return null;
+    const d = this.object.position.distanceTo(this.target);
+    return p.distanceTo(this.object.position) > Math.max(d * 8, 40) ? null : p;
+  }
+
+  // Slide the room so that the floor point `grab` sits under (x, y).
+  _follow(grab, x, y) {
+    const p = this.floorAt(x, y, hitV);
+    if (!p) return false;
+    stepV.subVectors(grab, p).setZ(0);
+    this.target.add(stepV);
+    this.object.position.add(stepV);
+    this.object.updateMatrixWorld();
+    return true;
+  }
+
+  _grabStart(x, y) {
+    this.settle();
+    this.grab = this.floorAt(x, y);
+    this.trail = [[performance.now(), this.target.clone()]];
+    this._panStart.set(x, y);
+  }
+
+  _grabMove(x, y) {
+    if (!this.grab) {
+      // Started above the horizon: take hold as soon as the finger meets floor.
+      this.grab = this.floorAt(x, y);
+      this._panStart.set(x, y);
+      return;
+    }
+    if (!this._follow(this.grab, x, y)) return;
+    const now = performance.now();
+    this.trail.push([now, this.target.clone()]);
+    while (this.trail.length > 2 && now - this.trail[0][0] > 100) this.trail.shift();
+    this._panStart.set(x, y);
+  }
+
+  // A quick release keeps the floor gliding briefly, as on a map.
+  _fling() {
+    const trail = this.trail;
+    this.trail = null;
+    if (!trail || trail.length < 2) return;
+    const now = performance.now();
+    const [t1, p1] = trail[trail.length - 1];
+    const [t0, p0] = trail[0];
+    if (now - t1 > 60 || t1 - t0 < 16) return;
+    const glide = p1.clone().sub(p0).multiplyScalar(140 / (t1 - t0));
+    const d = this.object.position.distanceTo(this.target);
+    if (glide.length() < d * 0.02) return;
+    glide.clampLength(0, d * 0.6);
+    this._panOffset.copy(glide);
+  }
+
+  _removePointer(event) {
+    if (this._pointers.length === 1 && (this.state === 4 /* TOUCH_PAN */ || this.state === 2) /* PAN */) {
+      if (event.type === 'pointerup') this._fling();
+    }
+    this.grab = null;
+    super._removePointer(event);
+  }
+
+  _handleMouseDownPan(event) {
+    this._grabStart(event.clientX, event.clientY);
+  }
+
+  _handleMouseMovePan(event) {
+    this._grabMove(event.clientX, event.clientY);
+    this.update();
+  }
+
+  _handleTouchStartPan(event) {
+    if (this._pointers.length === 1) this._grabStart(event.pageX, event.pageY);
+    else super._handleTouchStartPan(event);
+  }
+
+  _handleTouchMovePan(event) {
+    if (this._pointers.length === 1) this._grabMove(event.pageX, event.pageY);
+    else super._handleTouchMovePan(event);
   }
 
   // Explicit camera commands only. Keep a positive radius through a turn
@@ -71,49 +171,119 @@ class RoomControls extends OrbitControls {
 
   update(deltaTime) {
     if (this._pointers.length !== 2) return super.update(deltaTime);
-    // Follow the pair directly. A residual pan after lifting the fingers
-    // would displace the anchor of the next pinch on a slow device.
-    const damping = this.enableDamping;
+    // Follow the pair directly and zoom about the target; the pair's own
+    // floor anchor then slides the room back under the fingers.
+    const damping = this.enableDamping,
+      cursor = this.zoomToCursor;
     this.enableDamping = false;
+    this.zoomToCursor = false;
     try {
       return super.update(deltaTime);
     } finally {
       this.enableDamping = damping;
+      this.zoomToCursor = cursor;
     }
   }
 
   _handleTouchStartDollyPan(event) {
     this.settle();
     super._handleTouchStartDollyPan(event);
-    this.pair = { samples: new Set(), mode: null, anchor: this._panStart.clone() };
-  }
-
-  _updateZoomParameters(x, y) {
-    // A pair's two pointermove events arrive separately. Using the half-
-    // updated midpoint would nudge a stationary mark sideways on every pinch.
-    const a = this._pointers.length === 2 && this.pair?.mode === 'pinch' && this.pair.anchor;
-    super._updateZoomParameters(a ? a.x : x, a ? a.y : y);
+    const [a, b] = this._pointers.map((id) => this._pointerPositions[id]);
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const spread = Math.max(1, a.distanceTo(b));
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    this.pair = {
+      samples: new Set(),
+      mode: null,
+      mid0: mid.clone(),
+      lastMid: mid,
+      a0: a.clone(),
+      b0: b.clone(),
+      spread0: spread,
+      spread,
+      angle0: angle,
+      zoom: false,
+      twist: false,
+      grab: this.floorAt(mid.x, mid.y),
+    };
+    const A = this.floorAt(a.x, a.y),
+      B = this.floorAt(b.x, b.y);
+    this.pair.phi0 = A && B ? Math.atan2(B.y - A.y, B.x - A.x) : undefined;
   }
 
   _handleTouchMoveDollyPan(event) {
     const [a, b] = this._pointers.map((id) => this._pointerPositions[id]);
     const pair = this.pair;
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const spread = Math.max(1, a.distanceTo(b));
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    // A browser reports the two fingers one at a time. Act only on complete
+    // pairs: a half-updated pair looks like a pinch and a twist.
+    pair.since ??= event.timeStamp;
+    pair.samples.add(event.pointerId);
+    if (pair.samples.size < 2 && event.timeStamp - pair.since < 48) return;
+    pair.samples.clear();
+    pair.since = null;
     if (!pair.mode) {
-      // Use complete pairs until we cross the threshold, even after a slow
-      // start. If only one finger keeps moving, allow an anchored pinch.
-      pair.since ??= event.timeStamp;
-      pair.samples.add(event.pointerId);
-      if (pair.samples.size < 2 && event.timeStamp - pair.since < 48) return;
-      pair.samples.clear();
-      pair.since = null;
-      const travel = Math.hypot((a.x + b.x) / 2 - pair.anchor.x, (a.y + b.y) / 2 - pair.anchor.y);
-      const spread = Math.abs(a.distanceTo(b) - this._dollyStart.y);
-      if (spread > Math.max(6, travel * 1.25)) pair.mode = 'pinch';
-      else if (travel > 4) pair.mode = 'pan';
-      else return;
+      const dx = mid.x - pair.mid0.x,
+        dy = mid.y - pair.mid0.y;
+      const travel = Math.hypot(dx, dy);
+      const stretch = Math.abs(spread - pair.spread0);
+      const arc = Math.abs(wrap(angle - pair.angle0)) * spread * 0.5;
+      if (Math.max(travel, stretch, arc) < 10) return;
+      // Both fingers moving up or down together, without much spread or
+      // twist: tilt the view, as on a map.
+      const ay = a.y - pair.a0.y,
+        by = b.y - pair.b0.y;
+      const together = ay * by > 0 && Math.min(Math.abs(ay), Math.abs(by)) > 0.5 * Math.max(Math.abs(ay), Math.abs(by));
+      if (together && Math.abs(dy) > 2.2 * Math.abs(dx) && travel > 1.6 * Math.max(stretch, arc)) pair.mode = 'tilt';
+      else {
+        pair.mode = 'free';
+        pair.zoom = stretch > Math.max(travel, arc) * 0.8;
+        pair.twist = arc > Math.max(travel, stretch) * 1.2;
+      }
+      // Changes start from here, so nothing jumps when the gesture locks in.
+      pair.spread = pair.zoom ? pair.spread0 : spread;
+      if (pair.twist) pair.phi = pair.phi0;
+      pair.lastMid = pair.mode === 'tilt' ? pair.mid0.clone() : mid.clone();
     }
-    if (pair.mode === 'pan') this._handleTouchMovePan(event);
-    else if (a.distanceTo(b) >= 2 && this._dollyStart.y >= 2) this._handleTouchMoveDolly(event);
+    if (pair.mode === 'tilt') {
+      const dy = mid.y - pair.lastMid.y;
+      this._rotateUp(((2 * Math.PI * dy) / this.domElement.clientHeight) * this.rotateSpeed);
+      pair.lastMid.copy(mid);
+      return;
+    }
+    // Zoom and twist each wait for a clear intent, so a two-finger slide
+    // stays a slide. Once engaged they follow the fingers exactly.
+    if (!pair.zoom && Math.abs(Math.log(spread / pair.spread0)) > 0.12) {
+      pair.zoom = true;
+      pair.spread = spread;
+    }
+    if (!pair.twist && Math.abs(wrap(angle - pair.angle0)) > 0.22) pair.twist = true;
+    if (pair.zoom && a.distanceTo(b) >= 2) {
+      this._dollyOut(spread / pair.spread);
+      pair.spread = spread;
+    }
+    this.update();
+    if (pair.twist) {
+      // Turn by the floor's own angle between the fingers, so the floor
+      // under each finger follows it even on a steep, foreshortened view.
+      const A = this.floorAt(a.x, a.y, new V3()),
+        B = this.floorAt(b.x, b.y, new V3());
+      if (A && B && A.distanceTo(B) > 1e-6) {
+        const phi = Math.atan2(B.y - A.y, B.x - A.x);
+        if (pair.phi === undefined) pair.phi = phi;
+        else {
+          const eye = this.object.position.clone().sub(this.target).applyAxisAngle(this.object.up, wrap(pair.phi - phi));
+          this.object.position.copy(this.target).add(eye);
+          this.object.lookAt(this.target);
+          this.object.updateMatrixWorld();
+        }
+      }
+    }
+    if (pair.grab) this._follow(pair.grab, mid.x, mid.y);
+    else pair.grab = this.floorAt(mid.x, mid.y);
+    pair.lastMid.copy(mid);
   }
 }
 
@@ -183,9 +353,9 @@ export function createRoom(canvas) {
     minDistance: 1.5,
     maxDistance: normalReach,
     maxPolarAngle: Math.PI / 2 - 0.02,
-    // OrbitControls maps Shift/Ctrl + primary rotate to pan as well.
-    mouseButtons: { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN },
-    touches: { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN },
+    // Left drags the floor; right (or Shift/Ctrl + left) orbits.
+    mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
+    touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN },
   });
   function resize() {
     renderer.setSize(innerWidth, innerHeight);

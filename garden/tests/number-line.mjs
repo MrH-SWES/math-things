@@ -289,7 +289,7 @@ assert.deepEqual(volFinal.position, volBefore.position);
 assert.deepEqual(volFinal.extent, volBefore.extent);
 ok('a bead pull leaves Volume Space alone');
 
-// ── the open floor between the tools still orbits/pans the room ──
+// ── the open floor between the tools still moves the room ──
 if (process.env.OUTPUT) await page.screenshot({ path: resolve(process.env.OUTPUT, (touch ? 'touch' : 'mouse') + '-number-line.png') });
 
 // ── put away both ──

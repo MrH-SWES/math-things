@@ -241,7 +241,7 @@ async function run(width, height, touch) {
       await shot('long-ruler');
       const eye = (await view()).camera;
       await drag({ x: 6, y: height - 15 }, { x: 89, y: height - 23 });
-      assert.notDeepEqual((await view()).camera, eye, 'orbit whilst focused');
+      assert.notDeepEqual((await view()).camera, eye, 'move the room whilst focused');
       await close();
       assert.deepEqual((await tool(FRAME)).state, other.state);
       await shot('returned');

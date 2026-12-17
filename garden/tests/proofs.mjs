@@ -332,7 +332,7 @@ async function run(browser, name, which) {
             { x: start.x + 110, y: start.y },
           ],
         );
-      else await drag(start, { x: start.x + 90, y: start.y }, true);
+      else await drag(start, { x: start.x + 90, y: start.y });
       const stop = async () => {
         await page.keyboard.press('g');
         await page.keyboard.press('Escape');
@@ -343,7 +343,12 @@ async function run(browser, name, which) {
       assert.notDeepEqual(panned.slice(7), pose.slice(7));
       same(panned.slice(3, 7), pose.slice(3, 7));
       same((await read()).geometry.bead, moved.geometry.bead);
-      await drag(start, { x: start.x + W * 0.12, y: start.y - 12 });
+      if (touch) {
+        // Twist two fingers to turn the room.
+        const c = { x: start.x + 32.5, y: start.y };
+        const at = (t) => [-1, 1].map((k) => ({ x: c.x + k * 32.5 * Math.cos(t), y: c.y + k * 32.5 * Math.sin(t) }));
+        await pair(at(0), at(0.6));
+      } else await drag(start, { x: start.x + W * 0.12, y: start.y - 12 }, true);
       await stop();
       const orbited = (await get()).camera;
       assert.notDeepEqual(orbited.slice(3, 7), panned.slice(3, 7));
@@ -356,7 +361,7 @@ async function run(browser, name, which) {
       for (let i = 0; i < 3; i++) {
         const edge = (x) => [0.82, 0.69].map((y) => ({ x: W * x, y: H * y }));
         if (touch) await pair(edge(0.06), edge(0.92));
-        else await drag(edge(0.06)[0], edge(0.92)[0], true);
+        else await drag(edge(0.06)[0], edge(0.92)[0]);
       }
       await tap({ x: W * 0.06, y: H * 0.9 });
       const away = (await read()).targets.bead;

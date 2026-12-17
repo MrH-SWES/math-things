@@ -18,7 +18,7 @@ python3 -m http.server 4193 --bind 127.0.0.1 --directory garden
 - **Move a whole tool** by dragging its four-arrow grip. Drag the round arrow to turn it in place. On an upright board, swipe that arrow sideways.
 - **Change the math** by dragging a bead, rail or piece. With controls visible, you can tap a printed Array Board cell directly, even when another tool is selected.
 - **Put a tool away** with its **×** or choose its thumbnail marked **−**. Bring it back from the picker. It keeps its work and heading, and returns to its spot if clear.
-- **Orbit** by dragging empty floor with one finger or the left mouse button. **Pan** by sliding two fingers together, right-dragging or holding Shift or Ctrl while left-dragging. **Zoom** with a pinch or the wheel. Lift your fingers to switch between pan and pinch.
+- **Move around like a map.** Drag empty floor with one finger or the left mouse button: the spot under your finger stays under it, and a quick flick glides. **Zoom** with a pinch or the wheel; the floor between your fingers stays put. **Turn** the room by twisting two fingers. **Tilt** by sliding two fingers up or down together. With a mouse, right-drag (or hold Shift or Ctrl while left-dragging) to orbit. Two fingers always move the room, even if the first one landed on a tool.
 - **Zooming Number Line** starts at 1. Drag the metal bead or its flag. Spread two fingers over 1 or use the wheel to reveal tenths. The three colored bars open **Wall heights** at 100. Choose a height along the bottom, then use the curved arrow to return to the view you left. The target button and **Find bead** in the floor picker bring the current bead into close view.
 
 Every fresh load begins empty. Tools keep their state for the life of this tab. Reloading starts a new room. Nothing is saved remotely or written to browser storage.
@@ -105,7 +105,7 @@ Press **Docks** at the bottom of the screen to show eight optional floor docks. 
 - **Launch from a dock** by tapping an empty pad and choosing a tool. It rises already snapped to that pad. Tap the tool to enter Focus, or tap the bare edge of its pad to select the room controls. Hiding the pads leaves Focus available on seated tools.
 - **Seat** a tool with the dock button in its toolbar (the first button in its strip, visible only while docks are on). It goes to the nearest free dock by translation and yaw. Press it again to leave. Dragging the move grip, turning, or putting a tool away also frees its seat. Hiding docks leaves seated and unseated tools where they are. Showing the docks again restores the same ring and seat assignments.
 - **Width sets spacing.** The ring widens until neighbouring pads clear each other. One Garden unit is one. Spacing only grows while tools stay seated and resets once no tool is seated. A tool enlarged in Focus can extend past its old pad on return. The room keeps its layout until another size or seating change.
-- **Turn the shared camera** with the **‹** and **›** buttons beside **Docks**. They go around the full circle in either direction, skipping empty docks. The camera keeps its distance and elevation. No tool moves and no math changes. Pan, pinch, orbit, wheel and tool motion work as before.
+- **Turn the shared camera** with the **‹** and **›** buttons beside **Docks**. They go around the full circle in either direction, skipping empty docks. The camera keeps its distance and elevation. No tool moves and no math changes. Pan, pinch, twist, tilt, orbit, wheel and tool motion work as before.
 - The Zooming Number Line keeps its own wall and **Find bead** and is not offered a dock. Free-play Place Value Blocks is also undocked so loose blocks can sit anywhere.
 
 [`docks.js`](docks.js) uses the room's `controls.frame` command to turn between stations. [`focus.js`](focus.js) frames each tool in the same camera, leaving room for Done, the controls and the written record. It accounts for the separate pieces of an open tray or ruler. Reduced motion skips the fade.
@@ -203,7 +203,7 @@ The Focus suite opens a docked tool while another tool is selected, checks bead 
 
 The earlier `plates-bags.mjs` checks the retained legacy model. The active whole-bag tool is covered by `plates-and-bags.test.mjs`, the packed preview and the Focus suite.
 
-The gesture checks use Chromium directly at 1366 × 768 with a mouse and at 390 × 844 and 844 × 390 with emulated touch. They check separate pan, orbit and pinch gestures, board picking, moving and turning, pose and math recall, and the scale and opacity of the units. Use `--offline` to check the rebuilt file.
+The gesture checks use Chromium directly at 1366 × 768 with a mouse and at 390 × 844 and 844 × 390 with emulated touch. They check floor-grab panning, orbiting, tilting, twisting and pinching, board picking, moving and turning, pose and math recall, and the scale and opacity of the units. Use `--offline` to check the rebuilt file.
 
 The line and wall checks add 1024 × 768 touch. Use `test=wall layout=custom size=320x568` for a smaller touch viewport. The wall sequence samples rendered colors, checks full-size measuring fixtures against the world-space band edges, and verifies camera identity, floor scale, shadow bounds and the nearby prism through the return trip. The parked Altar model test checks all targets and the source CSS hash.
 
