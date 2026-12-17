@@ -31,7 +31,7 @@
     #ledger .op { font-weight:600; font-size:15px; color:rgba(255,255,255,0.35); }
     #ledger .prod { color:rgba(255,255,255,0.62); }
 
-    /* ── Grid: two 12-column calendars (Factor / Build), every room open ── */
+    /* ── Grid: two 12-column calendars (Factor / Build); unavailable rooms are dimmed + locked ── */
     #grid-screen { position:fixed; inset:0; z-index:20; background:var(--paper); display:flex; flex-direction:column; overflow:hidden; }
     #grid-screen.hidden { display:none; }
     .gh { display:flex; align-items:center; justify-content:space-between; padding:max(14px, env(safe-area-inset-top)) 16px 10px; flex-shrink:0; }
@@ -57,6 +57,8 @@
     .nc.done::after { content:''; position:absolute; top:12%; right:12%; width:clamp(4px,0.9vw,7px); height:clamp(4px,0.9vw,7px); border-radius:50%; background:var(--solved); box-shadow:0 0 6px rgba(1,176,105,0.45); }
     .nc.prime { color:#c2186b; }
     .nc.one { color:#4b5563; }
+    .nc.locked { opacity:0.28; cursor:default; box-shadow:none; background:#ececf0; }
+    .nc.locked:active { transform:none; }
 
     /* ── Ceremony ── */
     #fade { position:fixed; inset:0; background:#0b0d10; opacity:0; pointer-events:none; z-index:50; transition:opacity .35s ease; }
@@ -224,10 +226,11 @@ function buildModules() {
   shatter = createShatterSystem(THREE, { floorY: L.ANCHOR.y, onShake: (a) => { if (warming) return; shake = Math.max(shake, a); haptic([60, 30, 60]); } });
   scene.add(shatter.group);
 
-  protoCube = createMirrorOneCube(THREE, { size: 1, finish: 'smoked', cubeMapSize: 256 });
+  protoCube = createMirrorOneCube(THREE, { size: 1, finish: 'mirror', cubeMapSize: 256 });
   protoCube.group.position.set(0, L.ANCHOR.y + 3, L.ANCHOR.z);
   protoCube.group.visible = false;       // template + reflection probe only; clones are what you see
   scene.add(protoCube.group);
+  scene.add(protoCube.reflectionRig);    // reflection-layer cavern: only the probe's CubeCamera renders it
 
   factorShelf = createPrimeDexShelf(THREE, { discoveredPrimes: [...S.primeDex], onEvent: dexEvent });
   shelfWrap.add(factorShelf.group);
@@ -248,12 +251,22 @@ shelfBacking.position.z = -200;
 hudScene.add(shelfBacking);
 let altarRef = null;
 
+let buildShelfKey = '';
+function discoveredKey() { return [...S.primeDex].filter(isPrime).sort((a, b) => a - b).join(','); }
 function ensureBuildShelf() {
-  if (buildShelf) return buildShelf;
-  const all = []; for (let i = 2; i <= 144; i++) if (isPrime(i)) all.push(i);   // infinite dispenser: every prime, no lockout
-  buildShelf = createPrimeDexShelf(THREE, { discoveredPrimes: all });
+  // Build's PrimeDex holds only the primes found in Factor rooms (+ the mirror 1); rebuilt whenever that set changes.
+  const key = discoveredKey();
+  if (buildShelf && key === buildShelfKey) return buildShelf;
+  if (buildShelf) { shelfWrap.remove(buildShelf.group); disposeTree(buildShelf.group); if (shelf === buildShelf) shelf = null; }
+  buildShelfKey = key;
+  buildShelf = createPrimeDexShelf(THREE, { discoveredPrimes: [...S.primeDex].filter(isPrime) });
   shelfWrap.add(buildShelf.group);
   return buildShelf;
+}
+function rebuildFactorShelf() {
+  if (factorShelf) { shelfWrap.remove(factorShelf.group); disposeTree(factorShelf.group); if (shelf === factorShelf) shelf = null; }
+  factorShelf = createPrimeDexShelf(THREE, { discoveredPrimes: [...S.primeDex], onEvent: dexEvent });
+  shelfWrap.add(factorShelf.group);
 }
 function useShelf(which) {
   shelf = which;
@@ -369,7 +382,7 @@ async function fuseFlash(u, units, hex) {
 }
 
 /** Stack `count` mirror cubes one by one (0-based indices from..to), resolves with the cube list. */
-async function countIn(count, u, g0, { stag = null } = {}) {
+async function countIn(count, u, g0, { stag = null, onFirst = null } = {}) {
   const cubes = [];
   const step = stag ?? Math.min(150, 1500 / Math.max(1, count));
   const jobs = [];
@@ -380,6 +393,7 @@ async function countIn(count, u, g0, { stag = null } = {}) {
     content.add(c); cubes.push(c);
     jobs.push(T({ delay: i * step, dur: 420, ease: EASE.back, start: () => haptic(6), update: (e) => c.scale.setScalar(Math.max(0.0001, u * e)) }));
   }
+  if (onFirst && jobs[0]) jobs[0].then(() => { if (g0 === gen) onFirst(); });   // first cube is stacked
   await Promise.all(jobs);
   if (g0 !== gen) return null;
   return cubes;
@@ -422,7 +436,7 @@ function setAltar(slots) {
   const items = slots.map((s) => altarItem(s.kind, s.v, s.idx));
   items.forEach((g) => layer.add(g));
   room.layoutAltarTrinkets(items);
-  ctx && (ctx.altarCount = slots.length);
+  ctx && (ctx.altarCount = slots.length, ctx.slots = slots);
   layoutHud();
 }
 
@@ -497,8 +511,8 @@ function warmEffects() {   // pre-compile with extra shatter lights present so t
 function factorSlots(n) {
   const disc = ctx.disc;
   return allFactors(n).map((f, i) => {
-    if (f === 1) return { kind: 'one', v: 1, idx: i };
-    const shown = disc.has(f) && (f !== n || ctx.identityShown) && !(ctx.pending && ctx.pending.has(f));
+    if (f === 1) return ctx.oneShown ? { kind: 'one', v: 1, idx: i } : { kind: 'empty', v: 1, idx: i };   // 1 appears once stacked
+    const shown = ctx.identityShown && disc.has(f) && !(ctx.pending && ctx.pending.has(f));                 // n appears on fusion
     if (!shown) return { kind: 'empty', v: f, idx: i };
     return { kind: isPrime(f) ? 'prime' : 'comp', v: f, idx: i };
   });
@@ -510,13 +524,13 @@ async function enterFactor(n) {
   const g = c.gen;
   useShelf(factorShelf);
   c.disc = S.fDone.has(n) ? new Set(allFactors(n)) : (S.fDiscMap[n] ? new Set(S.fDiscMap[n]) : new Set([1, n]));
+  c.oneShown = n === 1;          // the bench starts empty: 1 appears once stacked, n on fusion, then each d as you fold
   c.identityShown = n === 1;
   c.pending = new Set();
-  const preSolved = n === 1 || isPrime(n);
-  if (preSolved) { S.fDone.add(n); saveState(); }
-  c.wasSolved = S.fDone.has(n);
-  room.setSolved(c.wasSolved && !preSolved ? true : false);
-  c.solved = c.wasSolved && !preSolved;
+  if (n === 1) { S.fDone.add(1); saveState(); }
+  c.wasSolved = S.fDone.has(n) && !isPrime(n);
+  c.solved = false;
+  room.setSolved(false);         // the exit only glows once every factor is surfaced
   setFactorAltar();
   factorShelf.scrollToSlot(Math.max(1, Math.round(W / hudInfo.slotPx / 2) + 1));
   resize();
@@ -528,8 +542,9 @@ async function enterFactor(n) {
     return;
   }
 
-  const cubes = await countIn(n, c.u, g);
+  const cubes = await countIn(n, c.u, g, { onFirst: () => { c.oneShown = true; setFactorAltar(); } });
   if (!cubes || g !== gen) return;
+  c.oneShown = true;
   refreshReflection();
   await fuseFlash(c.u, n, isPrime(n) ? 0xff8c00 : 0xffffff);
   if (g !== gen) return;
@@ -543,7 +558,7 @@ async function enterFactor(n) {
       c.pending.add(n); setFactorAltar();
       c.onSolveAfterDrop = true;
       factorShelf.registerPrime(n);     // arcing drop → 'registered' event
-    } else { c.solved = true; room.setSolved(true); showAffirmDelayed(); }
+    } else { S.fDone.add(n); saveState(); c.solved = true; room.setSolved(true); showAffirmDelayed(); }
     c.busy = false;
   } else {
     const ob = createFoldableObelisk(THREE, {
@@ -554,6 +569,7 @@ async function enterFactor(n) {
     content.add(ob.group); c.ob = ob; c.obPrev = 'intact';
     updaters.add((dt, t) => ob.update(dt, t));
     c.identityShown = true; setFactorAltar();
+    if (c.wasSolved) { c.solved = true; room.setSolved(true); }   // every factor is back on the bench
     c.busy = false;
   }
   warmEffects();
@@ -564,7 +580,7 @@ regListeners.push((p) => {
   if (!ctx || ctx.mode !== 'factor') return;
   ctx.pending && ctx.pending.delete(p);
   setFactorAltar();
-  if (ctx.onSolveAfterDrop && p === ctx.n) { ctx.onSolveAfterDrop = false; markSolved(); }
+  if (ctx.onSolveAfterDrop && p === ctx.n) { ctx.onSolveAfterDrop = false; S.fDone.add(p); saveState(); markSolved(); }
   if (ctx.deferSolved) { ctx.deferSolved = false; markSolved(); }
 });
 
@@ -584,11 +600,36 @@ function onFolded() {
   if (isNewPrime) c.pending.add(d);
   setFactorAltar();
   checkFactorSolved();
-  if (isNewPrime) factorShelf.registerPrime(d);
-  // camera glides toward the accordion's centre of mass so a fold never leaves frame
-  const count = c.n / d;
-  camTargetX = -((count - 1) * c.u) / 2;
+  if (isNewPrime) factorShelf.registerPrime(d);      // a new prime d drops into the PrimeDex
 }
+
+/** Camera x for a folded accordion: stays 0 when it fits within 88% of the view, else pans only the overflow. */
+function foldCamX(count, u) {
+  if (!camInfo) return 0;
+  return L.foldCamXFor(count, u, camInfo.V * camInfo.aspect);
+}
+function sliceFlash(y, u) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(u * 2.6, 0.03, 0.03),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+  m.position.set(-u * 0.2, y, u * 0.65); m.rotation.z = -0.3; m.renderOrder = 30;
+  content.add(m);
+  haptic([18, 14, 34]);
+  T({ dur: 200, ease: EASE.lin, update: (e) => { m.material.opacity = 1 - e; m.scale.set(0.5 + 0.9 * e, 1 + 2 * (1 - e), 1); } })
+    .then(() => { content.remove(m); m.geometry.dispose(); m.material.dispose(); });
+}
+/** Start folding the intact obelisk by d (shared by the chop swipe and the programmatic factorTap helper). */
+function startFold(d, hingeY) {
+  const c = ctx;
+  c.foldD = d;
+  c.wasAbortedLift = false;
+  if (!c.ob.foldBy(d)) return false;
+  c.busy = true;
+  haptic(50);
+  camTargetX = foldCamX(c.n / d, c.u);        // decided once at fold start (never after the slam) so the view doesn't jump
+  if (hingeY !== undefined) sliceFlash(hingeY, c.u);
+  return true;
+}
+/** Programmatic helper (tests / accessibility hooks). Player input folds with the chop swipe, see trySwipeFold(). */
 function factorTap(px, py) {
   const c = ctx;
   if (c.busy || !c.ob) return false;
@@ -602,11 +643,7 @@ function factorTap(px, py) {
       const dist = Math.hypot((sp.x - px) * 0.6, sp.y - py);
       if (dist < bestD) { bestD = dist; best = pin; }
     }
-    if (best) {
-      c.foldD = best.userData.divisor;
-      c.wasAbortedLift = false;
-      if (c.ob.foldBy(c.foldD)) { c.busy = true; haptic(50); return true; }
-    }
+    if (best) return startFold(best.userData.divisor);
   } else if (st === 'folded') {
     const objs = c.ob.getInteractiveObjects();
     if (objs.length) {
@@ -878,7 +915,7 @@ function shelfLocal(px, py) {            // screen px → shelf-local units (ign
 canvas.addEventListener('pointerdown', (e) => {
   if (!ctx || ptr.id !== null) return;
   const { x, y } = rectXY(e);
-  ptr.id = e.pointerId; ptr.x0 = ptr.x = x; ptr.y0 = ptr.y = y; ptr.moved = false; ptr.mode = null; ptr.slot = null;
+  ptr.id = e.pointerId; ptr.x0 = ptr.x = x; ptr.y0 = ptr.y = y; ptr.moved = false; ptr.mode = null; ptr.slot = null; ptr.swiped = false;
   try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
   if (inShelfBand(y)) { ptr.mode = 'shelf'; ptr.slot = slotAt(x); }
   else if (inAltarBand(y)) ptr.mode = 'altar';
@@ -909,6 +946,7 @@ canvas.addEventListener('pointermove', (e) => {
   const dx = x - ptr.x, dy = y - ptr.y;
   ptr.x = x; ptr.y = y;
   if (Math.hypot(x - ptr.x0, y - ptr.y0) > 10) ptr.moved = true;
+  if (ptr.mode === 'world' && !ptr.swiped && trySwipeFold()) { ptr.swiped = true; return; }
   if (ptr.mode === 'lift') {
     ptr.liftProg = clamp((ptr.liftStartY - y) / ptr.liftSpan, 0, 1);
     ctx.ob.setLiftProgress(ptr.liftProg);
@@ -917,7 +955,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (ptr.mode === 'shelf' && ptr.moved) {
     const building = ctx.mode === 'build';
-    if (building && !ptr.copy && ptr.slot && isPrime(ptr.slot) && (ptr.y0 - y) > 14 && (ptr.y0 - y) > Math.abs(x - ptr.x0)) {
+    if (building && !ptr.copy && ptr.slot && isPrime(ptr.slot) && S.primeDex.has(ptr.slot) && (ptr.y0 - y) > 14 && (ptr.y0 - y) > Math.abs(x - ptr.x0)) {
       const c = shelf.dispensePrime(ptr.slot);
       if (c) { ptr.copy = c; ptr.copyPrime = ptr.slot; c.userData.keepHud = true; ptr.mode = 'drag'; }
     } else if (!ptr.copy) {
@@ -929,6 +967,18 @@ canvas.addEventListener('pointermove', (e) => {
     ptr.copy.position.set(l.x, l.y, 1.2);
   }
 }, { passive: true });
+
+/** Karate chop: a quick left-to-right swipe across a hinge pin (Factor mode, obelisk intact) folds the obelisk there. */
+function trySwipeFold() {
+  const c = ctx;
+  if (!c || c.mode !== 'factor' || c.busy || !c.ob || c.ob.getState() !== 'intact') return false;
+  const pins = c.ob.getInteractiveObjects().map((pin) => {
+    const sp = worldToPx(pin.getWorldPosition(new THREE.Vector3()));
+    return { x: sp.x, y: sp.y, divisor: pin.userData.divisor, wy: pin.position.y };
+  });
+  const hit = L.chopHinge(ptr.x0, ptr.y0, ptr.x, ptr.y, pins, 36);
+  return hit ? startFold(hit.divisor, hit.wy) : false;
+}
 
 function endPointer(e, cancelled) {
   if (e.pointerId !== ptr.id) return;
@@ -969,7 +1019,7 @@ function endPointer(e, cancelled) {
     if (y < H - hudInfo.shelfTop - 24) placeBuildPrime(cp);
     return;
   }
-  if (mode === 'shelf' && !moved && ctx.mode === 'build' && slot && isPrime(slot) && !ctx.busy) {
+  if (mode === 'shelf' && !moved && ctx.mode === 'build' && slot && isPrime(slot) && S.primeDex.has(slot) && !ctx.busy) {
     placeBuildPrime(slot);                                  // tap = place (accessibility / quick play)
     return;
   }
@@ -994,7 +1044,7 @@ function worldTap(x, y) {
     const hit = room.getExitHitMesh();
     if (hit && raycaster.intersectObject(hit, false).length) { go('grid'); return; }
   }
-  if (ctx.mode === 'factor') { factorTap(x, y); return; }
+  if (ctx.mode === 'factor') return;               // folding is a karate-chop swipe across a hinge, not a tap
   // build: tap the seam bead to un-multiply
   if (ctx.mode === 'build' && ctx.mark && !ctx.busy) {
     const sp = worldToPx(ctx.mark.getWorldPosition(new THREE.Vector3()));
@@ -1024,12 +1074,15 @@ async function go(to, n) {
 }
 function renderGrid() {
   const g = $('num-grid'); g.innerHTML = '';
-  const done = S.gridMode === 'factor' ? S.fDone : S.bDone;
+  const factor = S.gridMode === 'factor';
+  const done = factor ? S.fDone : S.bDone;
+  const maxOpen = L.factorUnlockedMax(S.fDone);
   for (let i = 1; i <= 144; i++) {
+    const open = factor ? i <= maxOpen : L.isBuildUnlocked(i, S.primeDex);   // Factor: 12 rooms at a time; Build: needs its primes
     const c = document.createElement('div');
-    c.className = 'nc' + (done.has(i) ? ' done' : '') + (i === 1 ? ' one' : isPrime(i) ? ' prime' : '');
+    c.className = 'nc' + (done.has(i) ? ' done' : '') + (i === 1 ? ' one' : isPrime(i) ? ' prime' : '') + (open ? '' : ' locked');
     c.textContent = i;
-    c.addEventListener('click', () => go(S.gridMode, i));      // every room open
+    if (open) c.addEventListener('click', () => go(S.gridMode, i));
     g.appendChild(c);
   }
 }
@@ -1040,6 +1093,7 @@ $('reset-btn').addEventListener('click', () => {
   if (!confirm('Reset all Prime Altar progress?')) return;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   S.primeDex = new Set(); S.fDone = new Set([1]); S.bDone = new Set([1]); S.fDiscMap = {};
+  rebuildFactorShelf();                  // PrimeDex goes back to just the mirror 1
   renderGrid();
 });
 
@@ -1089,7 +1143,7 @@ function frame(now) {
   room.stageAnchor.add(content);
   // test/debug handle
   window.__PA = { S, THREE, get ctx() { return ctx; }, get camera() { return camera; }, get room() { return room; }, get camInfo() { return camInfo; }, get hudInfo() { return hudInfo; },
-    go, enterFactor, enterBuild, placeBuildPrime, undoBuild, factorTap, worldToPx, get shelf() { return shelf; }, get shatter() { return shatter; }, get dpr() { return dpr; }, renderer, scene };
+    go, enterFactor, enterBuild, placeBuildPrime, undoBuild, factorTap, foldCamX, trySwipeFold, renderGrid, worldToPx, get canvas() { return canvas; }, get camTargetX() { return camTargetX; }, get shelf() { return shelf; }, get shatter() { return shatter; }, get dpr() { return dpr; }, renderer, scene };
   requestAnimationFrame(frame);
   const hasHistory = S.primeDex.size > 0 || S.fDone.size > 1 || S.bDone.size > 1;
   if (hasHistory) { $('grid-screen').classList.remove('hidden'); renderGrid(); }

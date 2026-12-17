@@ -41,7 +41,7 @@ export function makeClass(name) {
       this.name = '';
       this.position = new Vector3(); this.rotation = new Vector3(); this.scale = new Vector3(1, 1, 1);
       this.children = []; this.parent = null; this.visible = true; this.userData = {};
-      this.layers = { enable() {}, test() { return true; } };
+      this.layers = { enable() {}, disable() {}, set() {}, test() { return true; } };
       this.castShadow = false; this.receiveShadow = false;
       this.repeat = { x: 1, y: 1, set() { return this; } }; this.offset = { x: 0, y: 0, set() { return this; } };
       this.shadow = { mapSize: { set() {} }, camera: {}, bias: 0 };

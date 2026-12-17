@@ -1,4 +1,4 @@
-// Run: node apps/prime-altar/tests/logic.test.mjs
+// Run: node apps/prime-altar-v2/tests/logic.test.mjs
 // Pure-logic checks (no WebGL): framing on phone portrait + desktop for Rooms 12/13/120 and Build 16/32,
 // base anchoring, red target line visibility, exit-numeral visibility, Build rules, fold-width fit.
 import assert from 'node:assert/strict';
@@ -123,6 +123,74 @@ t('every room 1..144 has a valid factor + build setup', () => {
     if (n > 1) assert.equal(L.primeFactors(n).reduce((a, b) => a * b, 1), n);
     assert.ok(L.allFactors(n).length <= 16, `room ${n} fits 16 altar slots`);
   }
+});
+
+console.log('progression: locked rooms');
+t('Factor: only rooms 1-12 open at the start', () => {
+  const done = new Set([1]);
+  assert.equal(L.factorUnlockedMax(done), 12);
+  assert.ok(L.isFactorUnlocked(12, done) && !L.isFactorUnlocked(13, done));
+});
+t('Factor: all of 1-12 done opens 13-24; the next block needs all of 13-24 (and 1-12)', () => {
+  const done = new Set([1]);
+  for (let i = 2; i <= 11; i++) done.add(i);
+  assert.equal(L.factorUnlockedMax(done), 12, '11 of 12 is not enough');
+  done.add(12);
+  assert.equal(L.factorUnlockedMax(done), 24);
+  for (let i = 13; i <= 23; i++) done.add(i);
+  assert.equal(L.factorUnlockedMax(done), 24);
+  done.add(24);
+  assert.equal(L.factorUnlockedMax(done), 36);
+  const gap = new Set([...done]); gap.delete(5);
+  assert.equal(L.factorUnlockedMax(gap), 12, 'a hole in an earlier block re-locks later blocks');
+  const all = new Set(); for (let i = 1; i <= 144; i++) all.add(i);
+  assert.equal(L.factorUnlockedMax(all), 144);
+});
+t('Build: room n opens iff n = 1 or every prime factor is in the PrimeDex', () => {
+  const dex = new Set();
+  assert.ok(L.isBuildUnlocked(1, dex) && !L.isBuildUnlocked(2, dex) && !L.isBuildUnlocked(16, dex));
+  dex.add(2);
+  assert.ok(L.isBuildUnlocked(2, dex) && L.isBuildUnlocked(16, dex) && L.isBuildUnlocked(32, dex));
+  assert.ok(!L.isBuildUnlocked(12, dex) && !L.isBuildUnlocked(3, dex));
+  dex.add(3);
+  assert.ok(L.isBuildUnlocked(12, dex) && L.isBuildUnlocked(36, dex) && !L.isBuildUnlocked(30, dex));
+  dex.add(5);
+  assert.ok(L.isBuildUnlocked(30, dex) && L.isBuildUnlocked(120, dex) && !L.isBuildUnlocked(7, dex));
+});
+
+console.log('no camera jump');
+for (const [vn, [W, H]] of Object.entries(VIEWS)) {
+  t(`${vn}: foldCamXFor stays 0 whenever the folded accordion fits 88% of the view, else pans minimally`, () => {
+    const { cam } = frame(W, H);
+    const visW = cam.V * cam.aspect;
+    for (const n of [4, 6, 12, 24, 60, 120]) for (const d of L.properFactors(n)) {
+      const u = L.unitFor(n), count = n / d;
+      const x = L.foldCamXFor(count, u, visW);
+      const minX = -((count - 1) * u) - u / 2, maxX = u / 2, half = 0.44 * visW;
+      if (minX >= -half) assert.equal(x, 0, `${n}/${d} fits → no pan`);
+      else {
+        assert.ok(x < 0 && x >= (minX + maxX) / 2 - 1e-9, `${n}/${d}: pan ${x.toFixed(2)} is at most the centring pan`);
+        if (maxX - minX < 2 * half) assert.ok(Math.abs((minX - x) + half) < 1e-9, 'pans only the overflow (left edge lands on the 88% window edge)');
+      }
+    }
+  });
+}
+t('Room 12 fold by 2 on a landscape screen needs no pan at all', () => {
+  const { cam } = frame(1280, 720);
+  assert.equal(L.foldCamXFor(6, L.unitFor(12), cam.V * cam.aspect), 0);
+});
+
+console.log('karate-chop hinge swipe');
+t('chopHinge: left→right across a hinge triggers; wrong direction / too slow / too steep / off the hinge do not', () => {
+  const pins = [{ x: 200, y: 300, divisor: 4 }, { x: 200, y: 380, divisor: 6 }];
+  assert.equal(L.chopHinge(170, 305, 235, 300, pins).divisor, 4);
+  assert.equal(L.chopHinge(170, 372, 235, 388, pins).divisor, 6);
+  assert.equal(L.chopHinge(235, 300, 170, 300, pins), null, 'right→left');
+  assert.equal(L.chopHinge(185, 300, 210, 300, pins), null, 'dx must exceed 28px');
+  assert.equal(L.chopHinge(170, 250, 235, 340, pins), null, 'dx > |dy| * 1.15');
+  assert.equal(L.chopHinge(170, 330, 235, 330, [{ x: 200, y: 300, divisor: 4 }]).divisor, 4, '30px off the hinge is inside the band');
+  assert.equal(L.chopHinge(170, 345, 235, 345, [{ x: 200, y: 300, divisor: 4 }]), null, '45px from the hinge is outside the ~36px band');
+  assert.equal(L.chopHinge(100, 300, 160, 300, pins), null, 'swipe ends before reaching the hinge x');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

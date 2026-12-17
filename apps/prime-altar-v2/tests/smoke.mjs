@@ -1,4 +1,4 @@
-// Run: node apps/prime-altar/tests/smoke.mjs   (needs a local Chromium; no network)
+// Run: node apps/prime-altar-v2/tests/smoke.mjs   (needs a local Chromium; no network)
 //
 // Loads the REAL index.html + all 7 modules + logic.js in headless Chromium, but swaps `three` for a tiny stub
 // (a scene graph with real Vector3/projection math, everything else inert). That exercises all of the wiring and

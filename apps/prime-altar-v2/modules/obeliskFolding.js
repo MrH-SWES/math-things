@@ -53,12 +53,15 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
       }
     `,
     fragmentShader: `
-      precision mediump float;
+      precision highp float;
       varying vec2 vUv;
       uniform float uTime;
 
+      // sin-free IQ hash: stable on mobile GPUs (no precision-collapse into a flat lavender wash)
       float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        p = fract(p * vec2(0.3183099, 0.3678794) + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * (p.x + p.y));
       }
 
       float noise(vec2 p) {
@@ -104,23 +107,25 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
         vec3 blushPink = vec3(1.00, 0.66, 0.84);
         vec3 cobalt    = vec3(0.16, 0.48, 0.98);
         vec3 cyanMist  = vec3(0.24, 0.88, 1.00);
-        vec3 deepPlum  = vec3(0.24, 0.09, 0.36);
+        vec3 deepPlum  = vec3(0.17, 0.03, 0.30);
         vec3 crimson   = vec3(0.88, 0.12, 0.28);
         vec3 hotWhite  = vec3(1.00, 0.96, 0.99);
 
-        float pinkVsBlue = smoothstep(0.28, 0.72, rw.x);
-        float lit = smoothstep(0.18, 0.85, f);
+        float pinkVsBlue = smoothstep(0.36, 0.64, rw.x);
+        float lit = smoothstep(0.22, 0.80, f);
         vec3 pinkCurtain = mix(rosePink, blushPink, lit);
         vec3 blueCurtain = mix(cobalt, cyanMist, lit);
         vec3 col = mix(blueCurtain, pinkCurtain, pinkVsBlue);
 
-        col = mix(deepPlum, col, clamp(0.48 + 0.62 * lit, 0.0, 1.0));
+        col = mix(deepPlum, col, clamp(0.26 + 0.86 * lit, 0.0, 1.0));
         float crease = smoothstep(0.58, 0.88, f) * (1.0 - lit) * 0.35;
         col = mix(col, crimson, crease);
 
-        float coreGlow = exp(-r * r * 2.4) * 0.42;
-        float rimGlow = smoothstep(0.62, 1.05, max(abs(p.x), abs(p.y))) * 0.28;
+        float coreGlow = exp(-r * r * 2.4) * 0.22;
+        float rimGlow = smoothstep(0.62, 1.05, max(abs(p.x), abs(p.y))) * 0.14;
         col = col * (0.92 + 0.25 * lit) + hotWhite * (coreGlow + rimGlow);
+        col = clamp(col, 0.0, 1.0);
+        col = col * col * (3.0 - 2.0 * col);   // S-curve: deeper plum, hotter pink/cyan
 
         gl_FragColor = vec4(col, 0.96);
       }
@@ -241,10 +246,49 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
   let currentAnim = null;
   let autoUpright = opts.autoUpright;
   let foldSpeed = opts.foldSpeed;
+  // Idle lift nudge: while folded, the first hinge hops up a touch to hint "pull the green handle".
+  const NUDGE_FIRST = 3.5, NUDGE_EVERY = 4.0, NUDGE_RISE = 0.22, NUDGE_SETTLE = 0.28, NUDGE_RAD = 0.20;
+  let idleClock = 0, idleDelay = NUDGE_FIRST, nudgeT = -1;
   const _worldQuat = new THREE_LIB.Quaternion();
   const _worldUp = new THREE_LIB.Vector3();
 
+  function cancelNudge() {
+    if (nudgeT >= 0 && pivotSteps[0]) pivotSteps[0].pivot.rotation.z = pivotSteps[0].targetAngle;
+    nudgeT = -1;
+    idleClock = 0;
+    idleDelay = NUDGE_FIRST;
+  }
+
+  function updateNudge(dt) {
+    if (state !== 'folded' || !pivotSteps.length) { nudgeT = -1; return; }
+    const step = pivotSteps[0];
+    if (nudgeT < 0) {
+      idleClock += dt;
+      if (idleClock < idleDelay) return;
+      nudgeT = 0;
+      idleClock = 0;
+      idleDelay = NUDGE_EVERY;
+    }
+    nudgeT += dt;
+    let h;
+    if (nudgeT < NUDGE_RISE) {
+      const u = nudgeT / NUDGE_RISE;
+      h = 1 - Math.pow(1 - u, 2);                       // quick hop up
+    } else if (nudgeT < NUDGE_RISE + NUDGE_SETTLE) {
+      const u = (nudgeT - NUDGE_RISE) / NUDGE_SETTLE;
+      h = 1 - u * u * (3 - 2 * u);                      // soft settle back down
+    } else {
+      h = 0;
+      nudgeT = -1;                                      // state stays 'folded'; numerals untouched
+    }
+    // lifting = rotating back toward 0 (unfold direction)
+    step.pivot.rotation.z = step.targetAngle - Math.sign(step.targetAngle) * NUDGE_RAD * h;
+  }
+
   function clearRoot() {
+    nudgeT = -1;
+    idleClock = 0;
+    idleDelay = NUDGE_FIRST;
     while (root.children.length > 0) root.remove(root.children[0]);
     segNodes = [];
     pivotSteps = [];
@@ -403,6 +447,7 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
   }
 
   function revealNumeralsAndIgnite() {
+    cancelNudge();
     root.updateMatrixWorld(true);
     segNodes.forEach((node) => {
       if (node.segIsPrime && node.primeGroup) {
@@ -441,6 +486,7 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
 
   function liftBackUp() {
     if (state !== 'folded') return false;
+    cancelNudge();
     state = 'lifting';
 
     // Hide numerals immediately on lift
@@ -467,6 +513,7 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
 
   function beginManualLift() {
     if (state !== 'folded') return false;
+    cancelNudge();
     state = 'manual_lift';
     segNodes.forEach((node) => {
       node.numeralMesh.material.opacity = 0;
@@ -533,7 +580,10 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
     primeUniforms.uTime.value = elapsed;
     const pulse = 0.55 + 0.45 * Math.sin(elapsed * 2.4);
     hingeMat.emissiveIntensity = 0.15 + pulse * 0.45;
-    handleMat.emissiveIntensity = 0.7 + pulse * 0.9;
+    const folded = state === 'folded';
+    handleMat.emissiveIntensity = folded ? 0.9 + pulse * 1.3 : 0.7 + pulse * 0.9;   // keep the green handle breathing while folded
+    if (handleHitMesh) handleHitMesh.scale.set(1, folded ? 1 + 0.45 * pulse : 1, folded ? 1 + 0.3 * pulse : 1);
+    updateNudge(dt);
 
     if (!currentAnim) return;
 
@@ -580,6 +630,8 @@ export function createFoldableObelisk(THREE_LIB, initialOptions = {}) {
     },
     setFoldSpeed: (spd) => { foldSpeed = Math.max(0.25, spd); },
     getState: () => state,
+    /** How far (radians) the idle nudge currently has the first hinge hopped up; 0 when at rest. */
+    getNudgeLift: () => (state === 'folded' && pivotSteps[0] ? Math.abs(pivotSteps[0].targetAngle - pivotSteps[0].pivot.rotation.z) : 0),
     getInteractiveObjects: () => (state === 'intact' ? hingePins : handleHitMesh ? [handleHitMesh] : []),
     update,
   };

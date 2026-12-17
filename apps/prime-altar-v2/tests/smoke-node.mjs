@@ -1,4 +1,4 @@
-// Run: node apps/prime-altar/tests/smoke-node.mjs     (no browser, no network, no GPU)
+// Run: node apps/prime-altar-v2/tests/smoke-node.mjs     (no browser, no network, no GPU)
 //
 // Executes the REAL inline script of index.html + all 7 modules + logic.js under Node with
 //   • a fake DOM (enough for the app),  • a virtual clock (timers + requestAnimationFrame),

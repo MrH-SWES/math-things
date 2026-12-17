@@ -164,44 +164,94 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
   notch.position.set(0, -trayHeight - 0.02, opts.wellSize * 0.5 + 0.06);
   root.add(notch);
 
+  // Beveled reflective plate-mirror "1" (PrimeDex slot 1 + altar bench): extruded bevelled block, bright mirror finish,
+  // frosted etched numeral on the front plate. Reflections come from the HUD scene environment map.
   function createMirrorTrinket() {
     const g = new THREE_LIB.Group();
     g.userData = { slotNumber: 1, kind: 'mirror' };
     const sz = 0.88;
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#9aa4b0';
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.font = '800 280px "Lexend", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.strokeStyle = 'rgba(22,28,34,0.6)';
-    ctx.lineWidth = 10;
-    ctx.strokeText('1', 256, 266);
-    ctx.fillStyle = '#e8f0f6';
-    ctx.fillText('1', 256, 266);
-    const tex = new THREE_LIB.CanvasTexture(c);
-    tex.colorSpace = THREE_LIB.SRGBColorSpace;
+    const bevel = sz * 0.07;
+    const res = 512;
 
+    const makeCanvas = () => {
+      const c = document.createElement('canvas');
+      c.width = res;
+      c.height = res;
+      return [c, c.getContext('2d')];
+    };
+    const [colC, colCtx] = makeCanvas();
+    const [rghC, rghCtx] = makeCanvas();
+
+    const grad = colCtx.createLinearGradient(0, 0, res, res);   // soft architectural sheen across the plate
+    grad.addColorStop(0, '#f4f8fb');
+    grad.addColorStop(0.45, '#cfd7de');
+    grad.addColorStop(0.55, '#e6edf2');
+    grad.addColorStop(1, '#b4bfc9');
+    colCtx.fillStyle = grad;
+    colCtx.fillRect(0, 0, res, res);
+    colCtx.strokeStyle = 'rgba(60,72,84,0.45)';                 // inset plate edge line
+    colCtx.lineWidth = 6;
+    colCtx.strokeRect(30, 30, res - 60, res - 60);
+    rghCtx.fillStyle = 'rgb(5,5,5)';
+    rghCtx.fillRect(0, 0, res, res);
+
+    const glyph = (ctx, fill, stroke, lw) => {
+      ctx.font = '800 300px "Lexend", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      if (lw) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.strokeText('1', 256, 270); }
+      ctx.fillStyle = fill;
+      ctx.fillText('1', 256, 270);
+    };
+    glyph(colCtx, 'rgba(238,244,248,0.92)', 'rgba(30,38,46,0.6)', 10);   // etched '1'
+    glyph(rghCtx, 'rgb(210,210,210)', 'rgb(150,150,150)', 8);            // frosted (rough) where etched
+
+    const mapTex = new THREE_LIB.CanvasTexture(colC);
+    mapTex.colorSpace = THREE_LIB.SRGBColorSpace;
+    const roughTex = new THREE_LIB.CanvasTexture(rghC);
+
+    const mirrorColor = 0xcfd7de;
     const frontMat = new THREE_LIB.MeshPhysicalMaterial({
       color: 0xffffff,
-      map: tex,
-      metalness: 0.84,
-      roughness: 0.10,
+      map: mapTex,
+      roughnessMap: roughTex,
+      metalness: 0.98,
+      roughness: 1.0,
       clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.8,
     });
     const sideMat = new THREE_LIB.MeshPhysicalMaterial({
-      color: 0x9aa4b0,
-      metalness: 0.88,
-      roughness: 0.06,
+      color: mirrorColor,
+      metalness: 0.98,
+      roughness: 0.02,
       clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.8,
     });
-    const mesh = new THREE_LIB.Mesh(
-      new THREE_LIB.BoxGeometry(sz, sz, sz),
-      [sideMat, sideMat, sideMat, sideMat, frontMat, sideMat]
-    );
+
+    const half = (sz - bevel * 2) / 2;
+    const shape = new THREE_LIB.Shape();
+    shape.moveTo(-half, -half);
+    shape.lineTo(half, -half);
+    shape.lineTo(half, half);
+    shape.lineTo(-half, half);
+    shape.closePath();
+    const geo = new THREE_LIB.ExtrudeGeometry(shape, {
+      depth: sz - bevel * 1.8,
+      bevelEnabled: true,
+      bevelThickness: bevel * 0.9,
+      bevelSize: bevel,
+      bevelSegments: 3,
+    });
+    geo.center();
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / sz + 0.5, pos.getY(i) / sz + 0.5);
+    uv.needsUpdate = true;
+
+    const mesh = new THREE_LIB.Mesh(geo, [frontMat, sideMat]);   // group 0 = front/back caps, group 1 = bevelled sides
     mesh.castShadow = true;
     g.add(mesh);
     return g;
@@ -218,12 +268,15 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
       }
     `,
     fragmentShader: `
-      precision mediump float;
+      precision highp float;
       varying vec2 vUv;
       uniform float uTime;
 
+      // sin-free IQ hash: stable on mobile GPUs (no precision-collapse into a flat lavender wash)
       float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        p = fract(p * vec2(0.3183099, 0.3678794) + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * (p.x + p.y));
       }
 
       float noise(vec2 p) {
@@ -269,23 +322,25 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
         vec3 blushPink = vec3(1.00, 0.66, 0.84);
         vec3 cobalt    = vec3(0.16, 0.48, 0.98);
         vec3 cyanMist  = vec3(0.24, 0.88, 1.00);
-        vec3 deepPlum  = vec3(0.24, 0.09, 0.36);
+        vec3 deepPlum  = vec3(0.17, 0.03, 0.30);
         vec3 crimson   = vec3(0.88, 0.12, 0.28);
         vec3 hotWhite  = vec3(1.00, 0.96, 0.99);
 
-        float pinkVsBlue = smoothstep(0.28, 0.72, rw.x);
-        float lit = smoothstep(0.18, 0.85, f);
+        float pinkVsBlue = smoothstep(0.36, 0.64, rw.x);
+        float lit = smoothstep(0.22, 0.80, f);
         vec3 pinkCurtain = mix(rosePink, blushPink, lit);
         vec3 blueCurtain = mix(cobalt, cyanMist, lit);
         vec3 col = mix(blueCurtain, pinkCurtain, pinkVsBlue);
 
-        col = mix(deepPlum, col, clamp(0.48 + 0.62 * lit, 0.0, 1.0));
+        col = mix(deepPlum, col, clamp(0.26 + 0.86 * lit, 0.0, 1.0));
         float crease = smoothstep(0.58, 0.88, f) * (1.0 - lit) * 0.35;
         col = mix(col, crimson, crease);
 
-        float coreGlow = exp(-r * r * 2.4) * 0.42;
-        float rimGlow = smoothstep(0.62, 1.05, max(abs(p.x), abs(p.y))) * 0.28;
+        float coreGlow = exp(-r * r * 2.4) * 0.22;
+        float rimGlow = smoothstep(0.62, 1.05, max(abs(p.x), abs(p.y))) * 0.14;
         col = col * (0.92 + 0.25 * lit) + hotWhite * (coreGlow + rimGlow);
+        col = clamp(col, 0.0, 1.0);
+        col = col * col * (3.0 - 2.0 * col);   // S-curve: deeper plum, hotter pink/cyan
 
         gl_FragColor = vec4(col, 0.96);
       }

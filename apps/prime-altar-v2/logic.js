@@ -85,3 +85,55 @@ export const firstPrimeHitIndex = (p, target) => (p > target ? target : -1);
 
 /** Expected primes to place for n (slots on the altar). */
 export const expectedPrimes = (n) => (n > 1 ? primeFactors(n) : []);
+
+// ── Progression: which rooms are open ──
+export const ROOM_BLOCK = 12;
+export const ROOM_MAX = 144;
+
+/** Highest Factor room currently open: rooms 1-12 at the start; finishing every room of a block in a row opens the next 12. */
+export function factorUnlockedMax(fDone) {
+  let blocks = 0;
+  while ((blocks + 1) * ROOM_BLOCK < ROOM_MAX) {
+    let all = true;
+    for (let i = 1; i <= ROOM_BLOCK; i++) if (!(fDone.has(blocks * ROOM_BLOCK + i) || blocks * ROOM_BLOCK + i === 1)) { all = false; break; }
+    if (!all) break;
+    blocks++;
+  }
+  return (blocks + 1) * ROOM_BLOCK;
+}
+export const isFactorUnlocked = (n, fDone) => n >= 1 && n <= factorUnlockedMax(fDone);
+
+/** Build room n is open iff n === 1 or every prime factor of n has been discovered (is in the PrimeDex). */
+export const isBuildUnlocked = (n, primeDex) => n === 1 || (n > 1 && primeFactors(n).every((p) => primeDex.has(p)));
+
+// ── Camera: folding an accordion should not make the view jump ──
+/**
+ * Camera x target for a folded accordion of `count` segments of width `u` (hinged to the left of an obelisk centred on x = 0, so it
+ * spans [-(count-1)u - u/2, u/2]). Stays 0 while that span fits within 88% of the visible width; otherwise pans only the overflow
+ * (or centres the span if it is wider than the 88% window). `visW` is the visible world width at the tower's depth.
+ */
+export function foldCamXFor(count, u, visW) {
+  const half = 0.44 * visW;
+  const minX = -((count - 1) * u) - u / 2, maxX = u / 2;
+  if (minX >= -half && maxX <= half) return 0;
+  if (maxX - minX >= 2 * half) return (minX + maxX) / 2;
+  return minX + half;
+}
+
+// ── Karate-chop swipe across a hinge ──
+/**
+ * Decide whether a drag from (x0,y0) to (x,y) is a left-to-right chop across one of `pins` ([{x,y,divisor}] in screen px).
+ * Needs dx > 28, dx > |dy| * 1.15, to cross the pin's x, and to pass within `tol` px of the hinge's y. Returns the best pin or null.
+ */
+export function chopHinge(x0, y0, x, y, pins, tol = 36) {
+  const dx = x - x0, dy = y - y0;
+  if (!(dx > 28 && dx > Math.abs(dy) * 1.15)) return null;
+  let best = null, bestErr = tol + 1e-9;
+  for (const p of pins) {
+    if (x0 > p.x + 12 || x < p.x - 12) continue;
+    const yc = y0 + dy * clamp((p.x - x0) / dx, 0, 1);
+    const err = Math.abs(yc - p.y);
+    if (err <= bestErr) { bestErr = err; best = p; }
+  }
+  return best;
+}
