@@ -428,9 +428,14 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
   let targetScrollX = null;
   const maxScrollX = (opts.slotCount - 1) * opts.slotPitch;
 
-  function scrollToSlot(slotNumber) {
+  function scrollToSlot(slotNumber, immediate = false) {
     const clamped = Math.max(1, Math.min(opts.slotCount, Math.round(slotNumber)));
     targetScrollX = (clamped - 1) * opts.slotPitch;
+    if (immediate) {
+      scrollX = targetScrollX;
+      trayGroup.position.x = -scrollX;
+      targetScrollX = null;
+    }
     velocityX = 0;
   }
 
@@ -448,6 +453,7 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
     discovered.add(n);
 
     const dropMesh = createPrimeTrinket(n);
+    trinketMeshes.set(n, dropMesh);
     const targetLocalX = (n - 1) * opts.slotPitch;
     ceremonyGroup.add(dropMesh);
 
@@ -463,7 +469,10 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
 
   function dispensePrime(n) {
     if (n !== 1 && !discovered.has(n)) return null;
-    const copy = n === 1 ? createMirrorTrinket() : createPrimeTrinket(n);
+    // The shelf owns the material, label texture and geometry. Repeated
+    // drags and bench copies should never rebake the same glyph.
+    const copy = trinketMeshes.get(n).clone();
+    copy.rotation.set(0, 0, 0);
     const slotX = (n - 1) * opts.slotPitch - scrollX;
     copy.position.set(slotX, restY + 1.15, opts.wellSize * 0.9);
     dispenserGroup.add(copy);
@@ -473,6 +482,19 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
 
   function setSealedComposites(flag) {
     spacerMesh.visible = Boolean(flag);
+  }
+
+  function settleDrop(d) {
+    ceremonyGroup.remove(d.mesh);
+    d.mesh.position.set(d.targetLocalX, restY, 0);
+    d.mesh.rotation.set(0, 0, 0);
+    trayGroup.add(d.mesh);
+    if (typeof opts.onEvent === 'function') opts.onEvent('registered', { n: d.n });
+  }
+
+  function finishDrops() {
+    // A discovery belongs to this room even if we leave during the arc.
+    activeDrops.splice(0).forEach(settleDrop);
   }
 
   function update(dt, elapsed) {
@@ -506,13 +528,8 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
       d.mesh.position.set(worldTargetX, arcY, (1 - ease) * 1.6);
       d.mesh.rotation.y = (1 - ease) * Math.PI * 2;
       if (d.t >= 1) {
-        ceremonyGroup.remove(d.mesh);
-        d.mesh.position.set(d.targetLocalX, restY, 0);
-        d.mesh.rotation.set(0, 0, 0);
-        trayGroup.add(d.mesh);
-        trinketMeshes.set(d.n, d.mesh);
         activeDrops.splice(i, 1);
-        if (typeof opts.onEvent === 'function') opts.onEvent('registered', { n: d.n });
+        settleDrop(d);
       }
     }
   }
@@ -523,6 +540,7 @@ export function createPrimeDexShelf(THREE_LIB, initialOptions = {}) {
     scrollToSlot,
     applyDragDelta,
     registerPrime,
+    finishDrops,
     dispensePrime,
     setSealedComposites,
     getScrollSlot: () => Math.round(scrollX / opts.slotPitch) + 1,

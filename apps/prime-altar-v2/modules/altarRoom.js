@@ -151,7 +151,9 @@ export function createAltarRoom(THREE_LIB, initialOptions = {}) {
   root.add(mainFloor);
 
   const backWall = new THREE_LIB.Mesh(new THREE_LIB.PlaneGeometry(140, 64), concreteMat);
-  backWall.position.set(0, 32, -14);
+  // Center a concrete panel behind the glass, keeping the joint out of
+  // the vertical axis where it could be mistaken for part of the object.
+  backWall.position.set(140 / 24, 32, -14);
   backWall.receiveShadow = true;
   root.add(backWall);
 
@@ -258,6 +260,12 @@ export function createAltarRoom(THREE_LIB, initialOptions = {}) {
   let numeralHitMesh = null;
 
   function buildRoomNumeral(num) {
+    if (numeralHitMesh) {
+      numeralHitMesh.geometry.dispose();
+      numeralFrontMat.map.dispose();
+      numeralFrontMat.dispose();
+      numeralBodyMats.forEach(m => m.dispose());
+    }
     while (numeralGroup.children.length > 0) numeralGroup.remove(numeralGroup.children[0]);
     numeralBodyMats = [];
 
@@ -343,16 +351,14 @@ export function createAltarRoom(THREE_LIB, initialOptions = {}) {
     return new THREE_LIB.Mesh(new THREE_LIB.PlaneGeometry(width, width), mat);
   }
 
-  // --- Helper: Compute sorted X positions for up to 16 uniform trinkets on the altar ---
+  // Keep the caller's order, including the spaces for missing factors.
+  // Factor gives us the sorted factors. Build gives us the order of play.
   function layoutAltarTrinkets(trinketGroups) {
-    const sorted = [...trinketGroups].sort(
-      (a, b) => (a.userData.value || 0) - (b.userData.value || 0)
-    );
-    const count = sorted.length;
+    const count = trinketGroups.length;
     const pitch = Math.min(0.92, (altarW - 0.8) / Math.max(1, count));
     const startX = -((count - 1) * pitch) / 2;
-    sorted.forEach((g, idx) => {
-      g.position.set(startX + idx * pitch, 0.36, 0);
+    trinketGroups.forEach((g, idx) => {
+      g.position.set(startX + idx * pitch, 0.44, 0);
     });
   }
 

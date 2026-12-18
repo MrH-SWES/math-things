@@ -270,8 +270,10 @@ export function createPrimeBlock(THREE, options = {}) {
 
   const coreGeo = new THREE.BoxGeometry(innerW, innerH, innerD);
   const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-  coreMesh.onBeforeRender = () => {
-    coreMat.uniforms.uInvModelMatrix.value.copy(coreMesh.matrixWorld).invert();
+  // Cloned vessels share the shader. Each one needs its own ray origin.
+  coreMesh.onBeforeRender = function () {
+    coreMat.uniforms.uInvModelMatrix.value.copy(this.matrixWorld).invert();
+    coreMat.uniformsNeedUpdate = true;
   };
   coreMesh.renderOrder = 1;
   vesselGroup.add(coreMesh);

@@ -96,7 +96,10 @@ export function createCompositeBlock(THREE, options = {}) {
     const metrics = colCtx.measureText(text);
     const padX = texW * seamMargin;
     const textHalfW = metrics.width / 2 + padX;
-    const textHalfH = fontSize * 0.46 + 18;
+    // The canvas and physical face have different aspect ratios. Pre-scale
+    // only the engraving so a copied numeral stays square at every height.
+    const glyphScale = texH / (texW * units);
+    const textHalfH = (fontSize * 0.46 + 18) * glyphScale;
     const cx = texW / 2;
     const cy = texH / 2;
 
@@ -136,6 +139,8 @@ export function createCompositeBlock(THREE, options = {}) {
     if (includeNumeral) {
       const drawText = (ctx, fill, stroke, lw = 0) => {
         ctx.save();
+        ctx.translate(0, cy);
+        ctx.scale(1, glyphScale);
         ctx.font = fontStr;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -143,10 +148,10 @@ export function createCompositeBlock(THREE, options = {}) {
           ctx.strokeStyle = stroke;
           ctx.lineWidth = lw;
           ctx.lineJoin = 'round';
-          ctx.strokeText(text, cx, cy + 8);
+          ctx.strokeText(text, cx, 8);
         }
         ctx.fillStyle = fill;
-        ctx.fillText(text, cx, cy + 8);
+        ctx.fillText(text, cx, 8);
         ctx.restore();
       };
 

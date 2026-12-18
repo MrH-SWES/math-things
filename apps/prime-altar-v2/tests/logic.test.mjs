@@ -8,7 +8,6 @@ let pass = 0, fail = 0;
 const t = (name, fn) => { try { fn(); pass++; console.log('  ok  ' + name); } catch (e) { fail++; console.log('FAIL  ' + name + '\n      ' + e.message); } };
 
 const VIEWS = { 'phone-portrait 390x844': [390, 844], 'phone-portrait 360x740': [360, 740], 'desktop 1280x720': [1280, 720], 'desktop 1920x1080': [1920, 1080], 'chromebook 1366x768': [1366, 768] };
-const NUMERAL = { y: 10.2, z: -13.2, span: 4.6 };
 
 function frame(W, H, count = 6) {
   const hud = L.hudLayout({ W, H, count });
@@ -47,26 +46,27 @@ for (const [vn, [W, H]] of Object.entries(VIEWS)) {
       assert.ok(hud.hudTop < H * 0.4, 'HUD leaves most of the screen to the room');
     });
   }
-  t(`${vn}: exit numeral inside frustum`, () => {
+  t(`${vn}: exit numeral clears the top of the tower`, () => {
     const { cam } = frame(W, H);
-    const lo = L.ndcY(cam, NUMERAL.y - NUMERAL.span * 0.28, NUMERAL.z), hi = L.ndcY(cam, NUMERAL.y + NUMERAL.span * 0.28, NUMERAL.z);
-    assert.ok(lo > -1 && hi < 1, `glyph band ${lo.toFixed(2)}..${hi.toFixed(2)}`);
-    const half = Math.abs(L.ndcX(cam, NUMERAL.span * 0.45, NUMERAL.z));
+    const z = -13.2, { y, span } = L.exitFrame(cam, z, H);
+    const lo = L.ndcY(cam, y - span * 0.28, z), hi = L.ndcY(cam, y + span * 0.28, z);
+    assert.ok(lo > cam.topNdc && hi < 1, `glyph band ${lo.toFixed(2)}..${hi.toFixed(2)}`);
+    const half = Math.abs(L.ndcX(cam, span * 0.45, z));
     assert.ok(half < 1, 'glyph width fits');
   });
-  t(`${vn}: Room 12 accordion (fold by 2 → 6 segments) fits after camera glides to its centre`, () => {
+  t(`${vn}: Room 12 accordion (fold by 2 → 6 segments) fits with the hinge gaps`, () => {
     const { cam } = frame(W, H);
     const n = 12, u = L.unitFor(n), count = 6;
     const halfView = (cam.V * cam.aspect) / 2;
-    const spanW = count * u;
+    const spanW = (count - 1) * L.foldPitch(u) + u;
     assert.ok(spanW / 2 < halfView, `accordion half-width ${spanW / 2} < view half-width ${halfView.toFixed(2)}`);
   });
 }
 
 console.log('unit scale');
 t('unitFor', () => {
-  assert.equal(L.unitFor(1), 0.72);
-  assert.equal(L.unitFor(11), 0.72);
+  assert.equal(L.unitFor(1), L.MAX_UNIT);
+  assert.equal(L.unitFor(11), 8 / 11);
   assert.ok(Math.abs(L.unitFor(12) * 12 - 8) < 1e-9);
   assert.ok(Math.abs(L.unitFor(120) * 120 - 8) < 1e-9);
   assert.ok(Math.abs(L.unitFor(144) * 144 - 8) < 1e-9);
@@ -80,43 +80,140 @@ t('16 sorted trinkets fit on the 14.8-wide slab; HUD scale keeps them on screen'
   }
 });
 
-console.log('Build rules');
-t('buildOutcome', () => {
-  assert.deepEqual(L.buildOutcome(0, 2, 16), { product: 2, overshoot: false, solved: false, kind: 'first' });
-  assert.equal(L.buildOutcome(8, 2, 16).solved, true);
-  assert.equal(L.buildOutcome(8, 3, 16).overshoot, true);
-  assert.equal(L.buildOutcome(0, 17, 16).overshoot, true);
-  assert.equal(L.buildOutcome(16, 2, 32).solved, true);
+console.log('trial chops and their inverse');
+t('1 is an identity, 2 and 3 have empty proofs, larger primes require all trials', () => {
+  for (const n of [1, 2, 3]) {
+    const evidence = L.factorEvidence(n, new Set());
+    assert.deepEqual(L.trialSizes(n), []);
+    assert.equal(evidence.proved, n !== 1);
+    assert.ok(evidence.solved);
+    assert.deepEqual([...evidence.factors], n === 1 ? [1] : [1, n]);
+  }
+  assert.deepEqual(L.trialSizes(17), [2, 3, 4]);
+  assert.equal(L.factorEvidence(17, new Set([2, 3])).proved, false);
+  assert.equal(L.factorEvidence(17, new Set([4, 3, 2])).proved, true);
 });
-t('Build 16 = 2×2×2×2 and Build 32 = 2×2×2×2×2 solve through the stack', () => {
-  for (const n of [16, 32]) {
-    let prod = 0; const stack = [];
-    for (const p of L.primeFactors(n)) { const o = L.buildOutcome(prod, p, n); assert.ok(!o.overshoot); prod = o.product; stack.push(p); }
-    assert.equal(prod, n);
-    assert.equal(stack.length, Math.log2(n));
+t('the ring includes exact roots, even composite roots, with one trinket per distinct factor', () => {
+  for (let d = 2; d <= 12; d++) {
+    const n = d * d;
+    assert.equal(L.trialSizes(n).at(-1), d);
+    assert.deepEqual(L.chop(n, d), { size: d, count: d, remainder: 0 });
+    const seen = L.factorEvidence(n, new Set([d]));
+    assert.deepEqual([...seen.factors], [1, n, d]);
+    assert.ok(!seen.proved);
+    assert.ok(!L.factorEvidence(n, new Set(L.trialSizes(n).slice(0, -1))).solved);
   }
 });
-t('overshoot on Build 16: 8 then ×3 → copies collide; 8 then ×2 fits exactly', () => {
-  assert.equal(L.collisionArm(8, 2, 16).collisionArm, -1);       // 1 copy, pivot 8, headroom 8 >= 8
-  const hit = L.collisionArm(8, 3, 16);                          // copy 0 fits (pivot 8), copy 1 pivot 16 → headroom 0
-  assert.equal(hit.collisionArm, 1);
-  assert.ok(Math.abs(hit.angle - Math.PI / 2) < 1e-9);
-  const hit2 = L.collisionArm(4, 5, 16);                          // pivots 4,8,12,16: copy 3 (pivot 16) collides
-  assert.equal(hit2.collisionArm, 3);
+t('all folded groups and all floor rows fit together, including narrow and landscape phones', () => {
+  for (const [W, H] of [[320, 812], [360, 800], [844, 390], ...Object.values(VIEWS)]) {
+    for (let n = 4; n <= 144; n++) {
+      const { cam } = frame(W, H, L.allFactors(n).length);
+      const visW = cam.V * cam.aspect, u = L.unitFor(n);
+      for (const d of L.trialSizes(n)) {
+        const trial = L.chop(n, d);
+        const { x, scale } = L.trialLayout(trial, u, visW, H / cam.V);
+        const side = u * scale;
+        const left = -(trial.count - 1) * L.foldPitch(side) - side / 2;
+        assert.ok(left - x >= -visW * 0.441, `left group, ${n} by ${d}`);
+        assert.ok(side / 2 - x <= visW * 0.441);
+        assert.ok(side * d <= L.TOWER_FRAME);
+        for (let i = 0; i < trial.remainder; i++) {
+          const cell = L.floorCell(i);
+          assert.ok((cell.x + 0.5) * side - x <= visW * 0.441, `loose unit ${i}, ${n} by ${d}`);
+        }
+      }
+    }
+  }
 });
-t('first prime too tall pierces at cube index n', () => {
-  assert.equal(L.firstPrimeHitIndex(17, 16), 16);
-  assert.equal(L.firstPrimeHitIndex(13, 16), -1);
+t('seams are integer trials from 2 through the ring, never 1 or beyond', () => {
+  for (const d of [0, 1, -1, 2.5, 4, 6, 12, NaN]) assert.equal(L.chop(12, d), null);
+  assert.equal(L.chopHinge(99, 10, 180, 10, [{ x: 128, y: 10, divisor: 1 }]), null);
 });
-t('every overshoot in Build 32 has a collision arm (never silently fits)', () => {
-  for (const prev of [2, 4, 8, 16]) for (const p of [2, 3, 5, 7]) {
-    const o = L.buildOutcome(prev, p, 32);
-    if (o.overshoot) assert.ok(L.collisionArm(prev, p, 32).collisionArm >= 0, `${prev}×${p}`);
-    else assert.equal(L.collisionArm(prev, p, 32).collisionArm, -1, `${prev}×${p}`);
+t('a miss adds a scratch only and a clean cut adds both members of a pair', () => {
+  assert.deepEqual(L.chop(11, 3), { size: 3, count: 3, remainder: 2 });
+  const e = L.factorEvidence(11, new Set([3, 3]));
+  assert.deepEqual([...e.misses], [3]);
+  assert.deepEqual([...e.factors], [1, 11]);
+  assert.equal(e.proved, false);
+  assert.deepEqual([...L.factorEvidence(12, new Set([2])).factors], [1, 12, 2, 6]);
+  assert.ok(L.factorEvidence(12, new Set([2, 3])).solved);
+  assert.ok(L.factorEvidence(10, new Set([2])).solved, 'a composite needs all pairs, no compulsory misses');
+});
+t('old single-factor saves restore paired evidence with no fabricated prime proof', () => {
+  assert.deepEqual([...L.restoreTrials(12, false, [1, 4, 12])], [3]);
+  assert.deepEqual([...L.restoreTrials(13, false, [1, 13])], []);
+  assert.deepEqual([...L.restoreTrials(13, true)], [2, 3]);
+  assert.deepEqual([...L.restoreTrials(13, false, [], [1, 3, 4])], [3]);
+});
+t('every legal chop in 1–144 conserves every unit, and trials can finish every room', () => {
+  for (let n = 1; n <= 144; n++) {
+    const tried = new Set();
+    for (const d of L.trialSizes(n)) {
+      const { count, remainder } = L.chop(n, d);
+      assert.ok(d >= 2 && count >= d && d * d <= n);
+      assert.ok(remainder >= 0 && remainder < d);
+      assert.equal(count * d + remainder, n);
+      assert.equal(L.factorEvidence(n, tried).proved, false);
+      tried.add(d);
+    }
+    const done = L.factorEvidence(n, tried);
+    assert.equal(done.proved, L.isPrime(n), 'prime proof ' + n);
+    assert.ok(done.solved);
+    assert.deepEqual([...done.factors].sort((a,b) => a-b), L.allFactors(n));
   }
 });
 
-console.log('rooms reachable (no lockouts)');
+console.log('Build rules');
+t('one copy is unchanged, p copies of the whole make p times its value', () => {
+  assert.deepEqual(L.buildOutcome(1, 1, 1), { product: 1, overshoot: false, solved: true });
+  assert.deepEqual(L.buildOutcome(6, 1, 12), { product: 6, overshoot: false, solved: false });
+  assert.deepEqual(L.buildOutcome(8, 3, 16), { product: 24, overshoot: true, solved: false });
+  assert.equal(L.buildOutcome(1, 17, 16).overshoot, true);
+  assert.equal(L.buildOutcome(8, 2, 16).solved, true);
+});
+t('every Build path from 1 reaches its target, and last-factor division inverts it', () => {
+  for (let n = 2; n <= 144; n++) {
+    let product = 1;
+    const stack = L.primeFactors(n);
+    for (const p of stack) {
+      const out = L.buildOutcome(product, p, n);
+      assert.ok(!out.overshoot);
+      product = out.product;
+    }
+    assert.equal(product, n);
+    while (stack.length) product /= stack.pop();
+    assert.equal(product, 1);
+  }
+});
+t('target and whole overshoot stay visible at a common scale for any unlocked prime', () => {
+  for (let n = 1; n <= 144; n++) for (const p of [2, 3, 13, 139]) {
+    for (const prev of [1, n]) {
+      const { product } = L.buildOutcome(prev, p, n);
+      const scale = L.buildScale(n, product);
+      const u = L.unitFor(n) * scale;
+      assert.ok(u > 0 && Math.max(n, product) * u <= 8 + 1e-9);
+      if (product <= n) assert.equal(scale, 1);
+      assert.ok(Math.abs((product * u) / (n * u) - product / n) < 1e-9);
+    }
+  }
+});
+t('Build first shows all p complete copies, with the original on the right', () => {
+  for (const [W, H] of [[320, 812], [844, 390], ...Object.values(VIEWS)]) {
+    for (const n of [1, 2, 6, 17, 72, 144]) {
+      const { cam } = frame(W, H, L.expectedPrimes(n).length);
+      const visW = cam.V * cam.aspect, u = L.unitFor(n);
+      for (const p of [2, 3, 5, 7, 13, 139]) {
+        const side = u * L.buildRowScale(p, u, visW);
+        const x = L.foldCamXFor(p, side, visW, L.foldPitch(side));
+        assert.ok(side > 0 && side <= u);
+        assert.ok(-(p - 1) * L.foldPitch(side) - side / 2 - x >= -0.441 * visW);
+        assert.ok(side / 2 - x <= 0.441 * visW);
+      }
+    }
+  }
+});
+
+console.log('room capacity');
 t('every room 1..144 has a valid factor + build setup', () => {
   for (let n = 1; n <= 144; n++) {
     assert.ok(L.unitFor(n) > 0);

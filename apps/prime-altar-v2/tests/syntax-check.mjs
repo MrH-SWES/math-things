@@ -21,7 +21,7 @@ const inline = path.join(tmp, 'inline.mjs');
 fs.writeFileSync(inline, m[1]);
 check('index.html inline module', inline);
 
-const mods = ['primeBlock', 'mirrorOneCube', 'compositeBlock', 'primeDexShelf', 'obeliskFolding', 'altarRoom', 'shatterEffect'];
+const mods = ['primeBlock', 'mirrorOneCube', 'compositeBlock', 'primeDexShelf', 'obeliskFolding', 'altarRoom', 'accordion'];
 for (const name of mods) {
   const f = path.join(root, 'modules', name + '.js');
   const copy = path.join(tmp, name + '.mjs');
@@ -31,6 +31,7 @@ for (const name of mods) {
   if (!wired) { bad++; console.log('FAIL  ' + name + ' not imported by index.html'); } else console.log('  ok  ' + name + ' imported by index.html');
 }
 const lg = path.join(tmp, 'logic.mjs'); fs.copyFileSync(path.join(root, 'logic.js'), lg); check('logic.js', lg);
+check('modules/shatterEffect.js (unused by the inverse moves)', path.join(root, 'modules/shatterEffect.js'));
 
 // every ./modules or ./logic import path exists on disk
 for (const mm of m[1].matchAll(/from '(\.\/[^']+)'/g)) {

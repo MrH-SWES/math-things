@@ -41,6 +41,7 @@ export function makeClass(name) {
       this.name = '';
       this.position = new Vector3(); this.rotation = new Vector3(); this.scale = new Vector3(1, 1, 1);
       this.children = []; this.parent = null; this.visible = true; this.userData = {};
+      this.geometry = undefined; this.material = undefined; this.map = undefined;
       this.layers = { enable() {}, disable() {}, set() {}, test() { return true; } };
       this.castShadow = false; this.receiveShadow = false;
       this.repeat = { x: 1, y: 1, set() { return this; } }; this.offset = { x: 0, y: 0, set() { return this; } };
@@ -59,11 +60,11 @@ export function makeClass(name) {
     add(...os) { os.forEach((o) => { if (o.parent) o.parent.remove(o); o.parent = this; this.children.push(o); }); return this; }
     remove(...os) { os.forEach((o) => { const i = this.children.indexOf(o); if (i >= 0) { this.children.splice(i, 1); o.parent = null; } }); return this; }
     traverse(fn) { fn(this); this.children.slice().forEach((c) => c.traverse && c.traverse(fn)); }
-    clone() {
+    clone(recursive = true) {
       const c = new this.constructor();
       c.position.copy(this.position); c.rotation.copy(this.rotation); c.scale.copy(this.scale);
       c.visible = this.visible; c.geometry = this.geometry; c.material = this.material; c.userData = { ...this.userData };
-      this.children.forEach((ch) => c.add(ch.clone ? ch.clone() : ch));
+      if (recursive) this.children.forEach((ch) => c.add(ch.clone ? ch.clone() : ch));
       return c;
     }
     getWorldPosition(v) {

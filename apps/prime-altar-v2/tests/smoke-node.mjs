@@ -3,8 +3,8 @@
 // Executes the REAL inline script of index.html + all 7 modules + logic.js under Node with
 //   • a fake DOM (enough for the app),  • a virtual clock (timers + requestAnimationFrame),
 //   • a THREE stub (scene graph + real Vector3 math + pinhole projection; everything else inert).
-// Then runs tests/smoke-driver.js: Rooms 12 / 13 / 120, Build 16 / 32, fold + LIFO lift, hinge-up multiply, laser overshoot +
-// shatter hookup + clean restore, undo, grid (144 open rooms), persistence — on phone-portrait and desktop viewports.
+// Then runs tests/smoke-driver.js: trial chops, proof, LIFO lift, whole-object replication,
+// overshoot, trinket return, progression and persistence on phone-portrait and desktop viewports.
 // It proves wiring + game logic. It does NOT prove pixels/shaders/60fps — those need a real GPU + real three.js.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -61,7 +61,7 @@ async function runView(label, W, H) {
   }
   const ctx2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'measureText' ? () => ({ width: 100 }) : /^create(Radial|Linear)Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
   const byId = {};
-  for (const id of ['gl', 'home-btn', 'ledger', 'grid-screen', 'num-grid', 'gmt-factor', 'gmt-build', 'reset-btn', 'fade', 'flash', 'out']) byId[id] = new El('div');
+  for (const id of ['gl', 'guides', 'return-cue', 'home-btn', 'ledger', 'grid-screen', 'num-grid', 'gmt-factor', 'gmt-build', 'reset-btn', 'fade', 'flash', 'out']) byId[id] = new El('div');
   byId['grid-screen'].className = 'hidden';
   const doc = {
     getElementById: (id) => byId[id], createElement: (t) => new El(t), body: new El('body'), fonts: { load: async () => [] },
