@@ -5,7 +5,7 @@
 // counterclockwise from pointing right, as on a protractor; 0 is at the right end of the baseline.
 //
 // The protractor is bead metal: a band one sixth of its radius wide carrying one engraved scale, a bar
-// along the baseline, and a hub. It is one degree's width thick, the same as an arm. Arms of cube enamel turn about
+// along the baseline, and a hub. It is five degree-widths thick; each arm is one degree wide and rests on its face. Arms of cube enamel turn about
 // its centre. Each arm is exactly one degree thick: an arm at mark d fills the degree from d to d + 1,
 // so the first arm, at 0, lies flush on the baseline, and the angle between two arms is the number of
 // one-degree slices from one to the other. The arms are black enamel, white enamel and brass. An arm reaches the arc; the ray switch carries every arm on
@@ -18,7 +18,8 @@ const V3 = THREE.Vector3;
 // square in front of a clock. Board boxes match too: both reach BOX either side of the centre.
 export const R = 4; // to the outer edge of the scale band
 export const BAND = R / 6; // the scale band, wide enough for 1°, 5° and 10° ticks and their numbers
-const ONE = (R * Math.PI) / 180; // one degree's width at the arc: the thickness of an arm, and of the body
+const ONE = (R * Math.PI) / 180; // one degree's width at the arc: the thickness of an arm
+const THICK = 5 * ONE; // the body is five degree-widths deep (Will: "we like our tools chonky")
 const BASE = BAND * 0.45; // the straight bar along the baseline
 export const BOX = 4.6;
 export const RAY = 2.2; // a ray reaches this many radii
@@ -102,10 +103,10 @@ export function mount(ctx) {
   inner.lineTo(R - BAND, 0);
   inner.lineTo(-(R - BAND), 0);
   band.holes.push(inner);
-  const bodyGeo = new THREE.ExtrudeGeometry(band, { depth: ONE, bevelEnabled: false, curveSegments: 180 });
-  bodyGeo.translate(0, 0, -ONE);
+  const bodyGeo = new THREE.ExtrudeGeometry(band, { depth: THICK, bevelEnabled: false, curveSegments: 180 });
+  bodyGeo.translate(0, 0, -THICK);
   const body = mesh(bodyGeo, beadMat);
-  const hubPlate = mesh(new THREE.CylinderGeometry(0.42, 0.42, ONE, 40).rotateX(Math.PI / 2).translate(0, 0, -ONE / 2), beadMat);
+  const hubPlate = mesh(new THREE.CylinderGeometry(0.42, 0.42, THICK, 40).rotateX(Math.PI / 2).translate(0, 0, -THICK / 2), beadMat);
   group.add(body, hubPlate);
 
   // the engraving: ticks for every degree, a numeral every ten, the baseline and centre mark
@@ -406,7 +407,7 @@ export function mount(ctx) {
 
   // The protractor's own box. Rays reach past it like the Zooming Number Line's wall reaches past its
   // rail: they never move the protractor, change its seat, or lift it off its height.
-  const box = new THREE.Box3(new V3(-BOX, -BOX, -ONE - 0.05), new V3(BOX, BOX, ONE + 0.3));
+  const box = new THREE.Box3(new V3(-BOX, -BOX, -THICK - 0.05), new V3(BOX, BOX, ONE + 0.3));
   const polar = (d, r) => new V3(r * Math.cos(rad(d)), r * Math.sin(rad(d)), ARM_Z + ARM_DEPTH);
   return {
     bounds: () => box,
