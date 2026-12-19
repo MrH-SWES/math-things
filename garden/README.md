@@ -54,7 +54,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Subtraction Machine | [Shared machine](algorithm-machine.js) | Break a hundred and a ten to subtract through the zero in 402 − 157 |
 | Protractor | [apps/protractor/index.html](../apps/protractor/index.html), redesigned | Turn the white arm to 40, add the brass arm at 70, read 40° + 30° = 70°, switch arms to rays |
 | Pan Balance | [apps/pan-balance/index.html](../apps/pan-balance/index.html) | Balance the apple with 100 + 50 + 20 + 10 g of brass, and the liter bottle with 1 kg; move pieces between pans and back to the tray |
-| Measure Bench | [apps/measure-bench/index.html](../apps/measure-bench/index.html), with real instruments | Stretch bar A to 6 in on the ruler, turn the ruler to read it in centimetres, put the meter stick behind a yardstick, pull the tape out past a metre |
+| Measure Bench | [apps/measure-bench/index.html](../apps/measure-bench/index.html), with real instruments | Stretch bar A to 6 in on the ruler, turn the ruler to read it in centimetres, put the meter stick behind a yardstick, pull the tape out past a metre, measure bar A in paper clips |
 
 ### Measuring angles and mass
 
@@ -66,7 +66,7 @@ The **Pan Balance** keeps the standalone app's brass set (1 g to 1 kg, sheet wei
 
 ### Measuring length
 
-The Garden's scale is one unit to the decimetre, 10 cm, so a unit cube holds one litre (Will, Dec 19). The **Measure Bench** is true to that scale: a 12-inch steel ruler is 3.048 units long, a birch yardstick 9.144, a maple meter stick with brass end caps 10, and a yellow steel tape pulls out of its case from 30 cm to 3 m. Every instrument's zero sits at the tool's front-left corner. The ruler and the tape carry inches on one edge and centimetres on the other; the turn button puts the other edge against the bars. The yardstick prints eighths, the ruler and tape sixteenths, and the metric scales millimetres; feet and tens of centimetres are numbered in red.
+The Garden's scale is one unit to the decimetre, 10 cm, so a unit cube holds one litre (Will, Dec 19). The **Measure Bench** is true to that scale: a 12-inch steel ruler is 3.048 units long, a birch yardstick 9.144, a maple meter stick with brass end caps 10, a yellow steel tape pulls out of its case from 30 cm to 3 m, and a row of thirty standard paper clips (3.2 cm each) lies end to end, with no gaps or overlaps, for measuring in a non-standard unit. Every instrument's zero sits at the tool's front-left corner. The ruler and the tape carry inches on one edge and centimetres on the other; the turn button puts the other edge against the bars. The yardstick prints eighths, the ruler and tape sixteenths, and the metric scales millimetres; bars against the paper clips stop on whole clips; feet and tens of centimetres are numbered in red.
 
 Up to three enamel bars lie behind the instrument, starting at zero. Drag a bar's end to stretch it, or its middle to slide it off zero; ends stop on the front instrument's finest mark. A second instrument lies behind the bars and reads them in the other system, so a yard and a metre can be compared directly. The record reads each bar to the nearest mark on each instrument, with ≈ when it falls between marks and > when it runs past an instrument's end. Pull the tape by its case. It will not retract past a bar that only the tape reaches.
 

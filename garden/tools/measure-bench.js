@@ -17,13 +17,15 @@
 // it off zero; ends stop on the instrument's finest mark; a second instrument reads the same bars in
 // another unit; the measure stays hidden until the eye is pressed. The unit dial becomes the choice of
 // instrument: inches and feet on the ruler, yardstick and tape; centimetres and millimetres on the
-// ruler, meter stick and tape; metres on the meter stick and tape. The ruler and the tape carry both
+// ruler, meter stick and tape; metres on the meter stick and tape; paper clips on a row of thirty
+// clips laid end to end. The ruler and the tape carry both
 // systems, one on each edge; the turn button puts the other edge against the bars.
 import * as THREE from 'three';
 
 const V3 = THREE.Vector3;
 export const IN = 2.54; // centimetres in an inch
 export const CM = 0.1; // Garden units in a centimetre: one unit is a decimetre
+export const CLIP = 3.2; // a standard paper clip, end to end
 export const TAPE_MIN = 30,
   TAPE_MAX = 300;
 // Each instrument: its length, width (y), thickness (z), the scales it carries (the first faces the
@@ -33,6 +35,8 @@ export const INSTRUMENTS = {
   yardstick: { len: 36 * IN, w: 3.2, h: 0.6, scales: ['in'], inStep: 1 / 8, name: 'yardstick' },
   meter: { len: 100, w: 3.2, h: 0.7, scales: ['cm'], name: 'meter stick' },
   tape: { len: null, w: 2.5, h: 0.06, scales: ['in', 'cm'], inStep: 1 / 16, name: 'tape measure' },
+  // a non-standard unit (Will, Dec 19): thirty paper clips laid end to end, no gaps, no overlaps
+  clips: { len: 30 * CLIP, w: 0.8, h: 0.1, scales: ['clip'], name: 'paper clips' },
 };
 export const KINDS = Object.keys(INSTRUMENTS);
 export const MAX_BARS = 3;
@@ -46,7 +50,9 @@ const BAR_COLOURS = [0xdc143c, 0x4169e1, 0xe8a02e];
 const BAR_NAMES = ['A', 'B', 'C'];
 
 // The finest mark of a scale, in centimetres.
-export const markOf = (scale, inst) => (scale === 'cm' ? 0.1 : (INSTRUMENTS[inst].inStep || 1 / 8) * IN);
+export const markOf = (scale, inst) => (scale === 'cm' ? 0.1 : scale === 'clip' ? CLIP : (INSTRUMENTS[inst].inStep || 1 / 8) * IN);
+// One whole unit of a scale: a centimetre, an inch or a clip.
+const wholeOf = (scale) => (scale === 'cm' ? 1 : scale === 'clip' ? CLIP : IN);
 export const snapTo = (x, mark) => Math.round(x / mark) * mark;
 
 // A length read against a scale's marks: the nearest mark, with ≈ when the bar ends between marks.
@@ -57,7 +63,8 @@ export function reading(cm, scale, inst) {
   const n = Math.round(cm / mark + 1e-9);
   const exact = Math.abs(cm - n * mark) < 1e-6;
   let text;
-  if (scale === 'cm') {
+  if (scale === 'clip') text = `${n} ${n === 1 ? 'clip' : 'clips'}`;
+  else if (scale === 'cm') {
     const mm = n; // mark is a millimetre
     text = (mm % 10 === 0 ? String(mm / 10) : (mm / 10).toFixed(1)) + ' cm';
   } else {
@@ -82,6 +89,7 @@ const PICS = {
   ruler: '<rect x="6" y="9" width="12" height="6" rx="0.6"/><path d="M9 9v2.4M12 9v3.4M15 9v2.4" stroke-width="1.2"/>',
   yardstick: '<rect x="1.5" y="9" width="21" height="6" rx="0.6"/><path d="M5 9v2.4M8.5 9v2.4M12 9v3.4M15.5 9v2.4M19 9v2.4" stroke-width="1.2"/><path d="M8.5 15v-1.6M15.5 15v-1.6" stroke-width="1.2"/>',
   meter: '<rect x="1" y="9" width="22" height="6" rx="0.6"/><path d="M3.2 9v2.4M5.4 9v2.4M7.6 9v2.4M9.8 9v2.4M12 9v3.4M14.2 9v2.4M16.4 9v2.4M18.6 9v2.4M20.8 9v2.4" stroke-width="1.1"/><path d="M1 9v6M23 9v6" stroke-width="2.4"/>',
+  clips: '<path d="M7 9.5h12.2a2.3 2.3 0 0 1 0 4.6H4.6a2.3 2.3 0 0 1 0-4.6H16" stroke-width="1.3"/><path d="M8.5 11.8h8" stroke-width="1.3"/>',
   tape: '<rect x="13" y="5" width="9.5" height="11" rx="2.6"/><circle cx="17.75" cy="10.5" r="2.2"/><path d="M13 14.6H2.5v-1.6" stroke-width="2"/><path d="M5.5 14.6v-1.4M8.5 14.6v-1.4" stroke-width="1"/>',
 };
 const instButtons = (slot) =>
@@ -276,9 +284,35 @@ export function mount(ctx) {
   }
 
   // ── AN INSTRUMENT ── built on demand for one slot; the tape is rebuilt as it is pulled out
+  // One Gem paper clip, lying flat: in at the middle, round the small loop, back along the top,
+  // round the far end, along the bottom and round the big loop.
+  const clipGeo = (() => {
+    const L = CLIP - 0.1,
+      Wd = 0.8,
+      r = 0.045;
+    const pts = [
+      [0.26, -0.16], [0.8, -0.16], [0.88, 0.06], [0.79, 0.3], [0.12, 0.3], [0.02, 0.02], [0.11, -0.44],
+      [0.9, -0.44], [0.99, 0.0], [0.9, 0.46], [0.32, 0.46],
+    ].map(([x, y]) => new V3(0.05 + x * L, y * Wd + Wd / 2, r));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, r, 8);
+  })();
+  const clipMats = [
+    new THREE.MeshPhysicalMaterial({ color: 0xc9ced6, metalness: 1, roughness: 0.22 }),
+    new THREE.MeshPhysicalMaterial({ color: 0xaab1bb, metalness: 1, roughness: 0.3 }),
+  ];
   function buildInstrument(inst, slot) {
     const I = INSTRUMENTS[inst];
     const root = new THREE.Group();
+    if (inst === 'clips') {
+      // alternate shades so the clips can be counted; nothing printed, nothing to read but the clips
+      const n = Math.round(I.len / CLIP);
+      for (let i = 0; i < n; i++) {
+        const c = mesh(clipGeo, clipMats[i % 2]);
+        c.position.x = i * CLIP;
+        root.add(c);
+      }
+      return { root, body: new THREE.Object3D(), prints: [], inst, slot };
+    }
     const body = mesh(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5), MATS[inst]);
     root.add(body);
     const prints = [];
@@ -374,7 +408,7 @@ export function mount(ctx) {
     }
     const I = INSTRUMENTS[inst];
     const len = lengthOf(inst);
-    p.body.scale.set(len, I.w, I.h);
+    p.body.scale.set(len, I.w, I.h || 1);
     p.root.position.y = slot === 'front' ? 0 : backY();
     const facing = facingOf(slot);
     const faceTop = slot === 'front'; // the graduated edge faces the bars
@@ -393,6 +427,9 @@ export function mount(ctx) {
     if (p.case) p.case.position.x = len;
   }
 
+  // The record shows a paper clip, not the word.
+  const CLIP_PIC = `<svg width="30" height="16" viewBox="0 0 30 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-label="paper clips" style="vertical-align:-2px">${PICS.clips.replace(/<path d="/g, '<path transform="translate(2 -4) scale(1.1)" d="')}</svg>`;
+  const pic = (t) => t.replace(/ clips?$/, ' ' + CLIP_PIC);
   const box = new THREE.Box3();
   function show() {
     placeInstrument('front');
@@ -418,7 +455,7 @@ export function mount(ctx) {
     rec.innerHTML = readings()
       .map(
         (r) =>
-          `<div class="row"><span class="sw" style="background:#${BAR_COLOURS[r.i].toString(16).padStart(6, '0')}"></span><span>${r.front}</span>${r.back ? `<span class="op">·</span><span>${r.back}</span>` : ''}</div>`,
+          `<div class="row"><span class="sw" style="background:#${BAR_COLOURS[r.i].toString(16).padStart(6, '0')}"></span><span>${pic(r.front)}</span>${r.back ? `<span class="op">·</span><span>${pic(r.back)}</span>` : ''}</div>`,
       )
       .join('');
     for (const k of KINDS) {
@@ -438,7 +475,7 @@ export function mount(ctx) {
     const inst = slot === 'front' ? front : back,
       scale = facingOf(slot),
       len = lengthOf(inst);
-    if (s.r > len + 1e-6) return '> ' + (scale === 'cm' ? Math.floor(len + 1e-9) + ' cm' : Math.floor(len / IN + 1e-9) + ' in');
+    if (s.r > len + 1e-6) return '> ' + (scale === 'cm' ? Math.floor(len + 1e-9) + ' cm' : scale === 'clip' ? Math.round(len / CLIP) + ' clips' : Math.floor(len / IN + 1e-9) + ' in');
     return reading(s.r - s.l, scale, inst).text;
   }
   function readings() {
@@ -645,7 +682,7 @@ export function mount(ctx) {
       b.r = l + len;
     }
     if (b.l !== before[0] || b.r !== before[1]) {
-      const whole = facingOf('front') === 'cm' ? 1 : IN;
+      const whole = wholeOf(facingOf('front'));
       if (Math.abs((b.r - b.l) / whole - Math.round((b.r - b.l) / whole)) < 1e-6) buzz(4);
       changed();
     }
@@ -668,7 +705,7 @@ export function mount(ctx) {
         s = shown(b);
       b.l = s.l;
       b.r = s.r;
-      const step = e.shiftKey ? (facingOf('front') === 'cm' ? 1 : IN) : snapMark();
+      const step = e.shiftKey ? wholeOf(facingOf('front')) : snapMark();
       if (lastEnd.end === 'r') b.r = Math.min(reachOf(), Math.max(b.l + MIN_LEN, snapTo(b.r + dir * step, snapMark())));
       else b.l = Math.max(0, Math.min(b.r - MIN_LEN, snapTo(b.l + dir * step, snapMark())));
       touched = true;

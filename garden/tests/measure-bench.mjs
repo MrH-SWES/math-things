@@ -151,7 +151,7 @@ const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorS
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }) };
 
 // ───────────────────────── MEASURE BENCH ─────────────────────────
-const { INSTRUMENTS, IN, CM, TAPE_MAX, reading, markOf } = await import(pathToFileURL(root + 'tools/measure-bench.js').href);
+const { INSTRUMENTS, IN, CM, CLIP, TAPE_MAX, reading, markOf } = await import(pathToFileURL(root + 'tools/measure-bench.js').href);
 const tg = (t, k) => t.api.targets()[k];
 const along = (t, row, cm) => tg(t, row).clone().setX(cm * CM); // a point on a bar's row, cm from zero
 const by = (cm) => new V3(cm * CM, 0, 0);
@@ -299,6 +299,30 @@ await check('bench: the tape pulls out by its case to whole centimetres, up to 3
   const c2 = tg(t, 'tapeCase');
   t.drag(c2, c2.clone().add(by(-120)), 12);
   assert.ok(t.save().tape >= 140, 'kept out to the bar: ' + t.save().tape);
+});
+
+await check('bench: paper clips, end to end, measure in whole clips', async () => {
+  assert.equal(CLIP, 3.2);
+  near(INSTRUMENTS.clips.len, 96, 1e-9, 'thirty clips');
+  assert.equal(reading(3 * CLIP, 'clip', 'clips').text, '3 clips');
+  assert.equal(reading(CLIP, 'clip', 'clips').text, '1 clip');
+  assert.equal(reading(4 * IN, 'clip', 'clips').text, '≈ 3 clips');
+  const t = await load('measure-bench', { distance: 9 });
+  t.press('front-clips');
+  let s = t.save();
+  assert.equal(s.frontScale, 'clip');
+  assert.equal(t.els.get('turnBtn').disabled, true);
+  assert.deepEqual(s.readings, [['≈ 3 clips'], ['≈ 6 clips']]);
+  t.drag(tg(t, 'Ar'), along(t, 'Arow', 5.1 * CLIP), 12);
+  s = t.save();
+  near(s.bars[0].length, 5 * CLIP, 1e-6, 'stops on a whole clip');
+  assert.equal(s.readings[0][0], '5 clips');
+  // with the ruler behind, the same bar reads in inches
+  t.press('twoBtn');
+  t.press('back-ruler');
+  s = t.save();
+  assert.equal(s.backScale, 'in');
+  assert.equal(s.readings[0][1], '≈ 6 5/16 in');
 });
 
 await check('bench: one to three bars, and start again', async () => {
