@@ -5,7 +5,7 @@ const upright = Math.PI / 2;
 // Move an id to another section to regroup it.
 export const sections = [
   ['Machines', ['addition-machine', 'subtraction-machine', 'plates-and-bags', 'fair-share', 'fair-share-estimate', 'partial-quotients']],
-  ['Measuring', ['the-dial', 'pan-balance', 'protractor', 'bar-model-3d', 'zooming-number-line']],
+  ['Measuring', ['the-dial', 'pan-balance', 'protractor', 'measure-bench', 'bar-model-3d', 'zooming-number-line']],
   ['Number lines', ['number-line', 'fraction-number-line', 'volume-space', 'exponent-understander', 'array-architect-3d', 'division-architect-3d', 'rekenrek', 'ten-frame', 'multiple-stacks']],
   ['Base ten', ['place-value-blocks-original']],
   ['Fractions', ['fraction-lab', 'fraction-pieces', 'fraction-tabletop']],
@@ -38,6 +38,7 @@ export const catalog = [
   ['subtraction-machine', 'Subtraction Machine', 0.49],
   ['protractor', 'Protractor', upright, true],
   ['pan-balance', 'Pan Balance', 0],
+  ['measure-bench', 'Measure Bench', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({

@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 25 Math Things. Twenty-three can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 26 Math Things. Twenty-four can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -54,6 +54,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Subtraction Machine | [Shared machine](algorithm-machine.js) | Break a hundred and a ten to subtract through the zero in 402 − 157 |
 | Protractor | [apps/protractor/index.html](../apps/protractor/index.html), redesigned | Turn the white arm to 40, add the brass arm at 70, read 40° + 30° = 70°, switch arms to rays |
 | Pan Balance | [apps/pan-balance/index.html](../apps/pan-balance/index.html) | Balance the apple with 100 + 50 + 20 + 10 g of brass; move pieces between pans and back to the tray |
+| Measure Bench | [apps/measure-bench/index.html](../apps/measure-bench/index.html), with real instruments | Stretch bar A to 6 in on the ruler, turn the ruler to read it in centimetres, put the meter stick behind a yardstick, pull the tape out past a metre |
 
 ### Measuring angles and mass
 
@@ -62,6 +63,14 @@ The **Protractor** is bead metal: a scale band one sixth of its radius wide, a b
 The **Pan Balance** keeps the standalone app's brass set (1 g to 1 kg, sheet weights below 10 g, knobbed cylinders sized by the cube root of their mass) and its five things to weigh, whose masses are never shown. Drag a piece from the tray onto a pan, between pans, or back to the tray. A tap puts a thing to weigh on the left and brass on the right. The record reads only the brass on each pan. Pieces fill a pan's floor in rows, then a layer on top; a pan is full at 14 pieces or when a pile would reach its hangers.
 
 `node garden/tests/protractor-balance.mjs` checks both models and their direct manipulation without a browser.
+
+### Measuring length
+
+The Garden's scale is one unit to the decimetre, 10 cm, so a unit cube holds one litre (Will, Dec 19). The **Measure Bench** is true to that scale: a 12-inch steel ruler is 3.048 units long, a birch yardstick 9.144, a maple meter stick with brass end caps 10, and a yellow steel tape pulls out of its case from 30 cm to 3 m. Every instrument's zero sits at the tool's front-left corner. The ruler and the tape carry inches on one edge and centimetres on the other; the turn button puts the other edge against the bars. The yardstick prints eighths, the ruler and tape sixteenths, and the metric scales millimetres; feet and tens of centimetres are numbered in red.
+
+Up to three enamel bars lie behind the instrument, starting at zero. Drag a bar's end to stretch it, or its middle to slide it off zero; ends stop on the front instrument's finest mark. A second instrument lies behind the bars and reads them in the other system, so a yard and a metre can be compared directly. The record reads each bar to the nearest mark on each instrument, with ≈ when it falls between marks and > when it runs past an instrument's end. Pull the tape by its case. It will not retract past a bar that only the tape reaches.
+
+`node garden/tests/measure-bench.mjs` checks the scale, the readings and the direct manipulation without a browser.
 
 ### Working with groups
 
@@ -78,7 +87,7 @@ For this snapshot the evidence is the Volume Space lineage in source, warm three
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Quadrilateral Jig, Fraction Bars, The Dial, Protractor and Pan Balance are native Garden adaptations. The two machines share a new Garden module. Prime Altar remains parked outside the active catalog.
+- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Quadrilateral Jig, Fraction Bars, The Dial, Protractor, Pan Balance and Measure Bench are native Garden adaptations. The two machines share a new Garden module. Prime Altar remains parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 
@@ -190,6 +199,7 @@ node garden/tests/quadrilateral-jig.browser.mjs
 node garden/tests/the-dial.test.mjs
 node garden/tests/algorithm-machines.test.mjs
 node garden/tests/protractor-balance.mjs
+node garden/tests/measure-bench.mjs
 node garden/tests/proofs.mjs test=line,wall offline=1 motion=1
 GARDEN_URL="file://$PWD/garden/Tool-Garden.html" node garden/tests/acceptance.mjs shared-scale
 GARDEN_URL="file://$PWD/garden/Tool-Garden.html" MOTION=1 node garden/tests/acceptance.mjs
