@@ -407,7 +407,7 @@ const FRACTIONS=FRACTION_DENOMINATORS,DECIMALS=[10,100];
 const PAL={ones:fractionColor(1),tenths:fractionColor(10),hundredths:fractionColor(100)};
 const state={mode:'fraction',fractionDen:4,decimalDen:10,numerator:1,denominator:4,bundle:true,extended:false};
 // The line runs 0–1, or 0–EXT once it is extended past one.
-const EXT=3,maxV=()=>state.extended?EXT:1;
+const EXT=5,maxV=()=>state.extended?EXT:1;
 const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function vibrate(pattern){if(!('vibrate' in navigator)||REDUCED)return;try{navigator.vibrate(pattern)}catch{}}
 const scale=()=>state.mode==='fraction'?state.fractionDen:state.decimalDen;
@@ -935,7 +935,7 @@ const FRAME_BOX=new THREE.Box3(new V3(LOCAL_LEFT,-.85,0),new V3(LOCAL_RIGHT,.95,
 // Resize the printed band for 0–1 or 0–EXT. The extended band prints at fewer
 // pixels per unit: it is seen from farther back, and stays a modest texture.
 function layoutRuler(){
-  LOCAL_RIGHT=maxV()+.25;NPX=state.extended?640:1024;
+  LOCAL_RIGHT=maxV()+.25;NPX=state.extended?512:1024;
   bandCanvas.width=Math.round((LOCAL_RIGHT-LOCAL_LEFT)*NPX);bandCanvas.height=Math.round(BAND_H*NPX);
   band.geometry.dispose();band.geometry=new THREE.PlaneGeometry(LOCAL_RIGHT-LOCAL_LEFT,BAND_H);
   band.position.x=(LOCAL_LEFT+LOCAL_RIGHT)/2;
