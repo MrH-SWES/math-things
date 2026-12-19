@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 22 Math Things. Twenty can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 24 Math Things. Twenty-two can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -52,6 +52,16 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | The Dial | [apps/the-dial/index.html](../apps/the-dial/index.html) | Drag the minute hand through a full turn, measure elapsed time and compare parts of an hour |
 | Addition Machine | [Shared machine](algorithm-machine.js) | Combine each column, fuse ten and carry into the next place, including 999 + 999 |
 | Subtraction Machine | [Shared machine](algorithm-machine.js) | Break a hundred and a ten to subtract through the zero in 402 − 157 |
+| Protractor | [apps/protractor/index.html](../apps/protractor/index.html), redesigned | Turn the white arm to 40, add the brass arm at 70, read 40° + 30° = 70°, switch arms to rays |
+| Pan Balance | [apps/pan-balance/index.html](../apps/pan-balance/index.html) | Balance the apple with 100 + 50 + 20 + 10 g of brass; move pieces between pans and back to the tray |
+
+### Measuring angles and mass
+
+The **Protractor** is bead metal: a scale band one sixth of its radius wide, a baseline bar and a hub. Arms of black enamel, white enamel and brass turn about the hub. Each arm is exactly one degree thick, and so is the body. An arm at mark *d* fills the degree from *d* to *d* + 1, so the black arm starts flush on the baseline and the angle between two arms is the number of one-degree slices from one to the next. The angle between neighbouring arms is shaded. The ray switch carries every arm on past the arc; the angle does not change. Up to three arms show two angles and their sum. The radius (4) and centre match The Dial's face, so the two can later stand one in front of the other.
+
+The **Pan Balance** keeps the standalone app's brass set (1 g to 1 kg, sheet weights below 10 g, knobbed cylinders sized by the cube root of their mass) and its five things to weigh, whose masses are never shown. Drag a piece from the tray onto a pan, between pans, or back to the tray. A tap puts a thing to weigh on the left and brass on the right. The record reads only the brass on each pan. Pieces fill a pan's floor in rows, then a layer on top; a pan is full at 14 pieces or when a pile would reach its hangers.
+
+`node garden/tests/protractor-balance.mjs` checks both models and their direct manipulation without a browser.
 
 ### Working with groups
 
@@ -68,7 +78,7 @@ For this snapshot the evidence is the Volume Space lineage in source, warm three
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Quadrilateral Jig, Fraction Bars and The Dial are native Garden adaptations. The two machines share a new Garden module. Prime Altar remains parked outside the active catalog.
+- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Quadrilateral Jig, Fraction Bars, The Dial, Protractor and Pan Balance are native Garden adaptations. The two machines share a new Garden module. Prime Altar remains parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 
@@ -179,6 +189,7 @@ node garden/tests/plates-and-bags.test.mjs
 node garden/tests/quadrilateral-jig.browser.mjs
 node garden/tests/the-dial.test.mjs
 node garden/tests/algorithm-machines.test.mjs
+node garden/tests/protractor-balance.mjs
 node garden/tests/proofs.mjs test=line,wall offline=1 motion=1
 GARDEN_URL="file://$PWD/garden/Tool-Garden.html" node garden/tests/acceptance.mjs shared-scale
 GARDEN_URL="file://$PWD/garden/Tool-Garden.html" MOTION=1 node garden/tests/acceptance.mjs

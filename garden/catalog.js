@@ -25,6 +25,8 @@ export const catalog = [
   ['the-dial', 'The Dial', upright, true],
   ['addition-machine', 'Addition Machine', 0.49],
   ['subtraction-machine', 'Subtraction Machine', 0.49],
+  ['protractor', 'Protractor', upright, true],
+  ['pan-balance', 'Pan Balance', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({
