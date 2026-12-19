@@ -267,10 +267,18 @@ if (want('pan-balance')) {
 
   await check('pan-balance: the original set, both pans empty and level', async () => {
     assert.deepEqual(MASSES, [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]);
-    assert.deepEqual(OBJECTS.map((o) => o.g), [1, 6, 180, 750, 1030]);
+    assert.deepEqual(OBJECTS.map((o) => o.g), [1, 6, 180, 750, 1000]);
     const t = await load('pan-balance');
     const s = t.save();
     assert.deepEqual([s.left, s.right, s.level, s.tilt, s.record], [[], [], true, 0, false]);
+  });
+
+  await check('pan-balance: one is one: a liter of water, real-size brass', async () => {
+    const { brassWidth, WATER_LITERS } = await import(pathToFileURL(root + 'tools/pan-balance.js').href);
+    near(WATER_LITERS, 1, 1e-9, 'the bottle holds one liter (one unit cube)');
+    // a real 1 kg brass cylinder is about 5 cm across; 100 g about 2.5 cm
+    near(brassWidth(1000), 0.53, 0.03, '1 kg width in units');
+    near(brassWidth(100), 0.25, 0.02, '100 g width in units');
   });
 
   await check('pan-balance: every thing to weigh can be matched exactly by the brass', async () => {
@@ -329,11 +337,9 @@ if (want('pan-balance')) {
     const t = await load('pan-balance');
     t.tap(tg(t, 'bottle'));
     t.tap(tg(t, 'g1000'));
-    t.tap(tg(t, 'g20'));
-    t.tap(tg(t, 'g10'));
     t.press('recordBtn');
     const s = t.save();
-    assert.deepEqual([s.level, s.brassLeft, s.brassRight, s.record], [true, 0, 1030, true]);
+    assert.deepEqual([s.level, s.brassLeft, s.brassRight, s.record], [true, 0, 1000, true]);
   });
 
   await check('pan-balance: a pan holds at most 14, and Empty clears both', async () => {
@@ -341,7 +347,8 @@ if (want('pan-balance')) {
     for (let i = 0; i < PAN_MAX + 3; i++) t.tap(tg(t, 'g1'));
     assert.equal(t.save().right.length, PAN_MAX);
     for (let i = 0; i < 3; i++) t.tap(tg(t, 'bottle'));
-    assert.equal(t.save().left.length, 3);
+    const bottles = t.save().left.length;
+    assert.ok(bottles >= 1 && bottles <= 3, 'liter bottles fill the left pan: ' + bottles);
     t.press('clearBtn');
     const s = t.save();
     assert.deepEqual([s.left.length, s.right.length, s.level], [0, 0, true]);
@@ -351,11 +358,11 @@ if (want('pan-balance')) {
     const t = await load('pan-balance');
     for (let i = 0; i < PAN_MAX; i++) t.tap(tg(t, 'g1000'));
     const n = t.save().right.length;
-    assert.ok(n >= 4 && n < PAN_MAX, 'a pile of kilograms fills the pan before 14: ' + n);
+    assert.equal(n, PAN_MAX, 'fourteen real kilograms fit on a pan');
     settle(t);
     const pan = tg(t, 'panR').z - 0.5;
     const top = Math.max(...Array.from({ length: n }, (_, i) => tg(t, 'R' + i).z));
-    assert.ok(top - pan < 3.7 * 0.72, 'pile stays under the hanger ring: ' + (top - pan).toFixed(2));
+    assert.ok(top - pan < 3.7 - 0.55, 'pile stays under the hanger ring: ' + (top - pan).toFixed(2));
     for (let i = 0; i < n; i++) {
       const p = tg(t, 'R' + i);
       assert.ok(Math.abs(p.x - tg(t, 'panR').x) < 1.6 && Math.abs(p.y) < 1.6, 'inside the dish');

@@ -4,8 +4,9 @@
 //
 // Kept from the original: two pans on one beam; five things to weigh (a paper clip, a pencil, an apple,
 // a book and a water bottle) whose masses are never shown; a brass set of 1, 2, 5, 10, 20, 50, 100, 200,
-// 500 and 1000 grams, the small ones flat sheet weights and the rest knobbed cylinders sized by the cube
-// root of their mass; each thing can be matched exactly by the brass; the beam leans toward the heavier
+// 500 and 1000 grams, the small ones flat sheet weights and the rest knobbed cylinders;
+// Every piece is its real size at one unit = 10 cm (Will, Dec 19: "one is one"): the brass is solid brass,
+// and the bottle holds exactly one liter of water, so it weighs exactly 1 kg; each thing can be matched exactly by the brass; the beam leans toward the heavier
 // pan, shows any difference at all, and swings and settles like a damped balance; the pans hang level;
 // up to 14 pieces on a pan; the optional record reads only
 // the brass on each pan, so an object's mass is found by balancing it.
@@ -23,13 +24,18 @@ export const OBJECTS = [
   { key: 'pencil', name: 'pencil', g: 6 },
   { key: 'apple', name: 'apple', g: 180 },
   { key: 'book', name: 'book', g: 750 },
-  { key: 'bottle', name: 'water bottle', g: 1030 },
+  { key: 'bottle', name: 'water bottle', g: 1000 }, // one liter of water: one kilogram
 ];
 export const PAN_MAX = 14;
-// The original draws in pixels against a pan 150 px across; U converts them to units.
+// One is one: a Garden unit is 10 cm, so a unit cube holds a liter. Every piece is its real size.
+const CM = 0.1;
+const BRASS_DENSITY = 8.5; // g per cubic centimetre
+// Solid brass of mass g in this set's knobbed shape is 2r across (in units).
+export const brassWidth = (g) => 2 * Math.cbrt(g / BRASS_DENSITY / 6.2) * CM;
+// The bottle's water: 3.9 cm in radius, one liter tall. In units³ (a unit cube is a liter).
+export const WATER_LITERS = Math.PI * (3.9 * CM) ** 2 * ((1000 / (Math.PI * 3.9 * 3.9)) * CM);
 const A = 4; // half the beam
 const PW = 0.86 * A; // pan width
-const U = PW / 150;
 const PIVOT_Z = 5.7;
 const HANG = 3.7; // beam end to pan top
 const PAN_DEPTH = 0.28;
@@ -118,9 +124,10 @@ export function mount(ctx) {
     const m = new THREE.Group();
     if (g <= 5) {
       // sheet weights: thin brass plates with a folded tab
-      const w = { 1: 13, 2: 15, 5: 18 }[g] * U,
-        d = w * 0.72,
-        t = 0.04;
+      // 1 mm brass sheet, 0.7 as deep as it is wide
+      const t = 0.1 * CM,
+        w = Math.sqrt(g / BRASS_DENSITY / 0.1 / 0.7) * CM,
+        d = w * 0.7;
       const plate = mesh(new RoundedBoxGeometry(w, d, t, 2, 0.01), brass);
       plate.position.z = t / 2;
       const tab = mesh(new THREE.BoxGeometry(w * 0.22, 0.02, w * 0.22), brass);
@@ -130,9 +137,9 @@ export function mount(ctx) {
       m.add(plate, tab, st);
       return { model: m, w, h: t + w * 0.22, d };
     }
-    // knobbed cylinders, sized by the cube root of their mass, like a real set
-    const w = (9 + 34 * Math.cbrt(g / 1000)) * U,
-      r = w / 2,
+    // knobbed cylinders of solid brass: this profile holds about 6.2 r³ of metal
+    const r = Math.cbrt(g / BRASS_DENSITY / 6.2) * CM,
+      w = 2 * r,
       h = w * 0.95,
       kr = w * 0.21,
       kh = w * 0.32;
@@ -163,7 +170,7 @@ export function mount(ctx) {
     const m = new THREE.Group();
     if (key === 'clip') {
       // a bent wire lying flat: three nested runs
-      const w = 22 * U,
+      const w = 3.3 * CM,
         pts = [
           [-0.5, -0.06],
           [0.36, -0.06],
@@ -176,13 +183,13 @@ export function mount(ctx) {
           [0.32, 0.02],
           [0.28, 0.05],
           [-0.3, 0.05],
-        ].map(([x, y]) => new V3(x * w, y * w * 3, 0.012));
-      m.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.011, 6), phys(0x8e949c, { metalness: 0.9, roughness: 0.25 })));
+        ].map(([x, y]) => new V3(x * w, y * w * 3, 0.05 * CM));
+      m.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.05 * CM, 6), phys(0x8e949c, { metalness: 0.9, roughness: 0.25 })));
       return { model: m, w, h: 0.03, d: w * 0.5 };
     }
     if (key === 'pencil') {
-      const L = 62 * U,
-        r = 4 * U;
+      const L = 19 * CM,
+        r = 0.37 * CM;
       const body = mesh(new THREE.CylinderGeometry(r, r, L * 0.75, 6).rotateZ(Math.PI / 2), phys(0xf2b705));
       body.position.set(-L * 0.03, 0, r);
       const wood = mesh(new THREE.ConeGeometry(r, L * 0.14, 6).rotateZ(-Math.PI / 2), phys(0xe8c9a0, { clearcoat: 0 }));
@@ -197,7 +204,7 @@ export function mount(ctx) {
       return { model: m, w: L * 1.03, h: 2 * r, d: 2 * r };
     }
     if (key === 'apple') {
-      const s = 34 * U;
+      const s = 8 * CM;
       const prof = [];
       for (let i = 0; i <= 16; i++) {
         const t = i / 16,
@@ -218,9 +225,9 @@ export function mount(ctx) {
       return { model: m, w: s, h: s * 1.04, d: s };
     }
     if (key === 'book') {
-      const w = 72 * U,
-        h = 15 * U,
-        d = w * 0.7;
+      const w = 23 * CM,
+        h = 2.5 * CM,
+        d = 15.5 * CM;
       const cover = mesh(new RoundedBoxGeometry(w, d, h, 2, 0.02), phys(0x2b5bb8, { clearcoat: 0.8 }));
       cover.position.z = h / 2;
       const pages = mesh(new THREE.BoxGeometry(w * 0.95, d * 0.97, h * 0.7), new THREE.MeshStandardMaterial({ color: 0xf7f3ea, roughness: 0.85 }));
@@ -228,37 +235,50 @@ export function mount(ctx) {
       m.add(cover, pages);
       return { model: m, w, h, d };
     }
-    // the water bottle: clear plastic, water most of the way up, a cap and a label band
-    const s = 66 * U,
-      r = 11 * U;
+    // the water bottle: exactly one liter of water in clear plastic, a cap and a label band
+    const rw = 3.9 * CM, // the water's radius
+      hw = 1000 / (Math.PI * 3.9 * 3.9) * CM, // one liter of it stands this high
+      r = 4 * CM,
+      floor = 0.2 * CM,
+      body = floor + hw + 1.2 * CM,
+      top = body + 6 * CM;
     const shell = mesh(
       lathe([
         [0, 0],
         [r * 0.92, 0],
         [r, r * 0.12],
-        [r, s * 0.66],
-        [r * 0.62, s * 0.8],
-        [r * 0.36, s * 0.86],
-        [r * 0.36, s * 0.9],
-        [0, s * 0.9],
+        [r, body],
+        [r * 0.62, body + 3.2 * CM],
+        [r * 0.36, top - 2 * CM],
+        [r * 0.36, top],
+        [0, top],
       ]),
       new THREE.MeshPhysicalMaterial({ color: 0x9fd3ee, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.42, depthWrite: false }),
     );
     shell.renderOrder = 2;
-    const water = mesh(new THREE.CylinderGeometry(r * 0.94, r * 0.94, s * 0.6, 32).rotateX(Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0x4fa3d6, roughness: 0.1, transparent: true, opacity: 0.55 }), false);
-    water.position.z = s * 0.31;
-    const cap = mesh(new THREE.CylinderGeometry(r * 0.42, r * 0.42, s * 0.1, 24).rotateX(Math.PI / 2), phys(0x2b4c8c));
-    cap.position.z = s * 0.95;
-    const band = mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, s * 0.18, 32, 1, true).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.6, side: THREE.DoubleSide }));
-    band.position.z = s * 0.36;
+    const water = mesh(new THREE.CylinderGeometry(rw, rw, hw, 32).rotateX(Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0x4fa3d6, roughness: 0.1, transparent: true, opacity: 0.55 }), false);
+    water.position.z = floor + hw / 2;
+    const cap = mesh(new THREE.CylinderGeometry(r * 0.42, r * 0.42, 2 * CM, 24).rotateX(Math.PI / 2), phys(0x2b4c8c));
+    cap.position.z = top + 1 * CM;
+    const band = mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, 6 * CM, 32, 1, true).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.6, side: THREE.DoubleSide }));
+    band.position.z = body * 0.45;
     m.add(water, shell, cap, band);
-    return { model: m, w: 2 * r, h: s, d: 2 * r };
+    return { model: m, w: 2 * r, h: top + 2 * CM, d: 2 * r, water: Math.PI * rw * rw * hw };
   }
   const OBJECT_BY_KEY = Object.fromEntries(OBJECTS.map((o) => [o.key, o]));
   const specOf = (stock) => (stock.kind === 'mass' ? { kind: 'mass', g: stock.g } : { kind: 'object', key: stock.key, g: OBJECT_BY_KEY[stock.key].g });
   const nameOf = (it) => (it.kind === 'mass' ? `${label(it.g)} brass mass` : OBJECT_BY_KEY[it.key].name);
+  // Real-size pieces can be a centimetre across. Each carries an invisible pad at least a fingertip
+  // big in the room, so a 1 g sheet is as easy to pick up as a kilogram.
+  const padMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
   function build(spec) {
     const b = spec.kind === 'mass' ? massModel(spec.g) : objectModel(spec.key);
+    const pw = Math.max(b.w, 0.5),
+      pd = Math.max(b.d, 0.5),
+      ph = Math.max(b.h, 0.35);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(pw, pd, ph), padMat);
+    pad.position.z = ph / 2;
+    b.model.add(pad);
     b.model.traverse((o) => (o.userData.piece = b.model));
     return b;
   }
@@ -354,16 +374,21 @@ export function mount(ctx) {
 
   // ── THE TRAY ── a shelf of things to weigh behind a row of brass, in front of the balance
   const trayW = 2 * A + 1.6,
-    trayD = 2.2;
+    trayD = 2.6;
   const tray = mesh(new RoundedBoxGeometry(trayW, trayD, 0.22, 3, 0.08), trayMat);
   tray.position.set(0, TRAY_Y, 0.11);
   group.add(tray);
   const stocks = [];
-  const objRow = TRAY_Y + 0.5,
-    massRow = TRAY_Y - 0.55;
+  const objRow = TRAY_Y + 0.4,
+    massRow = TRAY_Y - 0.8;
+  // things to weigh sit side by side at their real widths, evenly spaced across the tray
+  const objs = OBJECTS.map((o) => build({ kind: 'object', key: o.key }));
+  const gap = (trayW - 0.8 - objs.reduce((a, b) => a + b.w, 0)) / (objs.length - 1);
+  let ox = -trayW / 2 + 0.4;
   OBJECTS.forEach((o, i) => {
-    const b = build({ kind: 'object', key: o.key });
-    b.model.position.set(-trayW / 2 + 1.0 + (i * (trayW - 2.0)) / 4, objRow, 0.22);
+    const b = objs[i];
+    b.model.position.set(ox + b.w / 2, objRow, 0.22);
+    ox += b.w + gap;
     b.model.userData.stock = { kind: 'object', key: o.key };
     b.model.userData.h = b.h;
     group.add(b.model);
@@ -400,7 +425,7 @@ export function mount(ctx) {
   // Pieces sit in rows across the pan's floor, rows from front to back; when the floor is full the next
   // layer rests on top of the last. A pan is full at PAN_MAX pieces, or when a pile would reach the hangers.
   const FLOOR = PW * 0.39, // half the side of the square that fits inside the dish
-    PILE = HANG * 0.72;
+    PILE = HANG - 0.55; // just under the hanger ring
   function arrange(list) {
     const at = [];
     let i = 0,

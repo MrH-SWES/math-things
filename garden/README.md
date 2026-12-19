@@ -53,14 +53,14 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Addition Machine | [Shared machine](algorithm-machine.js) | Combine each column, fuse ten and carry into the next place, including 999 + 999 |
 | Subtraction Machine | [Shared machine](algorithm-machine.js) | Break a hundred and a ten to subtract through the zero in 402 − 157 |
 | Protractor | [apps/protractor/index.html](../apps/protractor/index.html), redesigned | Turn the white arm to 40, add the brass arm at 70, read 40° + 30° = 70°, switch arms to rays |
-| Pan Balance | [apps/pan-balance/index.html](../apps/pan-balance/index.html) | Balance the apple with 100 + 50 + 20 + 10 g of brass; move pieces between pans and back to the tray |
+| Pan Balance | [apps/pan-balance/index.html](../apps/pan-balance/index.html) | Balance the apple with 100 + 50 + 20 + 10 g of brass, and the liter bottle with 1 kg; move pieces between pans and back to the tray |
 | Measure Bench | [apps/measure-bench/index.html](../apps/measure-bench/index.html), with real instruments | Stretch bar A to 6 in on the ruler, turn the ruler to read it in centimetres, put the meter stick behind a yardstick, pull the tape out past a metre |
 
 ### Measuring angles and mass
 
 The **Protractor** is bead metal: a scale band one sixth of its radius wide, a baseline bar and a hub. Arms of black enamel, white enamel and brass turn about the hub. Each arm is exactly one degree wide; the body is five degree-widths deep. An arm at mark *d* fills the degree from *d* to *d* + 1, so the black arm starts flush on the baseline and the angle between two arms is the number of one-degree slices from one to the next. The angle between neighbouring arms is shaded. The ray switch carries every arm on past the arc; the angle does not change. Up to three arms show two angles and their sum. The radius (4) and centre match The Dial's face, so the two can later stand one in front of the other.
 
-The **Pan Balance** keeps the standalone app's brass set (1 g to 1 kg, sheet weights below 10 g, knobbed cylinders sized by the cube root of their mass) and its five things to weigh, whose masses are never shown. Drag a piece from the tray onto a pan, between pans, or back to the tray. A tap puts a thing to weigh on the left and brass on the right. The record reads only the brass on each pan. Pieces fill a pan's floor in rows, then a layer on top; a pan is full at 14 pieces or when a pile would reach its hangers.
+The **Pan Balance** keeps the standalone app's brass set (1 g to 1 kg, sheet weights below 10 g, knobbed cylinders above) and its five things to weigh, whose masses are never shown. Every piece is real size at one unit = 10 cm: the brass is solid brass, and the water bottle holds exactly one liter (one unit cube) of water, so it weighs exactly 1 kg. Each piece has an invisible pad a fingertip wide, so the smallest sheets are still easy to pick up. Drag a piece from the tray onto a pan, between pans, or back to the tray. A tap puts a thing to weigh on the left and brass on the right. The record reads only the brass on each pan. Pieces fill a pan's floor in rows, then a layer on top; a pan is full at 14 pieces or when a pile would reach its hangers.
 
 `node garden/tests/protractor-balance.mjs` checks both models and their direct manipulation without a browser.
 
