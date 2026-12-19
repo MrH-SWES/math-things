@@ -1,6 +1,17 @@
 // The first two fields double as the original apps/ slug and the accessible name.
 // A board stands upright (a quarter turn about the floor's X axis) and floats above the floor.
 const upright = Math.PI / 2;
+// The picker groups tools under Common Core domain codes, in this order. A tool that spans two
+// domains is listed once, under the first one here; move its id to change that.
+export const domains = [
+  ['CC', ['ten-frame', 'rekenrek']],
+  ['OA', ['plates-and-bags', 'multiple-stacks', 'array-architect-3d', 'division-architect-3d', 'bar-model-3d']],
+  ['NBT', ['place-value-blocks-original', 'number-line', 'zooming-number-line', 'addition-machine', 'subtraction-machine', 'partial-quotients', 'fair-share', 'fair-share-estimate', 'exponent-understander']],
+  ['NF', ['fraction-lab', 'fraction-pieces', 'fraction-number-line', 'fraction-tabletop']],
+  ['MD', ['volume-space', 'the-dial', 'protractor', 'pan-balance']],
+  ['G', ['quadrilateral-jig']],
+];
+const domainOf = Object.fromEntries(domains.flatMap(([code, ids]) => ids.map((id) => [id, code])));
 export const catalog = [
   ['volume-space', 'Volume Space', 0],
   ['array-architect-3d', 'Array Board', upright, true],
@@ -31,6 +42,7 @@ export const catalog = [
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({
   id, name, tilt, board,
+  domain: domainOf[id],
   // A room-scale wall and loose blocks already use the whole room.
   dockable: !['zooming-number-line', 'place-value-blocks-original'].includes(id),
 }));

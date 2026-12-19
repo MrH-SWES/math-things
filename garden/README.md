@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 24 Math Things. Twenty-two can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 25 Math Things. Twenty-three can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -12,7 +12,7 @@ python3 -m http.server 4193 --bind 127.0.0.1 --directory garden
 
 ## In the room
 
-- **Summon** a tool by tapping or clicking the empty floor and choosing a thumbnail. **G** opens the same picker from the keyboard.
+- **Summon** a tool by tapping or clicking the empty floor and choosing a thumbnail. The picker groups thumbnails under Common Core domain codes (CC, OA, NBT, NF, MD, G); the grouping lives in [catalog.js](catalog.js). **G** opens the same picker from the keyboard.
 - **Hide the controls** with one tap on empty floor. The math stays in place. Tap a loose tool or the exposed edge of an occupied dock to show its controls. Tap empty floor again while the controls are hidden to open the picker. **Esc** closes the picker or hides controls.
 - **Focus** by tapping a docked tool. The tool fills the available view in its own orientation. The other tools and docks fade out and stop receiving input. Dragging a piece directly in the room still edits it. Press **Done** at the top left or **Esc** to return to the exact previous view and selection. Your edits stay with the tool.
 - **Move a whole tool** by dragging its four-arrow grip. Drag the round arrow to turn it in place. On an upright board, swipe that arrow sideways.

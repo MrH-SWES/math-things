@@ -130,6 +130,14 @@ canvas {
 #picker [hidden] {
   display: none;
 }
+#picker .picker-domain {
+  grid-column: 1 / -1;
+  padding: 10px 10px 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #86868b;
+}
 #picker .picker-title {
   grid-column: 1 / -1;
   padding: 7px 8px 4px;
