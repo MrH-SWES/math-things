@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createRoom, floor } from './room.js';
 import { support } from './support.js';
 import { place, footprint } from './placement.js';
-import { catalog, domains } from './catalog.js';
+import { catalog, sections } from './catalog.js';
 import { createDocks } from './docks.js';
 import { focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
 import { snapYaw, startSnap, stepYaw, wrapPi } from './yaw-snap.js';
@@ -819,9 +819,9 @@ function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
     button.setAttribute('aria-pressed', out);
     button.title = (out ? 'Put away ' : '') + button.textContent;
   }
-  // A domain heading shows only while one of its tools can be chosen.
-  for (const h of picker.querySelectorAll('.picker-domain'))
-    h.hidden = ![...picker.querySelectorAll(`button[data-domain="${h.dataset.domain}"]`)].some((b) => !b.hidden);
+  // A section heading shows only while one of its tools can be chosen.
+  for (const h of picker.querySelectorAll('.picker-section'))
+    h.hidden = ![...picker.querySelectorAll(`button[data-section="${h.dataset.section}"]`)].some((b) => !b.hidden);
   pickerTitle.hidden = dock === undefined;
   pickerTitle.textContent = choices ? 'Choose a tool for this dock' : 'No more tools available for this dock';
   picker.setAttribute('aria-label', dock === undefined ? 'Math Things' : 'Choose a tool for this dock');
@@ -833,21 +833,21 @@ function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
   picker.style.left = clamp(x - w / 2, 6, innerWidth - w - 6) + 'px';
   picker.style.top = clamp(y - h / 2, 6, innerHeight - h - 6) + 'px';
 }
-// Group the thumbnails under their domain codes, in the catalog's domain order.
-const order = domains.map(([code]) => code);
-const grouped = [...catalog].sort((a, b) => (order.indexOf(a.domain) + 1 || 99) - (order.indexOf(b.domain) + 1 || 99));
+// Group the thumbnails under their section names, in the catalog's section order.
+const order = sections.map(([name]) => name);
+const grouped = [...catalog].sort((a, b) => (order.indexOf(a.section) + 1 || 99) - (order.indexOf(b.section) + 1 || 99));
 let heading;
 for (const entry of grouped) {
-  if (entry.domain && entry.domain !== heading) {
-    heading = entry.domain;
+  if (entry.section && entry.section !== heading) {
+    heading = entry.section;
     const h = document.createElement('div');
-    h.className = 'picker-domain';
-    h.dataset.domain = heading;
+    h.className = 'picker-section';
+    h.dataset.section = heading;
     h.textContent = heading;
     picker.append(h);
   }
   const button = document.createElement('button');
-  button.dataset.domain = entry.domain || '';
+  button.dataset.section = entry.section || '';
   button.dataset.id = entry.id;
   button.dataset.dockable = String(entry.dockable);
   button.textContent = entry.name;
