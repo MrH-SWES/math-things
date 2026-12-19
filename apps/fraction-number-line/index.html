@@ -288,6 +288,8 @@
     font:800 12px Lexend,system-ui,sans-serif;cursor:pointer;
     box-shadow:0 1px 4px rgba(0,0,0,.12)}
   .pv-toggle-wrap[hidden]{display:none}
+  /* Mixed numbers: the whole is full size beside a stacked fraction */
+  .rec-expr .f.whole{margin-right:.08em}
   /* Stacked fractions in the record, written the way students write them */
   .rec-expr{align-items:center}
   .rec-frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1;font-size:.72em}
@@ -338,22 +340,33 @@
         <button class="seg-btn mode-label" id="decimalMode" type="button" aria-pressed="false">Decimals</button>
       </div>
       <select id="partition" aria-label="Choose subdivision of the unit cube"></select>
-            <div class="pv-toggle-wrap" id="bundleBox" hidden>
-                <!-- Wordless icon: small red unit cubes fusing into a blue ten-stick -->
-                <svg class="pv-icon" width="38" height="18" viewBox="0 0 38 18" fill="none" aria-hidden="true" focusable="false">
-                    <rect x="0" y="4" width="7" height="10" rx="1.5" fill="#FF9F0A"/>
-                    <rect x="9" y="4" width="7" height="10" rx="1.5" fill="#FF9F0A"/>
-                    <polyline points="18,9 21,9" stroke="#86868B" stroke-width="1.5" stroke-linecap="round"/>
-                    <polyline points="19.5,6.5 22,9 19.5,11.5" stroke="#86868B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    <rect x="23" y="4" width="15" height="10" rx="1.5" fill="#64D2FF"/>
-                    <line x1="28.5" y1="4" x2="28.5" y2="14" stroke="rgba(255,255,255,0.25)" stroke-width="0.8"/>
-                    <line x1="33"   y1="4" x2="33"   y2="14" stroke="rgba(255,255,255,0.25)" stroke-width="0.8"/>
-                </svg>
-                <label class="pv-pill" title="Combine ten hundredths into one tenth">
-                    <input type="checkbox" id="bundle" checked aria-label="Place-value grouping: combine ten hundredths into one tenth">
-                    <span class="pv-pill-track"><span class="pv-pill-thumb"></span></span>
-                </label>
-            </div>
+      <div class="pv-toggle-wrap" id="bundleBox">
+        <!-- Wordless icon: the current pieces fusing into one red whole -->
+        <svg class="pv-icon" width="38" height="18" viewBox="0 0 38 18" fill="none" aria-hidden="true" focusable="false">
+          <rect class="icon-part" x="0" y="4" width="4" height="10" rx="1" fill="#D1AE6C"/>
+          <rect class="icon-part" x="5" y="4" width="4" height="10" rx="1" fill="#D1AE6C"/>
+          <rect class="icon-part" x="10" y="4" width="4" height="10" rx="1" fill="#D1AE6C"/>
+          <polyline points="16.5,9 20,9" stroke="#86868B" stroke-width="1.5" stroke-linecap="round"/>
+          <polyline points="18.5,6.5 21,9 18.5,11.5" stroke="#86868B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="24" y="2" width="14" height="14" rx="2" fill="#DC143C"/>
+        </svg>
+        <label class="pv-pill" title="Regroup">
+          <input type="checkbox" id="bundle" checked aria-label="Regroup: equal parts that make a whole become one whole, and ten hundredths become one tenth">
+          <span class="pv-pill-track"><span class="pv-pill-thumb"></span></span>
+        </label>
+      </div>
+      <div class="tools" role="group" aria-label="Number line length">
+        <!-- Wordless icon: the line runs on past 1 -->
+        <button class="tool" type="button" id="extend" aria-pressed="false" aria-label="Extend the number line past one" title="Past 1">
+          <svg width="26" height="16" viewBox="0 0 26 16" fill="none" aria-hidden="true" focusable="false">
+            <line x1="2" y1="9" x2="20" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <line x1="2" y1="4.5" x2="2" y2="13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <line x1="9" y1="5.5" x2="9" y2="12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <line x1="16" y1="6" x2="16" y2="12" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>
+            <polyline points="19.5,5.5 23.5,9 19.5,12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
 
       <a class="exit" href="../../">All Math Things</a>
     </div>
@@ -361,6 +374,7 @@
   <!-- The record: type a numerator, denominator or decimal and the cube refills to match -->
   <div class="record" id="record">
     <div class="rec-expr" id="recExpr">
+      <input class="f whole" id="wholeIn" inputmode="numeric" autocomplete="off" aria-label="Whole number" hidden>
       <span class="rec-frac" id="recFrac">
         <input class="f" id="numIn" inputmode="numeric" autocomplete="off" aria-label="Numerator: how many parts are filled">
         <span class="bar" aria-hidden="true"></span>
@@ -391,13 +405,17 @@ const V3=THREE.Vector3,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const GAP=.05,TRAY_D=.14,BAND=1.9,LANE=.22,RED=0xDC143C;
 const FRACTIONS=FRACTION_DENOMINATORS,DECIMALS=[10,100];
 const PAL={ones:fractionColor(1),tenths:fractionColor(10),hundredths:fractionColor(100)};
-const state={mode:'fraction',fractionDen:4,decimalDen:10,numerator:1,denominator:4,bundle:true};
+const state={mode:'fraction',fractionDen:4,decimalDen:10,numerator:1,denominator:4,bundle:true,extended:false};
+// The line runs 0–1, or 0–EXT once it is extended past one.
+const EXT=3,maxV=()=>state.extended?EXT:1;
+const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function vibrate(pattern){if(!('vibrate' in navigator)||REDUCED)return;try{navigator.vibrate(pattern)}catch{}}
 const scale=()=>state.mode==='fraction'?state.fractionDen:state.decimalDen;
 const position=()=>state.numerator/state.denominator;
 const parts=document.getElementById('partition');
 const bundleInput=document.getElementById('bundle'),bundleBox=document.getElementById('bundleBox');
 const announce=document.getElementById('announce');
-        function enamelMaterial(color) {
+        function enamelMaterial(color, seamsX = 1) {
             const m = new THREE.MeshPhysicalMaterial({
                 color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12,
             });
@@ -409,19 +427,31 @@ const announce=document.getElementById('announce');
                     .replace('#include <common>', '#include <common>\nvarying vec3 vSeamP;\nvarying vec3 vSeamN;')
                     .replace('#include <color_fragment>', `#include <color_fragment>
                     {
-                        vec3 dist = abs(fract(vSeamP + 0.5) - 0.5);
-                        vec3 aa = fwidth(vSeamP) * 1.25;
-                        vec3 groove = 1.0 - smoothstep(vec3(0.02) - aa, vec3(0.02) + aa, dist);
+                        vec3 sp = vSeamP * vec3(${seamsX.toFixed(1)}, 1.0, 1.0);
+                        vec3 seamW = vec3(${(seamsX > 1 ? Math.min(.2, .007 * seamsX) : .02).toFixed(4)}, 0.02, 0.02);
+                        vec3 dist = abs(fract(sp + 0.5) - 0.5);
+                        vec3 aa = fwidth(sp) * 1.25;
+                        vec3 groove = 1.0 - smoothstep(seamW - aa, seamW + aa, dist);
                         vec3 along = 1.0 - step(vec3(0.55), abs(vSeamN));
                         float seam = max(max(groove.x * along.x, groove.y * along.y), groove.z * along.z);
                         diffuseColor.rgb *= 1.0 - 0.42 * seam;
                     }`);
             };
+            m.customProgramCacheKey = () => 'enamel-' + seamsX;
             return m;
         }
 
 const ones=enamelMaterial(PAL.ones);
 const tenth=enamelMaterial(PAL.tenths),hundredth=enamelMaterial(PAL.hundredths);
+// Fusion never erases ancestry: a regrouped whole keeps faint seams where its
+// parts met (tenths for hundredths), and a bundled tenth keeps its hundredths.
+const tenthFused=enamelMaterial(PAL.tenths,100);
+const wholeMats=new Map();
+function wholeMaterial(d){
+  const seams=d===100?10:d;
+  if(!wholeMats.has(seams))wholeMats.set(seams,enamelMaterial(PAL.ones,seams));
+  return wholeMats.get(seams);
+}
 // A denominator has ONE enamel color everywhere: lines, bars, and circles.
 // Never tint by numerator or draw translucent overlapping faces.
 const fractionMaterials=new Map(FRACTIONS.map(d=>[d,enamelMaterial(fractionColor(d))]));
@@ -463,7 +493,8 @@ const redraw=()=>{dirty=true};
 // The 0–1 piece of the original number line is magnified, not detached.
 // The chassis, painted zones, metal rail and engraved count carry on to x=21
 // so the same scale recedes out of the camera's right side.
-const TRACK_END=21.25,LOCAL_LEFT=-.25,LOCAL_RIGHT=1.25;
+const TRACK_END=21.25,LOCAL_LEFT=-.25;
+let LOCAL_RIGHT=1.25;
 const bed=new THREE.Mesh(
   new RoundedBoxGeometry(TRACK_END+.6,BAND+1.2,TRAY_D,2,.035),trayMat);
 bed.position.set((TRACK_END-.6)/2,(1.2-BAND)/2,-TRAY_D/2);
@@ -481,7 +512,7 @@ for(let i=0;i<3;i++){
 // Printed bands are drawn at a fixed number of pixels per world unit, exactly as
 // Volume Space does, so numerals keep their true proportions on the 3D surface.
 // The magnified 0–1 piece gets far more pixels per unit than the receding tail.
-const NPX=1024,TPX=128,BAND_H=BAND-.035,FONT='Lexend, system-ui, sans-serif';
+let NPX=1024;const TPX=128,BAND_H=BAND-.035,FONT='Lexend, system-ui, sans-serif';
 const ROW=.6,WHOLE_SIZE=.3;   // label row (units in from the track) and whole-number size
 const bandCanvas=document.createElement('canvas');
 bandCanvas.width=Math.round((LOCAL_RIGHT-LOCAL_LEFT)*NPX);bandCanvas.height=Math.round(BAND_H*NPX);
@@ -512,8 +543,7 @@ hub.position.set(-LANE,-LANE,.04);hub.castShadow=true;scene.add(hub);
 // Identical 1×1×1 geometry to the piece at Volume Space's origin.
 const unitGeometry=new RoundedBoxGeometry(1-2*GAP,1-2*GAP,1-2*GAP,3,.1);
 unitGeometry.translate(.5,.5,.5);
-const fullCube=new THREE.Mesh(unitGeometry,ones);
-fullCube.castShadow=fullCube.receiveShadow=true;scene.add(fullCube);
+// Wholes are built in renderBlocks, one red cube per regrouped whole.
 // The faintest ghost of the whole cube, so a part-filled cube is always seen against its one.
 // Only its inside faces are drawn, so it never lays a film over the pieces; hairline edges trace it.
 const ghost=new THREE.Mesh(unitGeometry,new THREE.MeshStandardMaterial({
@@ -547,12 +577,16 @@ for(const off of [-.043,0,.043]){
 scene.add(bead);
 function format(){
   const p=position();
-  if(p===0)return '0';if(p===1)return '1';
   if(state.mode==='fraction'){
-    const n=p*scale();
-    return Math.abs(n-Math.round(n))<1e-8 ? Math.round(n)+'/'+scale() :
-      state.numerator+'/'+state.denominator;
+    if(p===0)return '0';
+    const f=shownFraction();
+    if(state.bundle&&f.n>=f.d){
+      const w=Math.floor(f.n/f.d),r=f.n-w*f.d;
+      return r?w+' and '+r+'/'+f.d:String(w);
+    }
+    return f.n+'/'+f.d;
   }
+  if(Math.abs(p-Math.round(p))<1e-10)return String(Math.round(p));
   if(Math.abs(p-Number(p.toFixed(2)))>1e-8)return '≈'+p.toFixed(2);
   const aligned=Math.abs(p*scale()-Math.round(p*scale()))<1e-8;
   return p.toFixed(aligned?(scale()===10?1:2):2);
@@ -568,7 +602,8 @@ function updateChoices(){
     parts.appendChild(option);
   }
   parts.value=String(scale());
-  bundleBox.hidden=scale()!==100;
+  // The regroup icon shows the pieces now on the line fusing into a whole.
+  for(const r of bundleBox.querySelectorAll('.icon-part'))r.setAttribute('fill',fractionColor(scale()));
   for(const m of ['fraction','decimal']){
     const button=document.getElementById(m+'Mode');
     const selected=m===state.mode;
@@ -578,45 +613,26 @@ function updateChoices(){
 }
 function renderBlocks(){
   pieces.clear();
-  const p=position(),d=scale();
+  const p=position(),d=scale(),M=maxV();
   bead.position.set(p,-LANE,beadR+.06);
-  fullCube.visible=p>=1-1e-10;
-  ghost.visible=!fullCube.visible;
-  if(p<=1e-10||fullCube.visible)return;
-  if(state.mode==='fraction'){
-    const n=Math.floor(p*d+1e-8);
-    const partMaterial=fractionMaterials.get(d);
-    if(d===100){
-      // Hundredths have their exact place-value colors in every reading mode.
-      // When bundling is on, a full group of ten contiguous orange pieces
-      // becomes a single cyan tenth; remaining hundredths stay orange.
-      let first=0;
-      if(state.bundle){
-        const groups=Math.floor(n/10);
-        for(let i=0;i<groups;i++)addPiece(i/10,.1,tenth);
-        first=groups*10;
-      }
-      for(let i=first;i<n;i++)addPiece(i/100,.01,hundredth);
-    }else{
-      for(let i=0;i<n;i++)addPiece(i/d,1/d,partMaterial);
-    }
-    const remainder=p-n/d;
-    if(remainder>1e-8)addPiece(n/d,remainder,partMaterial);
-  }else if(d===10){
-    const n=Math.floor(p*10+1e-8);
-    for(let i=0;i<n;i++)addPiece(i/10,.1,tenth);
-    if(p-n/10>1e-8)addPiece(n/10,p-n/10,tenth);
-  }else{
-    const n=Math.floor(p*100+1e-8);
-    let start=0;
-    if(state.bundle){
-      const groups=Math.floor(n/10);
-      for(let i=0;i<groups;i++)addPiece(i/10,.1,tenth);
-      start=groups*10;
-    }
-    for(let i=start;i<n;i++)addPiece(i/100,.01,hundredth);
-    if(p-n/100>1e-8)addPiece(n/100,p-n/100,hundredth);
+  // The faint ghost marks the whole now being filled.
+  const slot=Math.floor(p+1e-9);
+  ghost.visible=slot<M;ghost.position.x=slot;
+  if(p<=1e-10)return;
+  // Regroup on: every complete whole becomes one red cube. Off: every part stays a part.
+  const wholes=state.bundle?slot:0;
+  for(let k=0;k<wholes;k++){
+    const cube=new THREE.Mesh(unitGeometry,wholeMaterial(d));
+    cube.position.x=k;cube.castShadow=cube.receiveShadow=true;pieces.add(cube);
   }
+  const from=wholes,count=Math.floor((p-from)*d+1e-8);
+  const mat=d===100?hundredth:state.mode==='fraction'?fractionMaterials.get(d):tenth;
+  let i=0;
+  // Hundredths: with regrouping, each run of ten becomes one cyan tenth.
+  if(d===100&&state.bundle)for(const groups=Math.floor(count/10)*10;i<groups;i+=10)addPiece(from+i/100,.1,tenthFused);
+  for(;i<count;i++)addPiece(from+i/d,1/d,mat);
+  const remainder=p-from-count/d;
+  if(remainder>1e-8)addPiece(from+count/d,remainder,mat);
 }
 // Text centred on its glyph box; shrinks to fit maxW (Volume Space's drawNumber).
 function drawText(g,text,cx,cy,weight,size,color,maxW){
@@ -638,22 +654,29 @@ function drawFraction(g,n,d,cx,cy,weight,size,color,maxW){
                    drawText(g,String(d),cx,cy+off,weight,size,color));
   g.fillRect(cx-w/2-size*.08,cy-size*.045,w+size*.16,Math.max(2,size*.09));
 }
+// A printed mixed number: a full-height whole beside a stacked fraction.
+function drawMixed(g,w,n,d,cx,cy,weight,size,color,maxW){
+  const ws=size*1.45;
+  g.font=`${weight} ${ws}px ${FONT}`;const wW=g.measureText(String(w)).width;
+  g.font=`${weight} ${size}px ${FONT}`;
+  const fW=Math.max(g.measureText(String(n)).width,g.measureText(String(d)).width)+size*.16;
+  const gap=size*.16,total=wW+gap+fW,k=maxW&&total>maxW?maxW/total:1,left=cx-total*k/2;
+  drawText(g,String(w),left+wW*k/2,cy,weight,ws*k,color);
+  drawFraction(g,n,d,left+(wW+gap+fW/2)*k,cy,weight,size*k,color);
+}
 // Which ticks of the current partition carry a printed label.
 // Fine partitions print only their landmarks: thirds for ninths, quarters for
 // twelfths and sixteenths, tenths for hundredths. Every stop-mark is still engraved.
 function labelStep(d){return d===100?(state.mode==='fraction'?20:10):d===16?4:d===12||d===9?3:1}
-function labelFor(i,d){
-  return state.mode==='fraction'?{n:i,d}:{t:(i/d).toFixed(d===100&&i%10?2:1)};
-}
 function renderRuler(){
-  const g=bandCanvas.getContext('2d'),W=bandCanvas.width,H=bandCanvas.height,d=scale();
+  const g=bandCanvas.getContext('2d'),W=bandCanvas.width,H=bandCanvas.height,d=scale(),M=maxV(),N=d*M;
   const tx=x=>(x-LOCAL_LEFT)*NPX,U=NPX;
   g.fillStyle='#FFFFFF';g.fillRect(0,0,W,H);
   g.fillStyle='rgba(0,0,0,0.12)';g.fillRect(0,0,W,3);         // seam against the track
   // Bead stop-marks: wholes are longest, then labelled marks, then the rest.
   const step=labelStep(d);
-  for(let i=0;i<=d;i++){
-    const whole=i===0||i===d,labelled=i%step===0;
+  for(let i=0;i<=N;i++){
+    const whole=i%d===0,labelled=i%step===0;
     const w=(whole?.014:labelled?.009:.006)*U;
     g.fillStyle=whole?'rgba(0,0,0,0.30)':labelled?'rgba(0,0,0,0.20)':'rgba(0,0,0,0.13)';
     g.fillRect(tx(i/d)-w/2,4,w,(whole?.36:labelled?.26:.17)*U);
@@ -662,15 +685,30 @@ function renderRuler(){
   // exact value wherever the bead stops.
   const p=position(),pd=Math.round(p*d);
   const current=Math.abs(p*d-pd)<1e-8?pd:-1;
-  drawText(g,'0',tx(0),ROW*U,800,WHOLE_SIZE*U,'#1D1D1F');
-  drawText(g,'1',tx(1),ROW*U,800,WHOLE_SIZE*U,'#1D1D1F');
-  // Decimal labels are wide for their spacing, so alternate ones drop a row.
-  const stagger=state.mode==='decimal',maxW=(stagger?1.5:.86)*step/d*U;
-  for(let i=step;i<d;i+=step){
-    const hot=i===current,lab=labelFor(i,d);
+  for(let k=0;k<=M;k++)drawText(g,String(k),tx(k),ROW*U,800,WHOLE_SIZE*U,'#1D1D1F');
+  // Labels past one are wider (13/10, 1 3/10), so on a crowded extended line
+  // alternate labels drop a row, as decimal labels always do.
+  const decimal=state.mode==='decimal',mixed=!decimal&&state.bundle;
+  const stagger=decimal||(M>1&&step/d<.2),maxW=(stagger?1.5:.86)*step/d*U;
+  // One size for every label on the line: the widest label sets it.
+  const kind=i=>decimal?'t':mixed&&i>d?'m':'f',dec=i=>(i/d).toFixed(d===100&&i%10?2:1);
+  const width=(i,size)=>{
+    const m=t=>{g.font=`800 ${size}px ${FONT}`;return g.measureText(String(t)).width};
+    const frac=(n)=>Math.max(m(n),m(d))+size*.16;
+    if(kind(i)==='t')return m(dec(i));
+    if(kind(i)==='f')return frac(i);
+    g.font=`800 ${size*1.45}px ${FONT}`;const wW=g.measureText(String(Math.floor(i/d))).width;
+    return wW+size*.16+frac(i%d);
+  };
+  let size=.13*U;
+  for(let i=step;i<N;i+=step)if(i%d)size=Math.min(size,size*maxW/width(i,size));
+  for(let i=step;i<N;i+=step){
+    if(i%d===0)continue;
+    const hot=i===current,alt=stagger&&(i/step)%2;
     const color=hot?'#1D1D1F':'#6E6E73',weight=hot?800:600;
-    if(lab.t)drawText(g,lab.t,tx(i/d),(ROW+(stagger&&(i/step)%2?.17:-.03))*U,weight,.13*U,color,maxW);
-    else drawFraction(g,lab.n,lab.d,tx(i/d),ROW*U,weight,.13*U,color,maxW);
+    if(kind(i)==='t')drawText(g,dec(i),tx(i/d),(ROW+(alt?.17:-.03))*U,weight,size,color);
+    else if(kind(i)==='m')drawMixed(g,Math.floor(i/d),i%d,d,tx(i/d),(ROW+(alt?.36:0))*U,weight,size,color);
+    else drawFraction(g,i,d,tx(i/d),(ROW+(alt?.36:0))*U,weight,size,color);
   }
   tex.needsUpdate=true;
 }
@@ -684,7 +722,7 @@ function renderTailRuler(){
     g.fillStyle=ZONE[z%2];g.fillRect(a,0,b-a,H);
   }
   g.fillStyle='rgba(0,0,0,0.12)';g.fillRect(0,0,W,3);
-  for(let n=2;n<=TRACK_END;n++){
+  for(let n=maxV()+1;n<=TRACK_END;n++){
     const major=n%10===0,w=major?4:2.5;
     g.fillStyle=major?'rgba(0,0,0,0.26)':'rgba(0,0,0,0.15)';
     g.fillRect(tx(n)-w/2,4,w,(major?.6:.42)*U);
@@ -693,7 +731,7 @@ function renderTailRuler(){
   }
   tailTex.needsUpdate=true;
 }
-const numIn=document.getElementById('numIn'),denIn=document.getElementById('denIn'),decIn=document.getElementById('decIn');
+const wholeIn=document.getElementById('wholeIn'),numIn=document.getElementById('numIn'),denIn=document.getElementById('denIn'),decIn=document.getElementById('decIn');
 const recFrac=document.getElementById('recFrac'),recEq=document.getElementById('recEq'),recRes=document.getElementById('recRes');
 // Each typeable factor is sized to its digits, as in Volume Space's equation.
 const fitInput=el=>{el.style.width=(Math.max(1,el.value.length)*.64+.14)+'em'};
@@ -710,37 +748,59 @@ function decimalText(){
 function stacked(n,d){
   return `<span class="rec-frac"><span>${n}</span><span class="bar"></span><span>${d}</span></span>`;
 }
+const mixedHTML=(w,n,d)=>`<span>${w}</span>&#8201;`+stacked(n,d);
 function renderRecord(){
-  const fraction=state.mode==='fraction';
-  recFrac.hidden=!fraction;decIn.hidden=fraction;
+  const fraction=state.mode==='fraction',focus=document.activeElement;
+  decIn.hidden=fraction;
   let equivalent='';
   if(fraction){
-    const f=shownFraction();
-    if(document.activeElement!==numIn){numIn.value=f.n;numIn.classList.remove('bad')}
-    if(document.activeElement!==denIn){denIn.value=f.d;denIn.classList.remove('bad')}
-    fitInput(numIn);fitInput(denIn);
+    // The notation follows the pieces: regrouped wholes read as a mixed
+    // number (1 1/4), parts left as parts read as an improper fraction (5/4).
+    const f=shownFraction(),mixed=state.bundle&&f.n>=f.d;
+    const w=mixed?Math.floor(f.n/f.d):0,r=f.n-w*f.d;
+    wholeIn.hidden=!mixed&&focus!==wholeIn;
+    recFrac.hidden=mixed&&r===0&&focus!==numIn&&focus!==denIn;
+    if(focus!==wholeIn){wholeIn.value=w;wholeIn.classList.remove('bad')}
+    if(focus!==numIn){numIn.value=r;numIn.classList.remove('bad')}
+    if(focus!==denIn){denIn.value=f.d;denIn.classList.remove('bad')}
+    fitInput(wholeIn);fitInput(numIn);fitInput(denIn);
     // Tenths and hundredths ARE place values: say so with the decimal.
     if(f.d===10||f.d===100)equivalent=(f.n/f.d).toFixed(f.d===10?1:2);
   }else{
-    if(document.activeElement!==decIn){decIn.value=decimalText();decIn.classList.remove('bad')}
+    wholeIn.hidden=recFrac.hidden=true;
+    if(focus!==decIn){decIn.value=decimalText();decIn.classList.remove('bad')}
     fitInput(decIn);
     const p=position();
-    for(const d of [10,100])
-      if(Math.abs(p*d-Math.round(p*d))<1e-8){equivalent=stacked(Math.round(p*d),d);break}
+    for(const d of [10,100]){
+      if(Math.abs(p*d-Math.round(p*d))>=1e-8)continue;
+      const n=Math.round(p*d);
+      if(state.bundle&&n>=d){const w=Math.floor(n/d),r=n-w*d;equivalent=r?mixedHTML(w,r,d):''}
+      else equivalent=stacked(n,d);
+      break;
+    }
   }
   recEq.hidden=recRes.hidden=!equivalent;
   recRes.innerHTML=equivalent;
 }
 function setFraction(n,d){
   state.fractionDen=d;updateChoices();
-  n=clamp(n,0,d);state.anchor=n/d;show(n,d);
+  n=clamp(n,0,d*maxV());state.anchor=n/d;show(n,d);
 }
 const whole=s=>/^\d{1,3}$/.test(s.trim())?Number(s):NaN;
+const mixedShown=()=>!wholeIn.hidden;
+// In a mixed number the numerator stays smaller than the denominator; the
+// whole carries the rest.
 numIn.addEventListener('input',()=>{
-  const n=whole(numIn.value),d=whole(denIn.value);
-  const ok=n>=0&&n<=d&&FRACTIONS.includes(d);
+  const n=whole(numIn.value),d=whole(denIn.value),w=mixedShown()?whole(wholeIn.value):0;
+  const ok=n>=0&&w>=0&&FRACTIONS.includes(d)&&(!mixedShown()||n<d)&&w*d+n<=d*maxV();
   numIn.classList.toggle('bad',!ok);fitInput(numIn);
-  if(ok)setFraction(n,d);
+  if(ok)setFraction(w*d+n,d);
+});
+wholeIn.addEventListener('input',()=>{
+  const w=whole(wholeIn.value),d=whole(denIn.value),n=recFrac.hidden?0:whole(numIn.value);
+  const ok=w>=0&&n>=0&&FRACTIONS.includes(d)&&w*d+n<=d*maxV();
+  wholeIn.classList.toggle('bad',!ok);fitInput(wholeIn);
+  if(ok)setFraction(w*d+n,d);
 });
 // Retyping a denominator passes through shorter ones (100 via 10), and each
 // live preview clamps the numerator. Every preview starts from the numerator
@@ -752,12 +812,15 @@ denIn.addEventListener('input',()=>{
   const n=denEditNum??whole(numIn.value),d=whole(denIn.value);
   const ok=FRACTIONS.includes(d);
   denIn.classList.toggle('bad',!ok);fitInput(denIn);
-  if(ok)setFraction(Number.isNaN(n)?0:Math.min(n,d),d);
+  if(!ok)return;
+  const r=Number.isNaN(n)?0:n;
+  if(mixedShown()){const w=whole(wholeIn.value)||0;setFraction(w*d+Math.min(r,d-1),d)}
+  else setFraction(Math.min(r,d*maxV()),d);
 });
 decIn.addEventListener('input',()=>{
-  const m=decIn.value.trim().match(/^(0|1)?(?:\.(\d{0,2}))?$/);
+  const m=decIn.value.trim().match(/^(\d{1,2})?(?:\.(\d{0,2}))?$/);
   const v=m&&(m[1]||m[2])?Number((m[1]||'0')+'.'+(m[2]||'0')):NaN;
-  const ok=v>=0&&v<=1;
+  const ok=v>=0&&v<=maxV();
   decIn.classList.toggle('bad',!ok);fitInput(decIn);
   if(!ok)return;
   // Typing hundredths moves to the hundredths partition; tenths keep whichever is showing.
@@ -765,7 +828,7 @@ decIn.addEventListener('input',()=>{
   state.decimalDen=d;updateChoices();
   state.anchor=Math.round(v*d)/d;show(Math.round(v*d),d);
 });
-for(const el of [numIn,denIn,decIn]){
+for(const el of [wholeIn,numIn,denIn,decIn]){
   // Select after the click lands, so typing always replaces the number.
   el.addEventListener('focus',()=>setTimeout(()=>el.select()));
   el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Escape')el.blur()});
@@ -773,6 +836,7 @@ for(const el of [numIn,denIn,decIn]){
 }
 function render(){
   renderBlocks();renderRuler();renderRecord();
+  canvas.setAttribute('aria-valuemax',String(maxV()));
   canvas.setAttribute('aria-valuenow',String(position()));
   canvas.setAttribute('aria-valuetext',format());
   announce.textContent='The unit cube is filled to '+format()+'.';
@@ -786,17 +850,18 @@ function render(){
 // (2/3 → fourths → halves → thirds) always comes home to 2/3.
 state.anchor=state.numerator/state.denominator;
 function setValue(n,d){
-  n=clamp(Math.round(n),0,d);
+  n=clamp(Math.round(n),0,d*maxV());
   state.anchor=n/d;
   if(state.numerator===n&&state.denominator===d)return;
   state.numerator=n;state.denominator=d;render();
 }
 function show(n,d){state.numerator=n;state.denominator=d;render()}
-// Nearest piece of a partition. A cube that has something in it never snaps
-// to empty, and a part-filled cube never snaps to full.
+// Nearest piece of a partition. Something that is not a whole number never
+// snaps onto a whole: 1.1 in halves is 3/2, never 2/2 or 4/2.
 function nearest(v,d){
   const n=Math.round(v*d+1e-9);
-  return v>0&&v<1?clamp(n,1,d-1):n;
+  if(Math.abs(v-Math.round(v))<1e-9)return n;
+  return clamp(n,Math.floor(v)*d+1,Math.ceil(v)*d-1);
 }
 // Decimals → fractions: the simplest fraction close to the decimal.
 // Exact matches win first (0.5 → 1/2, 0.4 → 2/5, 0.1 → 1/10, never 1/9);
@@ -805,12 +870,13 @@ function nearest(v,d){
 // not 1/10). Anything else stays exact in hundredths.
 const SNAP=.03,SNAP_REL=.12,SIMPLEST=FRACTIONS.filter(d=>d!==100);
 function simplestFraction(v){
-  if(v<=1e-9||v>=1-1e-9)return {n:Math.round(v)*state.fractionDen,d:state.fractionDen};
-  const tol=Math.min(SNAP,SNAP_REL*v,SNAP_REL*(1-v))+1e-9;
+  const w=Math.floor(v+1e-9),f=v-w;
+  if(f<=1e-9||f>=1-1e-9)return {n:Math.round(v)*state.fractionDen,d:state.fractionDen};
+  const tol=Math.min(SNAP,SNAP_REL*f,SNAP_REL*(1-f))+1e-9;
   for(const within of [1e-9,tol])
     for(const d of SIMPLEST){
-      const n=Math.round(v*d);
-      if(n>0&&n<d&&Math.abs(n/d-v)<=within)return {n,d};
+      const n=Math.round(f*d);
+      if(n>0&&n<d&&Math.abs(n/d-f)<=within)return {n:w*d+n,d};
     }
   return {n:Math.round(v*100),d:100};
 }
@@ -820,7 +886,7 @@ function nearestDecimal(v){
   const d=Math.abs(v*state.decimalDen-Math.round(v*state.decimalDen))<1e-9?state.decimalDen:100;
   return {n:nearest(v,d),d};
 }
-function setFromPosition(x){setValue(Math.round(clamp(x,0,1)*scale()),scale())}
+function setFromPosition(x){setValue(Math.round(clamp(x,0,maxV())*scale()),scale())}
 function step(dir){
   const d=scale(),p=position()*d;
   setValue(dir>0?Math.floor(p+1e-9)+1:Math.ceil(p-1e-9)-1,d);
@@ -840,7 +906,23 @@ function changeMode(next){
 }
 document.getElementById('fractionMode').addEventListener('click',()=>changeMode('fraction'));
 document.getElementById('decimalMode').addEventListener('click',()=>changeMode('decimal'));
-bundleInput.addEventListener('change',()=>{state.bundle=bundleInput.checked;render()});
+bundleInput.addEventListener('change',()=>{
+  state.bundle=bundleInput.checked;render();
+  if(state.bundle&&(position()>=1||(scale()===100&&position()>=.1)))vibrate([18]);
+});
+// Extend: the same line carries on past 1, to EXT. Pieces past the end are
+// put back so the bead always sits on the line.
+const extendBtn=document.getElementById('extend');
+extendBtn.addEventListener('click',()=>{
+  state.extended=!state.extended;
+  extendBtn.classList.toggle('active',state.extended);
+  extendBtn.setAttribute('aria-pressed',String(state.extended));
+  state.anchor=Math.min(state.anchor,maxV());
+  layoutRuler();
+  const d=scale();
+  if(position()>maxV())show(nearest(state.anchor,d),d);else render();
+  frame();
+});
 document.getElementById('less').addEventListener('click',()=>step(-1));
 document.getElementById('more').addEventListener('click',()=>step(1));
 document.getElementById('clear').addEventListener('click',()=>setValue(0,scale()));
@@ -850,6 +932,20 @@ document.getElementById('clear').addEventListener('click',()=>setValue(0,scale()
 const HOME_DIR=new V3(-.2,-.78,.6).normalize();
 // Everything that must be in view: the cube, the bead, and the printed 0–1 labels.
 const FRAME_BOX=new THREE.Box3(new V3(LOCAL_LEFT,-.85,0),new V3(LOCAL_RIGHT,.95,.95));
+// Resize the printed band for 0–1 or 0–EXT. The extended band prints at fewer
+// pixels per unit: it is seen from farther back, and stays a modest texture.
+function layoutRuler(){
+  LOCAL_RIGHT=maxV()+.25;NPX=state.extended?640:1024;
+  bandCanvas.width=Math.round((LOCAL_RIGHT-LOCAL_LEFT)*NPX);bandCanvas.height=Math.round(BAND_H*NPX);
+  band.geometry.dispose();band.geometry=new THREE.PlaneGeometry(LOCAL_RIGHT-LOCAL_LEFT,BAND_H);
+  band.position.x=(LOCAL_LEFT+LOCAL_RIGHT)/2;
+  tailCanvas.width=Math.round((TRACK_END-LOCAL_RIGHT)*TPX);
+  tail.geometry.dispose();tail.geometry=new THREE.PlaneGeometry(TRACK_END-LOCAL_RIGHT,BAND_H);
+  tail.position.x=(LOCAL_RIGHT+TRACK_END)/2;
+  tex.dispose();tailTex.dispose();   // a resized canvas needs fresh GPU storage
+  FRAME_BOX.max.x=LOCAL_RIGHT;
+  renderTailRuler();
+}
 const target=new V3();
 function frame(){
   const W=window.innerWidth,H=window.innerHeight;
@@ -899,7 +995,7 @@ function projected(x){
   return {x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2};
 }
 function where(e){
-  const a=projected(0),b=projected(1),dx=b.x-a.x,dy=b.y-a.y;
+  const a=projected(0),b=projected(maxV()),dx=b.x-a.x,dy=b.y-a.y;
   const t=clamp(((e.clientX-a.x)*dx+(e.clientY-a.y)*dy)/(dx*dx+dy*dy),0,1);
   return {t,dist:Math.hypot(e.clientX-a.x-t*dx,e.clientY-a.y-t*dy)};
 }
@@ -911,11 +1007,11 @@ canvas.addEventListener('pointerdown',e=>{
   e.preventDefault();e.stopImmediatePropagation();
   dragging=true;dragId=e.pointerId;controls.enabled=false;
   canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});
-  setFromPosition(hit.t);
+  setFromPosition(hit.t*maxV());
 });
 canvas.addEventListener('pointermove',e=>{
   if(!dragging||dragId!==e.pointerId)return;
-  e.preventDefault();setFromPosition(where(e).t);
+  e.preventDefault();setFromPosition(where(e).t*maxV());
 });
 function stop(e){
   if(!dragging||dragId!==e.pointerId)return;
@@ -935,7 +1031,7 @@ canvas.addEventListener('keydown',e=>{
   if(['ArrowLeft','ArrowDown'].includes(e.key)){e.preventDefault();step(-1)}
   else if(['ArrowRight','ArrowUp'].includes(e.key)){e.preventDefault();step(1)}
   else if(e.key==='Home'){e.preventDefault();setValue(0,scale())}
-  else if(e.key==='End'){e.preventDefault();setValue(scale(),scale())}
+  else if(e.key==='End'){e.preventDefault();setValue(scale()*maxV(),scale())}
   else if(e.key==='PageUp'){e.preventDefault();setValue(Math.ceil(position()*10-1e-9)+1,10)}
   else if(e.key==='PageDown'){e.preventDefault();setValue(Math.floor(position()*10+1e-9)-1,10)}
 });
@@ -955,7 +1051,7 @@ function loop(){
 }
 document.fonts?.ready.then(()=>{renderRuler();renderTailRuler();redraw()});
 updateChoices();renderTailRuler();render();frame();loop();
-window.__fractionSpace={state,position,setValue,changeMode,step,bead,pieces,camera,scene};
+window.__fractionSpace={state,position,setValue,changeMode,step,bead,pieces,camera,scene,maxV,format,ghost};
 </script>
 <script src="../../math-things-home.js"></script>
 </body>
