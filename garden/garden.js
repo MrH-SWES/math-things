@@ -326,7 +326,7 @@ function makeControls(t, markup, css) {
   accessory.append(toolbar);
   for (const el of ui.querySelectorAll('.record,.quantity,.problem,.estimate,.typer,.steppers,.dock,#equations')) {
     if (el.closest('.strip')) continue;
-    if (el.id === 'record' && /^(fair-share|partial-quotients|addition-machine|subtraction-machine)/.test(t.id)) {
+    if (el.id === 'record' && /^(fair-share|partial-quotients|addition-machine|subtraction-machine|multiplication-machine)/.test(t.id)) {
       t.record = el;
       el.classList.add('slate');
       continue;

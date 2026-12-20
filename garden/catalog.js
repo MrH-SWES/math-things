@@ -4,7 +4,7 @@ const upright = Math.PI / 2;
 // The picker groups tools by the kind of object they are, in this order (Will, Dec 19).
 // Move an id to another section to regroup it.
 export const sections = [
-  ['Machines', ['addition-machine', 'subtraction-machine', 'plates-and-bags', 'fair-share', 'fair-share-estimate', 'partial-quotients']],
+  ['Machines', ['addition-machine', 'subtraction-machine', 'multiplication-machine', 'plates-and-bags', 'fair-share', 'fair-share-estimate', 'partial-quotients']],
   ['Measuring', ['the-dial', 'pan-balance', 'protractor', 'measure-bench', 'bar-model-3d', 'zooming-number-line']],
   ['Number lines', ['number-line', 'fraction-number-line', 'volume-space', 'exponent-understander', 'array-architect-3d', 'division-architect-3d', 'rekenrek', 'ten-frame', 'multiple-stacks']],
   ['Base ten', ['place-value-blocks-original']],
@@ -36,6 +36,7 @@ export const catalog = [
   ['the-dial', 'The Dial', upright, true],
   ['addition-machine', 'Addition Machine', 0.49],
   ['subtraction-machine', 'Subtraction Machine', 0.49],
+  ['multiplication-machine', 'Multiplication Machine', 0.49],
   ['protractor', 'Protractor', upright, true],
   ['pan-balance', 'Pan Balance', 0],
   ['measure-bench', 'Measure Bench', 0],

@@ -47,7 +47,9 @@ assert excluded == reviewed, f"Review changes in Three.js candidates: {excluded 
 # Apps whose source has no Three.js of its own and were built by hand as native Garden tools.
 # They share the room, the unit and the camera; they are not evidence about the studio.
 native = {"number-line", "ten-frame", "rekenrek", "plates-and-bags", "place-value-blocks-original", "polygon-jig", "fraction-lab", "the-dial", "protractor", "pan-balance", "measure-bench"}
-machines = {"addition-machine", "subtraction-machine"}
+machines = {"addition-machine", "subtraction-machine", "multiplication-machine"}
+# Each machine tool is a thin mount over its shared Garden module.
+machine_module = {"addition-machine": "algorithm-machine", "subtraction-machine": "algorithm-machine", "multiplication-machine": "multiplication-machine"}
 for slug in native:
     assert (apps / slug / "index.html").is_file(), slug
     assert slug not in included | excluded, f"{slug} now has its own renderer: review"
@@ -58,17 +60,19 @@ instruments = list((garden / "tools").glob("*.js"))
 parked = {"prime-altar"}
 assert roster().isdisjoint(parked)
 assert roster() | parked == {p.stem for p in instruments}
-for path in [*instruments, garden / "algorithm-machine.js"]:
+for path in [*instruments, garden / "algorithm-machine.js", garden / "multiplication-machine.js"]:
     src = path.read_text(encoding="utf8")
     if path in instruments:
         if path.stem in machines:
-            assert "from '../algorithm-machine.js'" in src, path
+            assert f"from '../{machine_module[path.stem]}.js'" in src, path
         else:
             assert f"apps/{path.stem}/index.html" in src, path
         assert (garden / "thumbnails" / (path.stem + ".webp")).is_file(), path
         assert "export function mount(ctx)" in src, path
-    else:
+    elif path.stem == "algorithm-machine":
         assert "export function mountMachine(ctx, kind)" in src
+    else:
+        assert "export function mountMultiplication(ctx)" in src
     assert not re.search(r"new (?:THREE\.)?(?:WebGLRenderer|Scene|\w+Camera|OrbitControls)\(|"
                          r"requestAnimationFrame\(|<iframe|canvas.addEventListener\(", src), path
 

@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 26 Math Things. Twenty-four can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 27 Math Things. Twenty-five can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -57,6 +57,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | The Dial | [apps/the-dial/index.html](../apps/the-dial/index.html) | Drag the minute hand through a full turn, measure elapsed time and compare parts of an hour |
 | Addition Machine | [Shared machine](algorithm-machine.js) | Combine each column, fuse ten and carry into the next place, including 999 + 999 |
 | Subtraction Machine | [Shared machine](algorithm-machine.js) | Break a hundred and a ten to subtract through the zero in 402 − 157 |
+| Multiplication Machine | [apps/multiplication-machine/index.html](../apps/multiplication-machine/index.html) (2 × 2, flat), grown to 3 digits × 2 on an open area model: [multiplication-machine.js](multiplication-machine.js) | Work 134 × 26 cell by cell to 804 + 2680 = 3484, and 234 × 56 through ten thousand cubes to 13,104 |
 | Protractor | [apps/protractor/index.html](../apps/protractor/index.html), redesigned | Turn the white arm to 40, add the brass arm at 70, read 40° + 30° = 70°, switch arms to rays |
 | Pan Balance | [apps/pan-balance/index.html](../apps/pan-balance/index.html) | Balance the apple with 100 + 50 + 20 + 10 g of brass, and the liter bottle with 1 kg; move pieces between pans and back to the tray |
 | Measure Bench | [apps/measure-bench/index.html](../apps/measure-bench/index.html), with real instruments | Stretch bar A to 6 in on the ruler, turn the ruler to read it in centimetres, put the meter stick behind a yardstick, pull the tape out past a metre, measure bar A in paper clips |
@@ -93,7 +94,19 @@ The newest lock wins, the marks on the frame match the icons on the buttons, and
 
 In **Plates & Bags**, 12 ÷ 3 can mean sharing 12 among three plates or finding how many bags of three fit on the tray. Each picture keeps its own work. Finish both to compare them. A whole bag that would overfill the tray shakes and stays on the shelf.
 
-Both **machines** accept positive numbers up to 999. For subtraction the second number must fit within the first. Start with the ones. Tap a column to combine or take away. When a group must be made or broken, use the metal puck. The written algorithm follows those moves, including carries and crossed-out counts. Undo steps back one physical move and its notation. **O**, **T**, **H** and **K** select a column. Hold **Shift** with the letter to use its puck.
+### Multiplying
+
+The **Multiplication Machine** takes a number up to 999 times a number up to 99 and works it as it is written on paper, one row for each digit of the second number, then the sum. Beside the machine stands an **open area model**: a's pieces stand on the rail over their columns (two flats, three rods, four ones for 234) and b's lie beside their rows, with one glass cell for each nonzero digit of a beside each nonzero digit of b. The cells are not to scale, so 234 fits, but every piece is.
+
+- **Tap the cell that glows** (ones row first, a's ones first). Its pieces fall into the bin of their place, raw: tens times ones make tens, tens times hundreds make thousands, so 6 × 3 tens is 18 rods and 5 tens × 2 hundreds is 10 thousand cubes. The cell writes its partial product (180, 10000).
+- **Ten or more** will not settle; the puck under that place calls, and each tap fuses ten into one piece of the next place, which rides into its bin. Ten of a place line up as the next place's shape: ones in a column, rods side by side, standing flats into a cube, thousand cubes stacked into the ten-thousand, a tower ten metres tall.
+- **By itself**, what is left settles onto the row's shelf and its digit is written; what was carried into the next bin is written small over that digit of a.
+- **The second row** multiplies by tens, so its 0 comes first: tap the empty ones bin. The first row's carries are struck.
+- **The sum**: tap each place, ones first. The carry and both rows' pieces slide under the line, as in the Addition Machine.
+
+A b ending in 0 makes the first row just 0. **C** taps the cell that is due; **O**, **T**, **H**, **K** and **M** tap a place, with **Shift** for its puck. The arithmetic is [multiplication-model.js](multiplication-model.js); `node garden/tests/multiplication-model.mjs` works all 98,901 problems, and `multiplication-machine.test.mjs` works three of them by tapping in a browser. The flat 2 × 2 app stays at `apps/multiplication-machine/`.
+
+The addition and subtraction **machines** accept positive numbers up to 999. For subtraction the second number must fit within the first. Start with the ones. Tap a column to combine or take away. When a group must be made or broken, use the metal puck. The written algorithm follows those moves, including carries and crossed-out counts. Undo steps back one physical move and its notation. **O**, **T**, **H** and **K** select a column. Hold **Shift** with the letter to use its puck.
 
 ### How the set was chosen
 
@@ -104,7 +117,7 @@ For this snapshot the evidence is the Volume Space lineage in source, warm three
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Polygon Jig, Fraction Bars, The Dial, Protractor, Pan Balance and Measure Bench are native Garden adaptations. The two machines share a new Garden module. Prime Altar remains parked outside the active catalog.
+- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Polygon Jig, Fraction Bars, The Dial, Protractor, Pan Balance and Measure Bench are native Garden adaptations. The Addition and Subtraction Machines share a new Garden module; the Multiplication Machine has its own, with the same pieces, glass and pucks. Prime Altar remains parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 
@@ -227,6 +240,8 @@ node garden/tests/plates-and-bags.test.mjs
 node garden/tests/polygon-jig.browser.mjs
 node garden/tests/the-dial.test.mjs
 node garden/tests/algorithm-machines.test.mjs
+node garden/tests/multiplication-machine.test.mjs
+node garden/tests/multiplication-model.mjs
 node garden/tests/protractor-balance.mjs
 node garden/tests/measure-bench.mjs
 node garden/tests/proofs.mjs test=line,wall offline=1 motion=1
@@ -249,7 +264,7 @@ Run the full viewport and input matrix against the packed file with networking d
 )
 ```
 
-The Focus suite opens a docked tool while another tool is selected, checks bead drags, rotates the viewport, grows the ruler and returns with Done. It then enters the Array Board with the controls hidden and uses Escape. The roster pass opens all 20 dockable tools and exercises the two machines, Jig, Dial and both division pictures. Set `MOTION=1` to include transitions. A tool ID in place of `roster` restricts that pass to a single tool.
+The Focus suite opens a docked tool while another tool is selected, checks bead drags, rotates the viewport, grows the ruler and returns with Done. It then enters the Array Board with the controls hidden and uses Escape. The roster pass opens all the dockable tools and exercises the three machines, Jig, Dial and both division pictures. Set `MOTION=1` to include transitions. A tool ID in place of `roster` restricts that pass to a single tool.
 
 The earlier `plates-bags.mjs` checks the retained legacy model. The active whole-bag tool is covered by `plates-and-bags.test.mjs`, the packed preview and the Focus suite.
 

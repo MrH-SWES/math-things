@@ -177,6 +177,12 @@ async function run(width, height, touch) {
         await hit((await tool(id)).targets.puck0);
         assert.deepEqual((await tool(id)).state.written.sum[0], 5);
         break;
+      case 'multiplication-machine':
+        await hit(targets.cell00);
+        assert.equal((await tool(id)).state.bins.w[0], 24);
+        await hit((await tool(id)).targets.puck0);
+        assert.equal((await tool(id)).state.bins.w[0], 14);
+        break;
       case 'subtraction-machine':
         await hit(targets.lane0m);
         assert.equal((await tool(id)).state.calling, 1);
