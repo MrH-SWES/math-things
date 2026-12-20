@@ -9,7 +9,7 @@ export const sections = [
   ['Number lines', ['number-line', 'fraction-number-line', 'volume-space', 'exponent-understander', 'array-architect-3d', 'division-architect-3d', 'rekenrek', 'ten-frame', 'multiple-stacks']],
   ['Base ten', ['place-value-blocks-original']],
   ['Fractions', ['fraction-lab', 'fraction-pieces', 'fraction-tabletop']],
-  ['Geometry', ['quadrilateral-jig']],
+  ['Geometry', ['polygon-jig']],
 ];
 const sectionOf = Object.fromEntries(sections.flatMap(([name, ids]) => ids.map((id) => [id, name])));
 export const catalog = [
@@ -32,7 +32,7 @@ export const catalog = [
   ['rekenrek', 'Rekenrek', upright, true],
   ['plates-and-bags', 'Plates & Bags', 0],
   ['place-value-blocks-original', 'Place Value Blocks', 0],
-  ['quadrilateral-jig', 'Quadrilateral Jig', upright, true],
+  ['polygon-jig', 'Polygon Jig', upright, true],
   ['the-dial', 'The Dial', upright, true],
   ['addition-machine', 'Addition Machine', 0.49],
   ['subtraction-machine', 'Subtraction Machine', 0.49],

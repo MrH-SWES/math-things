@@ -1,4 +1,5 @@
-// The Quadrilateral Jig's mathematics, with no DOM, SVG or Three.js, so it can be tested directly.
+// The Polygon Jig's triangles and quadrilaterals (the Quadrilateral Jig's mathematics), with no DOM, SVG or
+// Three.js, so it can be tested directly. polygon-jig-model.js adds pentagons to octagons around this.
 // Extracted from apps/quadrilateral-jig/index.html @ 6dcd709. The solver functions (project*, move*,
 // family, validConvex, challengePoints and the challenge deck) are the source's own, in the
 // source's own 900 × 520 plane with y running down. Only three things differ:
@@ -8,6 +9,7 @@
 //     coordinate, a side shorter than MIN_SIDE, two crossing sides, or no area. The source
 //     accepted any free-quadrilateral position. Concave quadrilaterals are still allowed.
 export const W = 900, H = 520, M = 66, STEP = 8, MIN_SIDE = 32;
+export const finite = (p) => p.every((v) => v && Number.isFinite(v.x) && Number.isFinite(v.y));
 const initial = [{ x: 230, y: 145 }, { x: 650, y: 120 }, { x: 710, y: 385 }, { x: 185, y: 405 }];
 const triangleInitial = [{ x: 348, y: 115 }, { x: 690, y: 390 }, { x: 218, y: 411 }];
 const starts = { quad: initial, tri: triangleInitial };
@@ -82,8 +84,7 @@ export const validConvex = (p) => p.every((a, i) => {
   const b = p[(i + 1) % p.length], c = p[(i + 2) % p.length], ab = sub(b, a), bc = sub(c, b);
   return len(ab) >= 32 && cross(ab, bc) > len(ab) * len(bc) * .035;
 });
-const finite = (p) => p.every((v) => v && Number.isFinite(v.x) && Number.isFinite(v.y));
-const segmentsCross = (a, b, c, d) => {
+export const segmentsCross = (a, b, c, d) => {
   const s = (p, q, r) => Math.sign(cross(sub(q, p), sub(r, p)));
   return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0;
 };
@@ -456,10 +457,16 @@ export function createJig({ rng = Math.random } = {}) {
   function randomShape() {
     if (state.dragging !== -1) return null;
     const [shape, name, choices] = pick(challengeDeck.filter(([, n]) => n !== lastChallenge));
+    return deal(shape, name, pick(choices));
+  }
+  // Put one dealt challenge on the board: its shape, its points and the locks chosen for it.
+  // The Polygon Jig deals triangles and quadrilaterals through this.
+  function deal(shape, name, chosen) {
+    if (state.dragging !== -1) return null;
     lastChallenge = name;
     if (state.shape !== shape) saved[state.shape] = { points: state.points, jigs: state.jigs, order: state.order };
     Object.assign(state, newShape(shape), { shape, names: false, points: challengePoints(name) });
-    state.order = [...pick(choices)];
+    state.order = [...chosen];
     syncFlags();
     return { shape, name };
   }
@@ -510,5 +517,5 @@ export function createJig({ rng = Math.random } = {}) {
     Object.assign(state, copy(s, s.shape), { shape: s.shape, names: Boolean(s.names), dragging: -1 });
     lastChallenge = s.lastChallenge || '';
   }
-  return { state, saved, family, inForce, lockMode, derivedParallel, triangleLock, movePoint, setConstraint, toggleConstraint, setShape, reset, challengePoints, randomShape, announcement, parallelMode, sideMode, sideMark, cornerMode, cornerMark, snapshot, load };
+  return { state, saved, family, inForce, lockMode, derivedParallel, triangleLock, movePoint, setConstraint, toggleConstraint, setShape, reset, challengePoints, randomShape, deal, announcement, parallelMode, sideMode, sideMark, cornerMode, cornerMark, snapshot, load };
 }

@@ -147,7 +147,7 @@ async function run(width, height, touch) {
       await next();
     };
     switch (id) {
-      case 'quadrilateral-jig': {
+      case 'polygon-jig': {
         const corner = targets['0'], before = (await tool(id)).state.points;
         await drag(corner, { x: corner.x + 26, y: corner.y + 12 });
         const after = (await tool(id)).state.points;

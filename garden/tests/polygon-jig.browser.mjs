@@ -1,13 +1,12 @@
-// Browser acceptance test for the Quadrilateral Jig Garden candidate (real pointer and touch input).
-// The pure geometry checks live in quadrilateral-jig.mjs from the task that built it; this one drives the
-// board in a real Garden page.
+// Browser acceptance test for the Polygon Jig in the Garden (real pointer and touch input).
+// The geometry and stub-DOM checks live in polygon-jig.mjs; this one drives the board in a real Garden page.
 // Real pointer and touch input only, in the style of garden/tests/acceptance.mjs.
 // The ?test hook reads model values and projects target points; it never operates the tool.
 //
-//   GARDEN_URL="file:///…/Tool-Garden.html" node quadrilateral-jig.browser.mjs
-//   GARDEN_URL=… ONLY=touch WIDTH=1024 HEIGHT=768 node quadrilateral-jig.browser.mjs
+//   GARDEN_URL="file:///…/Tool-Garden.html" node polygon-jig.browser.mjs
+//   GARDEN_URL=… ONLY=touch WIDTH=1024 HEIGHT=768 node polygon-jig.browser.mjs
 //
-// GARDEN_URL must point at a Garden build whose catalog includes 'quadrilateral-jig'.
+// GARDEN_URL must point at a Garden build whose catalog includes 'polygon-jig'.
 import { strict as assert } from 'node:assert';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -18,7 +17,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || undefined,
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
-const ID = 'quadrilateral-jig';
+const ID = 'polygon-jig';
 let failures = 0;
 
 async function run(touch) {
@@ -130,7 +129,7 @@ async function run(touch) {
     assert.equal(await page.locator('canvas').count(), 1);
     assert.equal(await page.locator('iframe').count(), 0);
     let st = await state();
-    assert.equal(st.shape, 'quad');
+    assert.equal(st.sides, 4);
     assert.equal(st.family, 'quadrilateral');
     assert.equal(st.names, false, 'the name starts hidden');
     const cam = await camera();
@@ -189,10 +188,10 @@ async function run(touch) {
 
     // ── Triangle mode: three equal sides stays equilateral through a drag ──
     await press('resetJigs');
-    if ((await state()).shape !== 'tri') await press('triMode');
+    if ((await state()).sides !== 3) await press('sides3');
     await press('resetJigs');
     st = await state();
-    assert.equal(st.shape, 'tri');
+    assert.equal(st.sides, 3);
     await press('threeSidesJig');
     st = await state();
     assert.equal(st.family, 'equilateral triangle');
@@ -201,6 +200,20 @@ async function run(touch) {
     const L = sides(t).map(lenOf);
     assert.ok(Math.abs(L[0] - L[1]) < 1e-6 && Math.abs(L[1] - L[2]) < 1e-6, 'all three sides stay equal after a drag');
     await shot('4-equilateral');
+
+    // ── A regular octagon, both locks on, stays regular through a drag ──
+    await press('sides8');
+    await press('resetJigs');
+    await press('sidesEqualJig');
+    await press('anglesEqualJig');
+    st = await state();
+    assert.equal(st.family, 'regular octagon');
+    await by('2', 30, -25);
+    const o = P(await state());
+    const OL = sides(o).map(lenOf);
+    assert.ok(OL.every((l) => Math.abs(l - OL[0]) < 1e-6), 'all eight sides stay equal after a drag');
+    await shot('5-regular-octagon');
+    await press('sides3');
 
     // ── Keys from the source: N toggles the name ──
     const n0 = (await state()).names;
@@ -214,7 +227,7 @@ async function run(touch) {
     const kept = await state();
     await summon(false);
     const parked = await page.evaluate((id) => window.garden.parked(id), ID);
-    assert.equal(parked.shape, 'tri');
+    assert.equal(parked.sides, 3);
     await summon();
     st = await state();
     assert.equal(st.family, kept.family);

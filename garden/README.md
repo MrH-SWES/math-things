@@ -47,7 +47,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Ten Frame | [apps/ten-frame/index.html](../apps/ten-frame/index.html) | Fill and clear the frame |
 | Rekenrek | [apps/rekenrek/index.html](../apps/rekenrek/index.html) | Slide the beads |
 | Place Value Blocks | [apps/place-value-blocks-original/index.html](../apps/place-value-blocks-original/index.html) | Place, remove or tip blocks without leaving the shared room |
-| Quadrilateral Jig | [apps/quadrilateral-jig/index.html](../apps/quadrilateral-jig/index.html) | Drag a locked shape, test triangle constraints and use the labels-off quiz |
+| Polygon Jig | [apps/quadrilateral-jig/index.html](../apps/quadrilateral-jig/index.html), grown to 3–8 sides | Build an equilateral triangle, lock a kite, make a regular hexagon and drag it bigger, use the labels-off quiz |
 | Plates & Bags | [apps/plates-and-bags/index.html](../apps/plates-and-bags/index.html) | Deal counters onto plates, place sealed bags in whole groups and refuse an overflowing bag |
 | The Dial | [apps/the-dial/index.html](../apps/the-dial/index.html) | Drag the minute hand through a full turn, measure elapsed time and compare parts of an hour |
 | Addition Machine | [Shared machine](algorithm-machine.js) | Combine each column, fuse ten and carry into the next place, including 999 + 999 |
@@ -72,6 +72,18 @@ Up to three enamel bars lie behind the instrument, starting at zero. Drag a bar'
 
 `node garden/tests/measure-bench.mjs` checks the scale, the readings and the direct manipulation without a browser.
 
+### Building polygons
+
+The **Polygon Jig** (once the Quadrilateral Jig) is an enamel frame on an upright frosted board, 18 units by 10.4 at one unit = 10 cm. The grid is one unit and its lines cross at the middle of the board, which is the tool's origin and its anchor in the room. Six outlines choose the number of sides, a triangle to an octagon; **−** and **+** do the same from the keyboard. Each side count keeps its own frame and locks while you visit the others.
+
+- **Triangles** lock two or three equal sides or angles, one right angle or one obtuse angle.
+- **Quadrilaterals** lock one or two pairs of parallel sides, a kite's two pairs of equal neighbouring sides, all sides equal, or all right angles.
+- **Pentagons to octagons** lock all sides equal (equilateral), all angles equal (equiangular), or both, which makes the regular polygon. A regular frame turns and grows about its own middle as you drag a corner. An equiangular frame keeps every side's direction and stretches the sides. An equilateral frame keeps its sides equal and lets the angles go.
+
+The newest lock wins, the marks on the frame match the icons on the buttons, and a locked frame stops at the edge of the board. Random Shape deals a side count evenly, then a kind of that polygon, with the name hidden until the teacher shows it.
+
+`node garden/tests/polygon-jig.mjs` checks the solver and the tool without a browser; `node garden/tests/quadrilateral-jig-model.mjs` checks the triangle and quadrilateral locks.
+
 ### Working with groups
 
 In **Plates & Bags**, 12 ÷ 3 can mean sharing 12 among three plates or finding how many bags of three fit on the tray. Each picture keeps its own work. Finish both to compare them. A whole bag that would overfill the tray shakes and stays on the shelf.
@@ -87,7 +99,7 @@ For this snapshot the evidence is the Volume Space lineage in source, warm three
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Quadrilateral Jig, Fraction Bars, The Dial, Protractor, Pan Balance and Measure Bench are native Garden adaptations. The two machines share a new Garden module. Prime Altar remains parked outside the active catalog.
+- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Polygon Jig, Fraction Bars, The Dial, Protractor, Pan Balance and Measure Bench are native Garden adaptations. The two machines share a new Garden module. Prime Altar remains parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 
@@ -176,7 +188,8 @@ python3 garden/tests/audit.py
 node garden/tests/gestures.mjs
 node garden/tests/native.mjs
 node garden/tests/plates-bags.mjs
-node garden/tests/quadrilateral-jig.mjs
+node garden/tests/polygon-jig.mjs
+node garden/tests/quadrilateral-jig-model.mjs
 node garden/tests/altar.mjs
 node garden/tests/proofs.mjs test=line,wall
 node garden/tests/focus.mjs
@@ -195,7 +208,7 @@ node garden/tests/decimal-geometry.mjs
 node garden/tests/equivalent-fractions.mjs
 TOUCH=1 WIDTH=390 HEIGHT=844 node garden/tests/number-line.mjs
 node garden/tests/plates-and-bags.test.mjs
-node garden/tests/quadrilateral-jig.browser.mjs
+node garden/tests/polygon-jig.browser.mjs
 node garden/tests/the-dial.test.mjs
 node garden/tests/algorithm-machines.test.mjs
 node garden/tests/protractor-balance.mjs
