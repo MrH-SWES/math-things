@@ -23,6 +23,12 @@ export const ANCHORS = {
   'ten-frame': ['zero', 0],
   'rekenrek': ['zero', 0],
   'fraction-lab': ['zero'], // its own zero() export: the left end of the whole bar
+  'fraction-pieces': ['zero'], // its own zero() export: the left end of the first whole bar
+  'volume-space': ['zero', 0], // the first cube starts at x = 0, where the x line's 0 is
+  'exponent-understander': ['zero', 0],
+  'multiple-stacks': ['zero', 0], // the mat's first column starts at x = 0
+  'division-architect-3d': ['zero', 0], // the array's first cell starts at x = 0
+  'fraction-tabletop': ['zero', 0], // the first cube's tray: the cube sits at 0 to 1
   'the-dial': ['pivot', 0],
   'protractor': ['pivot', 0],
   'pan-balance': ['pivot', 0], // the fulcrum, at the midpoint

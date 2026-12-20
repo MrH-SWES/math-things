@@ -88,6 +88,9 @@ async function check(name, fn) {
 const loose = (el) => new Proxy(el, { get: (o, k) => (k in o || typeof k === 'symbol' ? o[k] : k === 'children' || k === 'childNodes' ? [] : k === 'querySelectorAll' || k === 'getElementsByTagName' ? () => [] : (...a) => loose(new El(String(k)))) });
 const plainCanvas = globalThis.document.createElement;
 globalThis.document.createElement = (tag) => (tag === 'canvas' ? plainCanvas(tag) : loose(new El(tag)));
+globalThis.getComputedStyle ??= () => loose(new El('style'));
+globalThis.innerWidth ??= 1000;
+globalThis.innerHeight ??= 800;
 const entry = (id) => catalog.find((e) => e.id === id);
 // Seat a tool as the Garden does: root on the floor, group (tilted if a board) centred inside it.
 async function seat(id, at, yaw = 0) {
@@ -167,10 +170,10 @@ await check('every stacking tool has an anchor of the right kind; machines and l
   for (const [name, ids] of sections) {
     for (const id of ids) {
       const t = { ...entry(id), api: {} };
-      const a = id === 'fraction-lab' ? ANCHORS[id] : anchorOf(t);
+      const a = ['fraction-lab', 'fraction-pieces'].includes(id) ? ANCHORS[id] : anchorOf(t);
       if (name === 'Machines' || id === 'zooming-number-line' || id === 'place-value-blocks-original') assert.equal(anchorOf(t), null, id + ' never stacks');
       else if (['the-dial', 'protractor', 'pan-balance', 'polygon-jig'].includes(id)) assert.equal(a.kind ?? a[0], 'pivot', id + ' is held at its centre');
-      else if (ANCHORS[id]) assert.equal(a.kind ?? a[0], 'zero', id + ' is held at its zero, front-left');
+      else assert.equal(a.kind ?? a[0], 'zero', id + ' is held at its zero, front-left ("zero is zero")');
     }
   }
 });
@@ -233,6 +236,18 @@ await check('a stack keeps its shape when its dock moves it, and one pad covers 
   const u = union([footprint(board), footprint(line)], board.root.rotation.z);
   const fb = footprint(board), fl = footprint(line);
   assert.ok(u.width >= 2 * fb.radius(fb.x) - 1e-9 && u.depth >= 2 * fb.radius(fb.y) + 2 * fl.radius(fl.y) - 1e-6, 'the pad holds both');
+});
+
+await check('every zero tool mounts, knows its zero, and lies in front of the number line 0 under 0', async () => {
+  for (const id of ['volume-space', 'exponent-understander', 'multiple-stacks', 'division-architect-3d', 'fraction-tabletop', 'fraction-pieces', 'fraction-lab', 'bar-model-3d', 'ten-frame', 'rekenrek']) {
+    const line = await seat('number-line', [0, 0], 0.2);
+    const t = await seat(id, [0, 0], 0.2);
+    const a = anchorOf(t);
+    assert.ok(a && a.kind === 'zero', id + ' has a zero');
+    const box = t.api.bounds();
+    assert.ok(a.point.x >= box.min.x - 1e-9 && a.point.x <= box.max.x + 1e-9, id + ': its zero is on the tool');
+    lined(t, line, 'back', id + ' behind the line');
+  }
 });
 
 await check('in the docks: a tool laid against a seated one shares its dock, moves with it, and leaves cleanly', async () => {

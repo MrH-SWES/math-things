@@ -748,6 +748,8 @@ export function mount(ctx) {
   updateWholeControls();
   announce();
   return {
+    // The left end of the whole bar: laid against a line, 0 meets 0.
+    zero: () => new V3(L.bars[0].x0, 0, 0),
     bounds: () => new THREE.Box3(new V3(L.bounds.x0, L.bounds.y0, -T - 0.12), new V3(L.bounds.x1, L.bounds.y1, 1.15)),
     save: () => ({
       ...state,
