@@ -14,6 +14,7 @@ const V3 = THREE.Vector3,
 const canvas = document.querySelector('canvas');
 const roomLabel = canvas.getAttribute('aria-label');
 const focusFrame = document.querySelector('#focus');
+const brand = document.querySelector('.garden-brand');
 const done = document.querySelector('#focusDone');
 const hint = document.querySelector('#hint'),
   picker = document.querySelector('#picker');
@@ -151,6 +152,7 @@ function enterFocus(tool) {
     focus = { tool, pose, previous, fit: true };
     document.body.dataset.focus = tool.id;
     focusFrame.hidden = false;
+    pinControls(tool, false);
     tool.host.setAttribute('focused', '');
     tool.host.hidden = false;
     select(tool);
@@ -174,6 +176,7 @@ function exitFocus() {
     delete document.body.dataset.focus;
     focusFrame.hidden = true;
     tool.host.removeAttribute('focused');
+    pinControls(tool, true);
     if (tool.record) tool.record.style.scale = '';
     for (const t of live()) t.root.visible = true;
     select(previous);
@@ -241,15 +244,12 @@ function makeControls(t, markup, css) {
     }
     const anchor = atFloor(centre.x, centre.y);
     if (!anchor) return;
-    const box = accessory.getBoundingClientRect();
     owner = {
       move: t,
       mode: 'move',
       id: e.pointerId,
       offset: { x: centre.x - e.clientX, y: centre.y - e.clientY },
       floorOffset: t.root.position.clone().sub(anchor),
-      gripOffset: { x: box.left - e.clientX, y: box.top - e.clientY },
-      gripPosition: { x: box.left, y: box.top },
     };
     host.setAttribute('moving', 'move');
     canvas.style.cursor = 'grabbing';
@@ -269,9 +269,11 @@ function makeControls(t, markup, css) {
     if (owner || e.button !== 0) return;
     const c = centreOf(t);
     const p = atFloor(e.clientX, e.clientY);
-    if (!p && !t.board) return;
+    // From the pinned panel the handle is far from the tool, so a sideways
+    // swipe turns it, as it always has for a standing board.
+    const swipe = t.board || t.panel.contains(turn);
+    if (!p && !swipe) return;
     docks.release(t);
-    const box = accessory.getBoundingClientRect();
     owner = {
       move: t,
       mode: 'turn',
@@ -279,10 +281,9 @@ function makeControls(t, markup, css) {
       centre: c,
       angle: p && Math.atan2(p.y - c.y, p.x - c.x),
       turnX: e.clientX,
+      swipe,
       raw: t.root.rotation.z,
       snap: startSnap(t.root.rotation.z),
-      gripOffset: { x: box.left - e.clientX, y: box.top - e.clientY },
-      gripPosition: { x: box.left, y: box.top },
       ring: turnRing(t, c),
     };
     host.setAttribute('moving', 'turn');
@@ -332,8 +333,20 @@ function makeControls(t, markup, css) {
     }
     (el.matches('.steppers,.dock,.typer,#equations') ? under : accessory).append(el);
   }
-  ui.append(accessory, under);
-  for (const el of [accessory, under, t.record]) if (el) sizes.observe(el);
+  // In the room every button for the selected tool sits in one panel, pinned
+  // top left, so menus never float over the work or each other. The written
+  // math (records, typed work) stays beside the tool. Focus keeps its layout.
+  const panel = (t.panel = document.createElement('div'));
+  panel.className = 'accessory panel';
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', t.name + ' controls');
+  t.toolbar = toolbar;
+  t.roomButtons = [seat, put];
+  t.underOrder = [...under.children];
+  t.menus = t.underOrder.filter((el) => el.matches('.steppers,.dock'));
+  ui.append(accessory, under, panel);
+  pinControls(t, true);
+  for (const el of [accessory, under, panel, t.record]) if (el) sizes.observe(el);
 
   for (const type of ['click', 'input', 'change', 'submit'])
     ui.addEventListener(type, () => {
@@ -342,6 +355,45 @@ function makeControls(t, markup, css) {
     });
   document.body.append(host);
   return ui;
+}
+
+// Room: toolbar and button menus live in the pinned panel. Focus: they go back
+// where focusLayout expects them, beside Done and along the bottom.
+function pinControls(t, on) {
+  // Dock and put away join move and turn as the panel's room buttons.
+  if (on) {
+    t.toolbar.append(...t.roomButtons);
+    t.panel.append(t.toolbar, ...t.menus);
+  } else {
+    t.toolbar.querySelector('.strip').append(...t.roomButtons);
+    t.accessory.prepend(t.toolbar);
+    t.under.append(...t.underOrder);
+  }
+}
+function placePanel(t) {
+  const el = t.panel;
+  if (!el.childElementCount) return;
+  const mark = brand.getBoundingClientRect(),
+    fin = finishBar.getBoundingClientRect();
+  const left = Math.max(6, mark.left - 6);
+  // Beside the room finish on wide screens; under it on phones, where the
+  // full width gives the buttons fewer rows.
+  let top = mark.bottom + 8,
+    max = fin.left - 12 - left;
+  const stacked = max < 520;
+  if (stacked) {
+    top = Math.max(top, fin.bottom + 8);
+    max = fin.right - left;
+  }
+  // Narrow: room buttons on the first row, the tool's own on full rows below.
+  el.toggleAttribute('stacked', stacked);
+  el.style.maxWidth = max + 'px';
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+  const w = el.offsetWidth,
+    h = el.offsetHeight;
+  const tall = Math.max(120, (obstacle(docks.bar).top - top) * 0.5);
+  el.style.scale = Math.min(1, max / (w || 1), tall / (h || 1));
 }
 
 // The groups are the persistence boundary. Parking retains the complete model,
@@ -528,6 +580,10 @@ function clearances(t) {
   host.setAttribute('active', '');
   const padding = (el) => (el.offsetHeight ? el.offsetHeight + 14 : 0);
   const space = { above: padding(accessory), below: padding(under), width: accessory.offsetWidth };
+  // The pinned panel takes its corner of the screen; keep the new tool out from under it.
+  placePanel(t);
+  const p = t.panel.getBoundingClientRect();
+  if (p.width) space.panel = { l: p.left, r: p.right, top: p.top, b: p.bottom, w: p.width, h: p.height };
   host.toggleAttribute('active', wasActive);
   host.hidden = hidden;
   return space;
@@ -585,10 +641,11 @@ function acceptsDock(dock, spec) {
 function frameSummon(t, dock) {
   // The wall opens where you can use it, not zoomed out to the roof.
   if (t.api.wall && t.api.find) return t.api.find();
-  const { above, below } = clearances(t);
+  const { above, below, panel } = clearances(t);
   const width = innerWidth, height = innerHeight;
   const pad = clamp(Math.min(width, height) * 0.09, 20, 72);
-  const top = Math.min(height * 0.26, Math.max(pad, above + 14));
+  // Leave the pinned control panel's corner free as well.
+  const top = Math.min(height * (panel ? 0.34 : 0.26), Math.max(pad, above + 14, (panel?.b ?? 0) + 10));
   const bottom = height - Math.min(height * 0.29, Math.max(pad, below + 22));
   const record = t.record?.offsetWidth || 0;
   const widthReserve = width > height && record ? Math.min(width * 0.24, record + 16) : 0;
@@ -699,42 +756,45 @@ function project(t) {
   // Projected labels are on the printed side only.
   t.host.toggleAttribute('back', !!t.tilt && t.ctx.eye().z < 0);
   t.api.project?.();
+  if (active === t) placePanel(t);
+  // Nothing the tool writes may cover the panel, Docks, the finish or the wordmark.
+  const fixed = [obstacle(docks.bar), obstacle(finishBar), obstacle(t.panel), { ...obstacle(brand), blocksInput: false }]
+    .filter((b) => b.b > b.top);
   for (const el of [t.accessory, t.under]) {
     const w = el.offsetWidth,
       h = el.offsetHeight;
     if (!w) continue;
     const s = Math.min(1, (innerWidth - 12) / w);
     const above = el === t.accessory;
-    if (above && owner?.move === t) {
-      el.style.left = owner.gripPosition.x + 'px';
-      el.style.top = owner.gripPosition.y + 'px';
-      continue;
-    }
+    const preferred = {
+      l: clamp(a.x - (w * s) / 2, 5, innerWidth - w * s - 5),
+      top: clamp(above ? a.top - 14 - h * s : a.b + 14, 6, innerHeight - h * s - 6),
+    };
+    const blocks = above ? fixed : [...fixed, obstacle(t.accessory)];
+    const covers = blocks.some(
+      (b) => preferred.l < b.r + 8 && b.l - 8 < preferred.l + w * s && preferred.top < b.b + 8 && b.top - 8 < preferred.top + h * s,
+    );
     let beside;
     // A neighbour's controls can otherwise land directly on the bead
     // when a wall is standing at the back of a narrow room.
     const avoidRail = above && live().some((o) => o !== t && o.out && o.api.wall && visible(rect(o)));
-    const bar = obstacle(docks.bar);
-    const blockedBelow = !above && a.b + 14 + h * s > bar.top;
-    if (blockedBelow || (above && (t.board || avoidRail || a.top < h * s + 20))) {
+    if (covers || (above && (t.board || avoidRail || a.top < h * s + 20))) {
       const others = live()
         .filter((o) => o !== t && o.out)
         .map((o) => rect(o));
-      others.push(bar, obstacle(finishBar));
-      // Projected rail locks can extend past a board's edges. Its
-      // floating toolbar must leave all of those buttons clickable.
+      others.push(...blocks);
+      // Projected rail locks can extend past a board's edges. The tool's
+      // records must leave all of those buttons clickable.
       if (t.board && active === t) {
         for (const pin of t.host.shadowRoot.querySelectorAll('.pin')) others.push(obstacle(pin));
       }
-      if (!above) others.push(obstacle(t.accessory));
-      beside = t.board || avoidRail || blockedBelow
-        ? boardSpace(a, w * s, h * s, others, above)
+      beside = t.board || avoidRail || covers
+        ? boardSpace(a, w * s, h * s, others, above, preferred)
         : sideSpace(a, w * s, h * s, others);
     }
     el.style.scale = s;
-    el.style.left = (beside ? beside.l : clamp(a.x - (w * s) / 2, 5, innerWidth - w * s - 5)) + 'px';
-    el.style.top =
-      (beside ? beside.top : clamp(above ? a.top - 14 - h * s : a.b + 14, 6, innerHeight - h * s - 6)) + 'px';
+    el.style.left = (beside ? beside.l : preferred.l) + 'px';
+    el.style.top = (beside ? beside.top : preferred.top) + 'px';
   }
   if (t.record && active === t) {
     const el = t.record,
@@ -745,7 +805,7 @@ function project(t) {
     el.style.maxHeight = (side ? innerHeight * 0.62 : Math.max(innerHeight * 0.2, innerHeight - below - 12)) + 'px';
     const h = el.offsetHeight;
     const recordX = side ? x : below > innerHeight ? innerWidth - w - 10 : a.x - w / 2;
-    const used = [docks.bar, finishBar, t.accessory, t.under].map(obstacle).filter((b) => b.b > b.top);
+    const used = [docks.bar, finishBar, t.panel, t.accessory, t.under].map(obstacle).filter((b) => b.b > b.top);
     const pos = boardSpace(a, w, h, used, false, {
       l: clamp(recordX, 8, innerWidth - w - 8), top: clamp(side ? a.y - h / 2 : below, 8, innerHeight - h - 8),
     });
@@ -1160,11 +1220,11 @@ function move(e) {
       if (owner.tool) {
         owner.tool.fire('pointermove', e);
       }
-      if (owner.move?.board && owner.mode === 'turn') {
-        // The toolbar of a standing board may sit just above its floor
-        // pivot, or above the horizon. A horizontal swipe gives the same
-        // turn wherever the handle had room to appear.
-        turnHand(owner, ((owner.turnX - e.clientX) * Math.PI) / 640);
+      if (owner.swipe && owner.mode === 'turn') {
+        // The handle sits in the pinned panel, often above the horizon. A
+        // horizontal swipe gives the same turn wherever it is; a phone
+        // reaches a half turn within its width.
+        turnHand(owner, ((owner.turnX - e.clientX) * Math.PI) / Math.min(640, Math.max(240, innerWidth * 0.75)));
         owner.turnX = e.clientX;
       } else if (owner.move && owner.mode === 'turn') {
         const pt = atFloor(e.clientX, e.clientY),
@@ -1182,8 +1242,6 @@ function move(e) {
         if (pt && pt.distanceTo(camera.position) < controls.getDistance() * 5) {
           pt.add(owner.floorOffset);
           owner.move.root.position.set(pt.x, pt.y, floor);
-          owner.gripPosition.x = e.clientX + owner.gripOffset.x;
-          owner.gripPosition.y = e.clientY + owner.gripOffset.y;
           invalidate();
         }
       }

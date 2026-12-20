@@ -528,3 +528,65 @@ select {
     flex-direction: row;
   }
 }
+
+/* Room: the selected tool's buttons share one panel, pinned top left under
+   the wordmark (garden.js places it). Wrapping rows keep it tidy on a phone. */
+.panel {
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid #fff9;
+  border-radius: 22px;
+  background: #f9f9f8b8;
+  box-shadow:
+    0 2px 6px #463f3214,
+    0 10px 27px #463f3210;
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+}
+.panel:empty,
+:host([focused]) .panel {
+  display: none;
+}
+.panel .toolbar {
+  align-items: flex-start;
+  max-width: 100%;
+}
+.panel .toolbar > :is(.seat-dock, .put-away) {
+  align-self: center;
+}
+.panel[stacked] .toolbar {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.panel[stacked] .toolbar .strip {
+  order: 1;
+  flex: 1 1 100%;
+}
+.panel[stacked] .toolbar > .seat-dock,
+.panel[stacked] .toolbar > .seat-dock[hidden] + .put-away {
+  margin-left: auto;
+}
+.panel .strip {
+  justify-content: flex-start;
+  min-width: 0;
+}
+.panel .tools,
+.panel .header-controls {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.panel .header-controls {
+  max-width: 100%;
+}
+.panel > .steppers,
+.panel > .dock {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.panel .strip,
+.panel > .steppers,
+.panel > .dock {
+  box-shadow: none;
+}

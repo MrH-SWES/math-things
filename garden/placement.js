@@ -59,6 +59,8 @@ export function place(t, others, { camera, controls, atFloor, rect, visible, spa
   // Only score the overlap on screen. Its floor footprint stays local.
   const projected = (tool, a) => tool.api.wall && a.top > 0 ? { ...a, top: 0, h: a.b } : a;
   const used = others.flatMap((o) => surfaces(o).map((s) => projected(o, rect(o, s)))).filter(visible);
+  // The selected tool's buttons sit in a panel pinned top left.
+  if (space.panel) used.push(space.panel);
   const occupied = others.flatMap((o) => surfaces(o).map((s) => footprint(o, s)));
   const shapes = surfaces(t);
   const { root } = t;

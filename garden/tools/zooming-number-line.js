@@ -177,7 +177,7 @@ export function mount(ctx) {
     .strip button svg:not([width]){width:23px;height:23px}
     #overview[aria-expanded=true]{background:white;box-shadow:0 1px 4px #30251b23}
     #overview[aria-expanded=false] svg:last-child,#overview[aria-expanded=true] svg:first-child{display:none}
-    :host([heights]:not([moving])) .accessory{
+    :host([heights]:not([moving])) .accessory:not(.panel){
       top:max(8px,env(safe-area-inset-top))!important;left:50%!important;translate:-50% 0;transform-origin:top center}
     #heights{position:fixed;bottom:calc(var(--garden-footer-clearance, 30px) + 60px);left:50%;transform:translateX(-50%);
       display:flex;gap:3px;padding:5px;border-radius:17px;border:1px solid #fff9;background:#f9f9f8e8;

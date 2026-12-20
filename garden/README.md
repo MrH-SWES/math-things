@@ -134,12 +134,19 @@ The [material bake](tests/bake-altar.mjs) renders isolated samples of the origin
 
 This is a workflow proof. A numeric target and a paged rack replace the standalone 12 × 12 selection screen and scrolling Dex. The heat, sheen, hinge timing, haptics and shatter effects are adaptations to the room tick and perspective. The original full-screen transitions and idle tutorial sequence are outside this proof. Very tall or wide constructions can extend beyond the current view or over a nearby tool. Use room zoom or the frame button. Check fine picking, haptics, text entry and sustained rendering on a real touchscreen.
 
+## The control panel
+
+The selected tool's buttons sit in one panel, pinned at the top left under the wordmark. The top row holds the room buttons: move, turn, dock and put away. The tool's own buttons fill the rows below, then any button tray such as The Dial's wedges or a number line's steppers. On a phone the panel takes the full width under the room finish and wraps into short rows. On a wider screen it sits beside the finish, usually in one row. Records and typed work stay beside the tool and are placed clear of the panel, Docks and the finish. A newly placed tool lands clear of the panel. Focus keeps its own layout, with the buttons beside Done.
+
+- **Move**: drag the square grip. The tool follows your finger by the same distance, from wherever the grip sits.
+- **Turn**: swipe the round grip left or right. A swipe across three quarters of a phone's width makes a half turn. Arrow keys still turn it in steps.
+
 ## Eight floor docks
 
 Press **Docks** at the bottom of the screen to show eight optional floor docks. The stations are 45° apart and face inward like a wraparound monitor setup. Each dock is a flush, machined brushed-aluminum plate set into the floor. It has a dark seam, a polished radiused edge and an engraved groove at the front. There are no plinths. You can still use other tools undocked.
 
 - **Launch from a dock** by tapping an empty pad and choosing a tool. It rises already snapped to that pad. Tap the tool to enter Focus, or tap the bare edge of its pad to select the room controls. Hiding the pads leaves Focus available on seated tools.
-- **Seat** a tool with the dock button in its toolbar (the first button in its strip, visible only while docks are on). It goes to the nearest free dock by translation and yaw. Press it again to leave. Dragging the move grip, turning, or putting a tool away also frees its seat. Hiding docks leaves seated and unseated tools where they are. Showing the docks again restores the same ring and seat assignments.
+- **Seat** a tool with the dock button in its control panel (beside put away on the top row, visible only while docks are on). It goes to the nearest free dock by translation and yaw. Press it again to leave. Dragging the move grip, turning, or putting a tool away also frees its seat. Hiding docks leaves seated and unseated tools where they are. Showing the docks again restores the same ring and seat assignments.
 - **Width sets spacing.** The ring widens until neighbouring pads clear each other. One Garden unit is one. Spacing only grows while tools stay seated and resets once no tool is seated. A tool enlarged in Focus can extend past its old pad on return. The room keeps its layout until another size or seating change.
 - **Turn the shared camera** with the **‹** and **›** buttons beside **Docks**. They go around the full circle in either direction, skipping empty docks. The camera keeps its distance and elevation. No tool moves and no math changes. Pan, pinch, twist, tilt, orbit, wheel and tool motion work as before.
 - The Zooming Number Line keeps its own wall and **Find bead** and is not offered a dock. Free-play Place Value Blocks is also undocked so loose blocks can sit anywhere. With a block size selected, tap bare floor to place one; drag bare floor to pan, or grab a placed block to move it.
