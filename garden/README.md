@@ -4,6 +4,8 @@ The Garden has 26 Math Things. Twenty-four can sit in the eight floor docks. Zoo
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
+The Garden is also the site's front door. `python3 pack.py` writes the same page twice: `Tool-Garden.html` here and `../index.html` at the site root, whose footer links to the app list at `apps/`. Repack after every Garden change so both stay in step.
+
 For the editable version, run this from the worktree root and visit [the local Garden](http://127.0.0.1:4193/).
 
 ```sh

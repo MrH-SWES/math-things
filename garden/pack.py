@@ -44,3 +44,6 @@ html = html.replace('<script type="module" src="./garden.js"></script>',
                     '<script type="module">import "garden/garden.js"</script>')
 html = html.replace('</body>', '<!--\n' + text('vendor/LICENSE') + '\n' + text('vendor/OFL.txt')+'\n-->\n</body>')
 (ROOT / 'Tool-Garden.html').write_text(html, encoding='utf-8')
+# The same page is the site's front door. From the site root the app list is apps/, not ../apps/.
+assert html.count('href="../apps/"') == 1
+(ROOT.parent / 'index.html').write_text(html.replace('href="../apps/"', 'href="apps/"'), encoding='utf-8')

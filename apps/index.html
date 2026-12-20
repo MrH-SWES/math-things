@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Math Things. | Math, in your hands.</title>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F5F5F7;
+      --surface: #FFFFFF;
+      --text-main: #1D1D1F;
+      --text-gray: #86868B;
+      --text-light: #AEAEB2;
+      --border: rgba(0,0,0,0.06);
+      --shadow-soft: 0 2px 12px rgba(0,0,0,0.05), 0 1px 3px rgba(0,0,0,0.04);
+      --shadow-hover: 0 8px 30px rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.06);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Teaching Table reads each card's --card-color; the menu itself colours cards by domain */
+      --millions:          #FF00FF;
+      --hundred-thousands: #6B3FA0;
+      --ten-thousands:     #FF7F00;
+      --thousands:         #4CBB17;
+      --hundreds:          #FFD700;
+      --tens:              #4169E1;
+      --ones:              #DC143C;
+      --tenths:            #64D2FF;
+      --hundredths:        #FF9F0A;
+      --thousandths:       #7B00FF;
+
+      --head-h: 132px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Lexend', sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── HEADER ── */
+    header {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 40px 32px 24px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 900; font-size: 2rem; letter-spacing: -0.04em; color: var(--text-main); }
+    .brand span { color: var(--text-gray); font-weight: 400; }
+    .tagline { margin-top: 6px; font-size: 0.9rem; color: var(--text-light); letter-spacing: 0.02em; }
+    .table-link {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 16px; border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-soft);
+      color: var(--text-main); text-decoration: none; font-weight: 700; font-size: 0.9rem;
+      transition: transform 0.25s var(--spring), box-shadow 0.25s var(--ease);
+    }
+    .header-links { display: flex; flex-wrap: wrap; gap: 10px; }
+    .table-link:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+    .table-link:focus-visible, .app-card:focus-visible, .more-link:focus-visible { outline: 3px solid #007AFF; outline-offset: 3px; }
+
+    /* ── MAP: domains across the top, grades down the side ──
+       The markup runs domain by domain (each heading, then its apps in teaching order), which is the
+       order Teaching Table reads it in; the grid places each cell under its domain and beside its grade. */
+    .map-wrap { max-width: 1440px; margin: 0 auto; padding: 0 32px 56px; }
+    .map {
+      display: grid;
+      grid-template-columns: 56px repeat(6, minmax(140px, 1fr));
+      grid-template-rows: auto repeat(var(--rows), auto);
+      column-gap: 12px;
+    }
+    .domain { display: contents; }
+    .section-heading {
+      grid-row: 1; grid-column: var(--col);
+      position: sticky; top: 0; z-index: 3;
+      background: var(--bg);
+      padding: 16px 2px 12px;
+      border-bottom: 3px solid var(--dom);
+    }
+    /* the header row's corner: a clear strip across the top whose label stays at the left edge */
+    .corner { grid-row: 1; grid-column: 1 / -1; position: sticky; top: 0; z-index: 4; pointer-events: none; }
+    .corner span {
+      position: sticky; left: 0;
+      display: flex; align-items: flex-end; width: 56px; height: 100%;
+      padding: 16px 2px 12px; background: var(--bg);
+      font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-light);
+    }
+    .section-heading h2 { font-size: 0.82rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; color: var(--text-main); }
+    .section-heading p { margin-top: 3px; font-size: 0.68rem; color: var(--text-gray); line-height: 1.3; }
+    .band {
+      grid-column: 1 / -1;
+      border-top: 1px solid rgba(0,0,0,0.07);
+      min-height: 64px;
+      background: var(--bg);
+    }
+    .band.alt { background: #FAFAFB; }
+    /* the grade stays at the left edge, over anything that scrolls beneath it */
+    .grade {
+      position: sticky; left: 0; z-index: 2;
+      display: block; width: 56px; height: 100%; padding: 14px 0 0 2px;
+      background: inherit;
+      font-size: 1.15rem; font-weight: 900; letter-spacing: -0.03em; color: var(--text-gray);
+    }
+    .cell { grid-column: var(--col); display: flex; flex-direction: column; gap: 8px; padding: 12px 0; position: relative; z-index: 1; }
+
+    /* ── APP CARD ── */
+    .app-card {
+      display: block;
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 12px 12px 12px 14px;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: var(--shadow-soft);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--dom);
+      transition: transform 0.25s var(--spring), box-shadow 0.25s var(--ease);
+    }
+    .app-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+    .app-card:active { transform: scale(0.98); }
+    .app-name { display: block; font-size: 0.92rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+
+    /* ── FOOTER ── */
+    footer {
+      max-width: 1440px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 20px 32px 32px;
+      font-size: 0.75rem; color: var(--text-light);
+      border-top: 1px solid var(--border);
+    }
+    .more-link { color: var(--text-gray); font-weight: 700; text-decoration: none; }
+    .more-link:hover { color: var(--text-main); }
+
+    /* On narrower screens the map scrolls inside its own window, so the domains and grades stay in view. */
+    @media (max-width: 1000px) {
+      header { padding: 28px 16px 16px; }
+      .brand { font-size: 1.5rem; }
+      .map-wrap { padding: 0; overflow: auto; height: calc(100dvh - var(--head-h)); overscroll-behavior: contain; }
+      .map { grid-template-columns: 64px repeat(6, minmax(140px, 1fr)); padding-right: 16px; }
+      .corner span, .grade { width: 64px; padding-left: 16px; }
+      footer { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <div class="brand">Math Things.<span> | Math, in your hands.</span></div>
+      <div class="tagline">Digital manipulatives, by domain, in the order they come up in class.</div>
+    </div>
+    <nav class="header-links" aria-label="Rooms">
+      <a class="table-link" href="../">Tool Garden</a>
+      <a class="table-link" href="teaching-table/">Teaching Table</a>
+    </nav>
+  </header>
+
+  <main class="map-wrap" aria-label="Math Things by domain and grade">
+  <!-- Each domain is a heading followed by its apps, grade by grade, in the order lessons reach them.
+       To move an app, move its <a> line into another cell (style="grid-row" is the grade row: 2 = K, 3 = grade 1, …).
+       Teaching Table reads this page: it shelves apps under each <h2>, and each card's --card-color tints its button there. -->
+  <div class="map" style="--rows: 8">
+    <div class="corner" aria-hidden="true"><span>Grade</span></div>
+    <div class="band" style="grid-row: 2"><span class="grade">K</span></div>
+    <div class="band alt" style="grid-row: 3"><span class="grade">1</span></div>
+    <div class="band" style="grid-row: 4"><span class="grade">2</span></div>
+    <div class="band alt" style="grid-row: 5"><span class="grade">3</span></div>
+    <div class="band" style="grid-row: 6"><span class="grade">4</span></div>
+    <div class="band alt" style="grid-row: 7"><span class="grade">5</span></div>
+    <div class="band" style="grid-row: 8"><span class="grade">6</span></div>
+    <div class="band alt" style="grid-row: 9"><span class="grade">7</span></div>
+
+    <section class="domain" style="--col: 2; --dom: #FF9F0A;" aria-label="Counting &amp; Cardinality">
+      <div class="section-heading"><h2>Counting &amp; Cardinality</h2></div>
+      <div class="cell" style="grid-row: 2" aria-label="Grade K">
+        <a class="app-card" href="cardinality-table/" style="--card-color: var(--ones);"><span class="app-name">Cardinality Table</span></a>
+        <a class="app-card" href="ten-frame/" style="--card-color: var(--ones);"><span class="app-name">Ten Frame</span></a>
+        <a class="app-card" href="spinner-dice/" style="--card-color: var(--ones);"><span class="app-name">Spinner &amp; Dice</span></a>
+        <a class="app-card" href="rekenrek/" style="--card-color: var(--tens);"><span class="app-name">Rekenrek</span></a>
+        <a class="app-card" href="hundred-chart/" style="--card-color: var(--hundredths);"><span class="app-name">Hundred Chart</span></a>
+      </div>
+    </section>
+
+    <section class="domain" style="--col: 3; --dom: #FF375F;" aria-label="Operations &amp; Algebraic Thinking">
+      <div class="section-heading"><h2>Operations &amp; Algebraic Thinking</h2><p>then Expressions &amp; Equations</p></div>
+      <div class="cell" style="grid-row: 2" aria-label="Grade K">
+        <a class="app-card" href="number-bond/" style="--card-color: var(--thousands);"><span class="app-name">Number Bond</span></a>
+      </div>
+      <div class="cell" style="grid-row: 3" aria-label="Grade 1">
+        <a class="app-card" href="frog-number-line/" style="--card-color: var(--thousands);"><span class="app-name">Frog Number Line</span></a>
+        <a class="app-card" href="bar-model/" style="--card-color: var(--tens);"><span class="app-name">Bar Model</span></a>
+        <a class="app-card" href="bar-model-3d/" style="--card-color: var(--tens);"><span class="app-name">Bar Model 3D</span></a>
+        <a class="app-card" href="balance-scale/" style="--card-color: var(--tens);"><span class="app-name">Balance Scale</span></a>
+        <a class="app-card" href="facts-table/" style="--card-color: var(--hundreds);"><span class="app-name">Facts Table</span></a>
+      </div>
+      <div class="cell" style="grid-row: 4" aria-label="Grade 2">
+        <a class="app-card" href="pair-sorter/" style="--card-color: var(--ten-thousands);"><span class="app-name">Pair Sorter</span></a>
+        <a class="app-card" href="array-builder/" style="--card-color: var(--hundreds);"><span class="app-name">Array Builder</span></a>
+      </div>
+      <div class="cell" style="grid-row: 5" aria-label="Grade 3">
+        <a class="app-card" href="counters-and-cups/" style="--card-color: var(--ones);"><span class="app-name">Counters &amp; Cups</span></a>
+        <a class="app-card" href="plates-and-bags/" style="--card-color: var(--ones);"><span class="app-name">Plates &amp; Bags</span></a>
+        <a class="app-card" href="array-architect/" style="--card-color: var(--ten-thousands);"><span class="app-name">Array Architect</span></a>
+        <a class="app-card" href="array-architect-3d/" style="--card-color: var(--ten-thousands);"><span class="app-name">Array Architect 3D</span></a>
+        <a class="app-card" href="division-architect/" style="--card-color: var(--hundredths);"><span class="app-name">Division Architect</span></a>
+        <a class="app-card" href="division-architect-3d/" style="--card-color: var(--hundredths);"><span class="app-name">Division Architect 3D</span></a>
+        <a class="app-card" href="missing-side-rectangle/" style="--card-color: var(--hundred-thousands);"><span class="app-name">Missing Side Rectangle</span></a>
+      </div>
+      <div class="cell" style="grid-row: 6" aria-label="Grade 4">
+        <a class="app-card" href="multiple-stacks/" style="--card-color: var(--hundredths);"><span class="app-name">Multiple Stacks</span></a>
+        <a class="app-card" href="prime-altar/" style="--card-color: var(--thousandths);"><span class="app-name">Prime Altar</span></a>
+        <a class="app-card" title="Playable preview: rooms 6, 13, and 120" href="prime-altar-preview/" style="--card-color: var(--thousandths);"><span class="app-name">Prime Altar Preview</span></a>
+      </div>
+      <div class="cell" style="grid-row: 8" aria-label="Grade 6">
+        <a class="app-card" href="algebra-tiles/" style="--card-color: var(--thousands);"><span class="app-name">Algebra Tiles</span></a>
+        <a class="app-card" href="inequalities/" style="--card-color: var(--tens);"><span class="app-name">Inequalities</span></a>
+      </div>
+    </section>
+
+    <section class="domain" style="--col: 4; --dom: #0A84FF;" aria-label="Number &amp; Operations in Base Ten">
+      <div class="section-heading"><h2>Number &amp; Operations in Base Ten</h2><p>then The Number System</p></div>
+      <div class="cell" style="grid-row: 3" aria-label="Grade 1">
+        <a class="app-card" href="number-line/" style="--card-color: var(--tenths);"><span class="app-name">Number Line</span></a>
+        <a class="app-card" href="place-value-blocks/" style="--card-color: var(--hundreds);"><span class="app-name">Place Value Blocks</span></a>
+      </div>
+      <div class="cell" style="grid-row: 4" aria-label="Grade 2">
+        <a class="app-card" href="place-value-cards/" style="--card-color: var(--ten-thousands);"><span class="app-name">Place Value Cards</span></a>
+        <a class="app-card" href="zooming-number-line/" style="--card-color: var(--hundredths);"><span class="app-name">Zooming Number Line</span></a>
+      </div>
+      <div class="cell" style="grid-row: 5" aria-label="Grade 3">
+        <a class="app-card" href="rounding-blocks/" style="--card-color: var(--hundreds);"><span class="app-name">Rounding Blocks</span></a>
+      </div>
+      <div class="cell" style="grid-row: 6" aria-label="Grade 4">
+        <a class="app-card" href="line-up-the-ones/" style="--card-color: var(--ones);"><span class="app-name">Line Up the Ones</span></a>
+        <a class="app-card" href="multiplication-machine/" style="--card-color: var(--thousands);"><span class="app-name">Multiplication Machine</span></a>
+        <a class="app-card" href="area-excavator/" style="--card-color: var(--thousands);"><span class="app-name">Area Excavator</span></a>
+        <a class="app-card" href="fair-share/" style="--card-color: var(--hundreds);"><span class="app-name">Fair Share</span></a>
+                <a class="app-card" href="fair-share-estimate/" style="--card-color: var(--thousands, #4CBB17);"><span class="app-name">Fair Share Estimate (prototype)</span></a>
+        <a class="app-card" href="partial-quotients/" style="--card-color: var(--tens);"><span class="app-name">Partial Quotients</span></a>
+      </div>
+      <div class="cell" style="grid-row: 7" aria-label="Grade 5">
+        <a class="app-card" href="decimal-order/" style="--card-color: var(--tenths);"><span class="app-name">Decimal Order</span></a>
+      </div>
+      <div class="cell" style="grid-row: 8" aria-label="Grade 6">
+        <a class="app-card" href="long-division-buddy/" style="--card-color: var(--tens);"><span class="app-name">Long Division Buddy</span></a>
+      </div>
+    </section>
+
+    <section class="domain" style="--col: 5; --dom: #30D158;" aria-label="Number &amp; Operations — Fractions">
+      <div class="section-heading"><h2>Number &amp; Operations — Fractions</h2><p>then Ratios &amp; Proportional Relationships</p></div>
+      <div class="cell" style="grid-row: 5" aria-label="Grade 3">
+        <a class="app-card" href="fraction-pieces/" style="--card-color: var(--ones);"><span class="app-name">Fraction Pieces</span></a>
+        <a class="app-card" href="fraction-lab/" style="--card-color: var(--thousands);"><span class="app-name">Fraction Lab</span></a>
+        <a class="app-card" href="fraction-number-line/" style="--card-color: var(--hundredths);"><span class="app-name">Fraction &amp; Decimal Number Line</span></a>
+        <a class="app-card" href="lego-fractions/" style="--card-color: var(--ones);"><span class="app-name">Lego Fractions</span></a>
+      </div>
+      <div class="cell" style="grid-row: 6" aria-label="Grade 4">
+        <a class="app-card" href="equivalent-fractions/" style="--card-color: var(--tens);"><span class="app-name">Equivalent Fractions</span></a>
+        <a class="app-card" href="decimal-grid/" style="--card-color: var(--tenths);"><span class="app-name">Decimal Grid</span></a>
+      </div>
+      <div class="cell" style="grid-row: 7" aria-label="Grade 5">
+        <a class="app-card" href="division-machine/" style="--card-color: var(--hundredths);"><span class="app-name">Division Machine</span></a>
+        <a class="app-card" href="fraction-tabletop/" style="--card-color: var(--tenths);"><span class="app-name">Fraction &amp; Decimal Tabletop</span></a>
+        <a class="app-card" href="area-model/" style="--card-color: var(--tenths);"><span class="app-name">Area Model</span></a>
+      </div>
+      <div class="cell" style="grid-row: 8" aria-label="Grade 6">
+        <a class="app-card" href="double-number-line/" style="--card-color: var(--tens);"><span class="app-name">Double Number Line</span></a>
+      </div>
+    </section>
+
+    <section class="domain" style="--col: 6; --dom: #BF5AF2;" aria-label="Measurement &amp; Data">
+      <div class="section-heading"><h2>Measurement &amp; Data</h2><p>then Statistics &amp; Probability</p></div>
+      <div class="cell" style="grid-row: 2" aria-label="Grade K">
+        <a class="app-card" href="color-sorter/" style="--card-color: var(--thousands);"><span class="app-name">Color Sorter</span></a>
+      </div>
+      <div class="cell" style="grid-row: 3" aria-label="Grade 1">
+        <a class="app-card" href="measure-bench/" style="--card-color: var(--ten-thousands);"><span class="app-name">Measure Bench</span></a>
+        <a class="app-card" href="the-dial/" style="--card-color: var(--hundred-thousands);"><span class="app-name">The Dial</span></a>
+        <a class="app-card" href="graph-builder/" style="--card-color: var(--tens);"><span class="app-name">Graph Builder</span></a>
+      </div>
+      <div class="cell" style="grid-row: 4" aria-label="Grade 2">
+        <a class="app-card" href="money/" style="--card-color: var(--thousands);"><span class="app-name">Money</span></a>
+        <a class="app-card" href="line-plot/" style="--card-color: var(--ones);"><span class="app-name">Line Plot</span></a>
+      </div>
+      <div class="cell" style="grid-row: 5" aria-label="Grade 3">
+        <a class="app-card" href="liquid-volume/" style="--card-color: var(--tenths);"><span class="app-name">Liquid Volume</span></a>
+        <a class="app-card" href="pan-balance/" style="--card-color: var(--hundreds);"><span class="app-name">Pan Balance</span></a>
+        <a class="app-card" href="dimensional-builder/" style="--card-color: var(--ones);"><span class="app-name">Dimensional Builder</span></a>
+      </div>
+      <div class="cell" style="grid-row: 6" aria-label="Grade 4">
+        <a class="app-card" href="protractor/" style="--card-color: var(--tens);"><span class="app-name">Protractor</span></a>
+      </div>
+      <div class="cell" style="grid-row: 7" aria-label="Grade 5">
+        <a class="app-card" href="volume-space/" style="--card-color: var(--thousands);"><span class="app-name">Volume Space</span></a>
+        <a class="app-card" href="exponent-understander/" style="--card-color: var(--tens);"><span class="app-name">Exponent Understander</span></a>
+      </div>
+      <div class="cell" style="grid-row: 9" aria-label="Grade 7">
+        <a class="app-card" href="chance-lab/" style="--card-color: var(--ones);"><span class="app-name">Chance Lab</span></a>
+      </div>
+    </section>
+
+    <section class="domain" style="--col: 7; --dom: #5E5CE6;" aria-label="Geometry">
+      <div class="section-heading"><h2>Geometry</h2></div>
+      <div class="cell" style="grid-row: 2" aria-label="Grade K">
+        <a class="app-card" href="solids/" style="--card-color: var(--thousands);"><span class="app-name">Solids</span></a>
+        <a class="app-card" href="pattern-blocks/" style="--card-color: var(--hundreds);"><span class="app-name">Pattern Blocks</span></a>
+        <a class="app-card" href="geoboard/" style="--card-color: var(--ten-thousands);"><span class="app-name">Geoboard</span></a>
+      </div>
+      <div class="cell" style="grid-row: 6" aria-label="Grade 4">
+        <a class="app-card" href="geo-lab/" style="--card-color: var(--hundred-thousands);"><span class="app-name">Geo Lab</span></a>
+        <a class="app-card" href="symmetry-fold/" style="--card-color: var(--tens);"><span class="app-name">Symmetry Fold</span></a>
+      </div>
+      <div class="cell" style="grid-row: 7" aria-label="Grade 5">
+        <a class="app-card" href="coordinate-grid/" style="--card-color: var(--ones);"><span class="app-name">Coordinate Grid</span></a>
+        <a class="app-card" href="quadrilateral-jig/" style="--card-color: var(--hundreds);"><span class="app-name">Quadrilateral Jig</span></a>
+      </div>
+      <div class="cell" style="grid-row: 8" aria-label="Grade 6">
+        <a class="app-card" href="nets/" style="--card-color: var(--hundredths);"><span class="app-name">Nets</span></a>
+      </div>
+      <div class="cell" style="grid-row: 9" aria-label="Grade 7">
+        <a class="app-card" href="circles/" style="--card-color: var(--hundredths);"><span class="app-name">Circles</span></a>
+        <a class="app-card" href="crossing-lines/" style="--card-color: var(--tens);"><span class="app-name">Crossing Lines</span></a>
+        <a class="app-card" href="slicing-solids/" style="--card-color: var(--ones);"><span class="app-name">Slicing Solids</span></a>
+      </div>
+    </section>
+  </div>
+  </main>
+
+  <footer>
+    <span>Math Things. | Math, in your hands.</span>
+    <a class="more-link" href="../more.html">More Math Things →</a>
+  </footer>
+  <script>
+    // the narrow-screen map window fills what the header leaves
+    const fit = () => document.documentElement.style.setProperty('--head-h', document.querySelector('header').offsetHeight + 'px');
+    addEventListener('resize', fit); fit();
+  </script>
+</body>
+</html>

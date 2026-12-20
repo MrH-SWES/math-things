@@ -1596,8 +1596,8 @@ lib.el.addEventListener('click',e=>{if(e.target===lib.el)closeLibrary()});
 $('openBook').onclick=openLibrary;
 
 // ── MATH THINGS ──
-// The shelf reads the home page, so new Math Things appear here as soon as they ship.
-const HOME=new URL('../../',location.href);
+// The shelf reads the app list (apps/index.html), so new Math Things appear here as soon as they ship.
+const HOME=new URL('../',location.href);
 let shelfBuilt=false,lastTap={x:innerWidth*.55,y:innerHeight*.3};
 table.addEventListener('pointerdown',e=>{lastTap={x:e.clientX,y:e.clientY}},true);
 async function buildShelf(){

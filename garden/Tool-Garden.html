@@ -58,6 +58,19 @@ body {
   font-size: clamp(11px, 0.78vw, 14px);
   color: #595550;
 }
+.garden-tagline a {
+  pointer-events: auto;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 2px;
+  padding: 6px 2px;
+}
+.garden-tagline a:focus-visible {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 canvas {
   outline: none;
   display: block;
@@ -412,7 +425,7 @@ body[data-focus] [data-tool]:not([focused]) { display: none; }
 <section id="picker" role="dialog" aria-label="Math Things" hidden></section>
 <div id="notice" role="status"></div>
 </main>
-<footer class="garden-tagline">Math, in your hands.</footer>
+<footer class="garden-tagline">Math, in your hands. · <a href="../apps/">All Math Things</a></footer>
 <!--
 The MIT License
 
