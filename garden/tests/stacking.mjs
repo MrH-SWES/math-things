@@ -172,7 +172,7 @@ await check('every stacking tool has an anchor of the right kind; machines and l
       const t = { ...entry(id), api: {} };
       const a = ['fraction-lab', 'fraction-pieces'].includes(id) ? ANCHORS[id] : anchorOf(t);
       if (name === 'Machines' || id === 'zooming-number-line' || id === 'place-value-blocks-original') assert.equal(anchorOf(t), null, id + ' never stacks');
-      else if (['the-dial', 'protractor', 'pan-balance', 'polygon-jig', 'fraction-pieces', 'number-bond'].includes(id)) assert.equal(a.kind ?? a[0], 'pivot', id + ' is held at its centre');
+      else if (['the-dial', 'protractor', 'pan-balance', 'polygon-jig', 'fraction-pieces', 'number-bond', 'liquid-volume'].includes(id)) assert.equal(a.kind ?? a[0], 'pivot', id + ' is held at its centre');
       else assert.equal(a.kind ?? a[0], 'zero', id + ' is held at its zero, front-left ("zero is zero")');
     }
   }
@@ -228,6 +228,15 @@ await check('Hundred Chart is held at its zero: the Number Line in front, 7 unde
   const frame = await seat('ten-frame', [0, 0], 0);
   const chart2 = await seat('hundred-chart', [0, 0], 0);
   lined(chart2, frame, 'back', 'chart behind the ten frame');
+});
+
+await check('Liquid Volume is held at the middle of its counter: the Pan Balance behind it, centre on centre', async () => {
+  const set = await seat('liquid-volume', [0, 0], 0.2);
+  const bal = await seat('pan-balance', [0, 0], 0.2);
+  lined(bal, set, 'back', 'balance behind the containers');
+  const line = await seat('number-line', [0, 0], 0);
+  const set2 = await seat('liquid-volume', [0, 0], 0);
+  lined(set2, line, 'back', 'containers behind the line, the counter\'s middle over 0');
 });
 
 await check('Fraction Pieces is circles only and is held at the middle of its circles (Dec 20)', async () => {

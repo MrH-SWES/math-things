@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 29 Math Things. Twenty-seven can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 30 Math Things. Twenty-eight can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -63,6 +63,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Protractor | [apps/protractor/index.html](../apps/protractor/index.html), redesigned | Turn the white arm to 40, add the brass arm at 70, read 40° + 30° = 70°, switch arms to rays |
 | Pan Balance | [apps/pan-balance/index.html](../apps/pan-balance/index.html) | Balance the apple with 100 + 50 + 20 + 10 g of brass, and the liter bottle with 1 kg; move pieces between pans and back to the tray |
 | Measure Bench | [apps/measure-bench/index.html](../apps/measure-bench/index.html), with real instruments | Stretch bar A to 6 in on the ruler, turn the ruler to read it in centimetres, put the meter stick behind a yardstick, pull the tape out past a metre, measure bar A in paper clips |
+| Liquid Volume | [apps/liquid-volume/index.html](../apps/liquid-volume/index.html), with real-size glass for i-Ready grade 3 | Fill the liter measure at the faucet and pour it into the fish tank eight times (8 × 1 L = 8 L); fill the vase, jar and bowl and empty them into the 6-liter jug (2 L + 2 L + 2 L = 6 L) |
 
 ### Measuring angles and mass
 
@@ -71,6 +72,18 @@ The **Protractor** is bead metal: a scale band one sixth of its radius wide, a b
 The **Pan Balance** keeps the standalone app's brass set (1 g to 1 kg, sheet weights below 10 g, knobbed cylinders above) and its five things to weigh, whose masses are never shown. Every piece is real size at one unit = 10 cm: the brass is solid brass, and the water bottle holds exactly one liter (one unit cube) of water, so it weighs exactly 1 kg. Each piece has an invisible pad a fingertip wide, so the smallest sheets are still easy to pick up. Drag a piece from the tray onto a pan, between pans, or back to the tray. A tap puts a thing to weigh on the left and brass on the right. The record reads only the brass on each pan. Pieces fill a pan's floor in rows, then a layer on top; a pan is full at 14 pieces or when a pile would reach its hangers.
 
 `node garden/tests/protractor-balance.mjs` checks both models and their direct manipulation without a browser.
+
+### Measuring liquid volume
+
+**Liquid Volume** is a counter with a steel sink, a faucet and eight glass containers, every one its real size at one unit = 10 cm, so a unit cube holds one liter. The **liter measure** is that cube in glass: 10 cm inside every way, full at its brim, with a line every 100 mL and 1 L printed at the top. The **water bottle** is the Pan Balance's bottle, a liter that weighs a kilogram. The rest hold what their shapes say and are not marked: a 300 mL mug, a tall vase, a square jar and a wide bowl that each hold 2 liters, and a fish tank 40 cm long that holds 8. The **6-liter jug** widens toward the top, so its liter lines, numbered 1 to 6, crowd together as they rise, as on a real jug.
+
+The set follows i-Ready's grade 3 Lesson 28, Liquid Volume (3.MD.A.2), which works in whole liters with a 1-liter measuring container: see one liter in containers of different shapes, estimate the tank from how much of it one liter fills (an eighth), then check liter by liter, and fill three unmarked 2-liter containers before emptying them into a marked 6-liter one. The original app's spoons and 250 mL cup are grade 4 milliliters and stay in the original.
+
+- **Fill**: tap a container to set it in the sink (tap again to put it back). Tap the faucet's lever to fill it to the brim, or hold the lever to run water. The fish tank is too big for the sink.
+- **Pour**: drag a container and hold it still over another's mouth. It leans and pours from its lip until it is empty or the other is full; carried past on the way, it spills nothing. Over the empty sink it pours down the drain. Let go on bare counter to leave it there; let go on another container and it goes back.
+- **Record**: the eye floats each container's amount over it and writes what went into the container last poured into, since it was last empty: 1 L + 1 L + 1 L = 3 L, 8 × 1 L = 8 L once there are many equal pours, 6 L − 2 L = 4 L. Refilling at the faucet doesn't take the record away from a container that still holds water.
+
+Arrow keys choose a container and **Shift** with them chooses where it pours; **P** pours, **D** pours it down the drain, **Enter** puts it in the sink or back, **F** runs the faucet. The set stacks at the middle of its counter, like the Pan Balance. `node garden/tests/liquid-volume.mjs` checks every capacity, the liter-by-liter tank, the 6-liter jug and the direct manipulation without a browser. The original app stays at `apps/liquid-volume/`.
 
 ### Measuring length
 
@@ -136,7 +149,7 @@ For this snapshot the evidence is the Volume Space lineage in source, warm three
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek, Number Bond, Hundred Chart, Plates & Bags, Place Value Blocks, Polygon Jig, Fraction Bars, The Dial, Protractor, Pan Balance and Measure Bench are native Garden adaptations. The Addition and Subtraction Machines share a new Garden module; the Multiplication Machine has its own, with the same pieces, glass and pucks. Prime Altar remains parked outside the active catalog.
+- Number Line, Ten Frame, Rekenrek, Number Bond, Hundred Chart, Plates & Bags, Place Value Blocks, Polygon Jig, Fraction Bars, The Dial, Protractor, Pan Balance, Measure Bench and Liquid Volume are native Garden adaptations. The Addition and Subtraction Machines share a new Garden module; the Multiplication Machine has its own, with the same pieces, glass and pucks. Prime Altar remains parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 

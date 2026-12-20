@@ -176,6 +176,12 @@ async function run(width, height, touch) {
         await hit(targets.n34);
         assert.deepEqual((await tool(id)).state.marks, [[34, ['teal'], false]]);
         break;
+      case 'liquid-volume':
+        await hit(targets.liter);
+        assert.equal((await tool(id)).state.sink, 'liter');
+        await hit((await tool(id)).targets.lever);
+        assert.equal((await tool(id)).state.vessels.liter, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
