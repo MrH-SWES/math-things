@@ -24,6 +24,18 @@ const DEAD_SLIDE = 0.15; // 1.5 cm of hand travel
 const TELEPORT_MIN_MS = 150;
 const REACH = 80; // 8 m: the farthest floor you can walk to in one step
 const SNAP_TURN = Math.PI / 6;
+// Zoom: you grow or shrink against the room. 0.05 = you are 8 cm tall,
+// 20 = 32 m tall. True size pulls you in when you pass near it.
+export const ZOOM_MIN = 0.05;
+export const ZOOM_MAX = 20;
+const ZOOM_SNAP = Math.log(1.08);
+// The size of the room as you see it, said plainly.
+export function zoomWords(k) {
+  if (Math.abs(k - 1) < 1e-9) return 'True size';
+  const f = k < 1 ? 1 / k : k;
+  const n = f < 10 ? String(Math.round(f * 10) / 10) : String(Math.round(f));
+  return k < 1 ? `Everything ${n}× bigger` : `Everything ${n}× smaller`;
+}
 
 const Z = new V3(0, 0, 1);
 const qUp = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2); // WebXR Y-up -> Garden Z-up
@@ -188,6 +200,19 @@ export function createXR(env) {
     const p = rig.position.clone().sub(head.p).applyAxisAngle(Z, delta).add(head.p);
     setRig(p.x, p.y, rigYaw + delta); // your head stays put; the room turns about it
   }
+  let zoom = 1; // you, relative to true size
+  function setZoom(k, pivot = head.p) {
+    k = THREE.MathUtils.clamp(k, ZOOM_MIN, ZOOM_MAX);
+    // Keep the pivot's spot on the floor where it is; your feet stay on the floor.
+    const local = rig.worldToLocal(pivot.clone());
+    rig.scale.setScalar(SCALE * k);
+    rig.updateMatrixWorld(true);
+    const after = rig.localToWorld(local);
+    setRig(rig.position.x + pivot.x - after.x, rig.position.y + pivot.y - after.y, rigYaw);
+    zoom = k;
+    eyes.far = Math.max(500, 600 / k);
+    showZoom();
+  }
   function walkTo(to) {
     setRig(rig.position.x + to.x - head.p.x, rig.position.y + to.y - head.p.y, rigYaw);
     head.p.x = to.x;
@@ -279,7 +304,8 @@ export function createXR(env) {
     CELL_H = 290,
     HEAD = 150,
     PAD = 28;
-  const entries = [...env.catalog, { id: 'leave', name: 'Leave VR' }];
+  const entries = [...env.catalog, { id: 'truesize', name: 'True size' }, { id: 'leave', name: 'Leave VR' }];
+  const special = (id) => id === 'leave' || id === 'truesize';
   const rows = Math.ceil(entries.length / COLS);
   const shelf = label('', COLS * CELL_W + 2 * PAD, HEAD + rows * CELL_H + PAD, () => {});
   const shelfWidth = 14; // 1.4 m
@@ -323,11 +349,11 @@ export function createXR(env) {
     const out = new Set(env.live().filter((t) => t.out).map((t) => t.id));
     entries.forEach((entry, k) => {
       const { x, y, w, h } = cellRect(k);
-      g.fillStyle = entry.id === 'leave' ? '#2b2d31' : '#ffffff';
+      g.fillStyle = special(entry.id) ? '#2b2d31' : '#ffffff';
       g.beginPath();
       g.roundRect(x + 8, y + 8, w - 16, h - 16, 26);
       g.fill();
-      if (entry.id !== 'leave') {
+      if (!special(entry.id)) {
         const img = env.thumbnail(entry.id);
         if (img?.complete && img.naturalWidth) {
           const s = Math.min((w - 40) / img.naturalWidth, 170 / img.naturalHeight);
@@ -336,10 +362,14 @@ export function createXR(env) {
           g.drawImage(img, x + (w - iw) / 2, y + 24 + (170 - ih) / 2, iw, ih);
         } else if (img) img.addEventListener('load', () => menu.visible && paintShelf(), { once: true });
       }
-      g.fillStyle = entry.id === 'leave' ? '#ffffff' : '#2b2d31';
+      g.fillStyle = special(entry.id) ? '#ffffff' : '#2b2d31';
       g.font = FONT(entry.name.length > 18 ? 25 : 29);
       g.textAlign = 'center';
-      wrapText(g, entry.name, x + w / 2, entry.id === 'leave' ? y + h / 2 : y + 226, w - 34, 32);
+      wrapText(g, entry.name, x + w / 2, special(entry.id) ? y + h / 2 - (entry.id === 'truesize' ? 18 : 0) : y + 226, w - 34, 32);
+      if (entry.id === 'truesize') {
+        g.font = FONT(22, 400);
+        wrapText(g, zoomWords(zoom), x + w / 2, y + h / 2 + 30, w - 34, 26);
+      }
       g.textAlign = 'left';
       if (out.has(entry.id)) {
         g.fillStyle = '#2f7d4f';
@@ -371,8 +401,9 @@ export function createXR(env) {
     env.closePicker();
     paintShelf();
     const f = headForward();
-    menu.position.copy(head.p).addScaledVector(f, 12);
-    menu.position.z = Math.max(floor + 6, head.p.z - 2);
+    menu.scale.setScalar(zoom);
+    menu.position.copy(head.p).addScaledVector(f, 12 * zoom);
+    menu.position.z = Math.max(floor + 6 * zoom, head.p.z - 2 * zoom);
     menu.up.copy(Z);
     menu.lookAt(head.p.x, head.p.y, menu.position.z);
     menu.updateMatrixWorld(true);
@@ -405,6 +436,11 @@ export function createXR(env) {
   async function choose(k) {
     const entry = entries[k];
     if (!entry) return;
+    if (entry.id === 'truesize') {
+      closeShelf();
+      easeZoom(1);
+      return;
+    }
     if (entry.id === 'leave') {
       closeShelf();
       renderer.xr.getSession()?.end();
@@ -421,7 +457,7 @@ export function createXR(env) {
     env.release(t);
     t.root.updateMatrixWorld(true);
     const size = t.api.bounds().getSize(new V3());
-    const reach = Math.max(7, 0.5 * Math.hypot(size.x, t.board ? 1 : size.y) + 4);
+    const reach = Math.max(7 * Math.min(1, zoom), 0.5 * Math.hypot(size.x, t.board ? 1 : size.y) + 4);
     const f = headForward();
     const at = head.p.clone().addScaledVector(f, reach);
     t.root.position.set(at.x, at.y, t.root.position.z);
@@ -481,7 +517,8 @@ export function createXR(env) {
     const away = new V3(head.p.x - q.x, head.p.y - q.y, 0);
     if (away.lengthSq() < 1e-4) away.copy(headForward()).negate();
     away.normalize();
-    grip.position.copy(q).addScaledVector(away, 1.6);
+    grip.scale.setScalar(zoom);
+    grip.position.copy(q).addScaledVector(away, 1.6 * zoom);
     grip.position.z = floor;
     grip.visible = true;
     grip.updateMatrixWorld(true); // a press can land before the next frame is drawn
@@ -508,7 +545,7 @@ export function createXR(env) {
   }
   function floorHit(ray) {
     const hit = ray.intersectPlane(floorPlane, new V3());
-    if (!hit || hit.distanceTo(head.p) > REACH) return null;
+    if (!hit || hit.distanceTo(head.p) > REACH * zoom) return null;
     return hit;
   }
   // A camera at the hand, looking down the ray. The pointer sits at its middle.
@@ -642,7 +679,10 @@ export function createXR(env) {
       through(cam, () => env.down(event('pointerdown', p, cx(), cy())));
       return;
     }
+    // On bare floor: one hand walks; both hands at once zoom (see pinchZoom).
     if (kind === 'select') p.press = { kind: 'walk', via: kind, since: performance.now() };
+    else p.press = { kind: 'grab', via: kind };
+    startPinch();
   }
   function startMove(p, tool, ray, via) {
     if (!tool?.out || env.owner()) return;
@@ -678,6 +718,10 @@ export function createXR(env) {
       target.visible = false;
     } else if (pr.kind === 'move') {
       env.invalidate();
+    } else if (pr.kind === 'zoom') {
+      // Letting go with either hand ends the zoom; the other hand's press now does nothing.
+      pinch = null;
+      for (const q of pointers) if (q.press?.kind === 'zoom') q.press.kind = 'spent';
     }
   }
   function cancel(p) {
@@ -685,6 +729,72 @@ export function createXR(env) {
     p.press = null;
     if (pr?.kind === 'tool') through(pr.cam, () => env.up(event('pointercancel', p, pr.last.x, pr.last.y)));
     target.visible = false;
+  }
+
+  // ── Zoom: both hands on bare floor, then spread or close them ──
+  let pinch = null,
+    ease = null;
+  const localMid = () => pointers[0].ray.position.clone().add(pointers[1].ray.position).multiplyScalar(0.5);
+  const spread = () => pointers[0].ray.position.distanceTo(pointers[1].ray.position);
+  function startPinch() {
+    const [a, b] = pointers;
+    const bare = (pr) => pr && (pr.kind === 'walk' || pr.kind === 'grab');
+    if (!pinch && bare(a.press) && bare(b.press)) {
+      // Hand positions are in your own space (metres), so they don't change as you scale.
+      pinch = { d0: Math.max(0.02, spread()), k0: zoom };
+      a.press.kind = b.press.kind = 'zoom';
+      target.visible = false;
+      ease = null;
+    }
+  }
+  function pinchZoom() {
+    startPinch();
+    if (!pinch) return;
+    rig.updateMatrixWorld(true);
+    const pivot = rig.localToWorld(localMid());
+    // Spread your hands and the room grows, so you shrink.
+    let k = (pinch.k0 * pinch.d0) / Math.max(0.02, spread());
+    if (Math.abs(Math.log(k)) < ZOOM_SNAP) k = 1;
+    setZoom(k, pivot);
+  }
+  // Back to true size, smoothly, about where you stand.
+  function easeZoom(k) {
+    ease = { from: zoom, to: k, start: performance.now() };
+  }
+  function stepEase(now) {
+    if (!ease) return;
+    const t = Math.min(1, (now - ease.start) / 450);
+    const s = t * t * (3 - 2 * t);
+    setZoom(t === 1 ? ease.to : Math.exp(Math.log(ease.from) + (Math.log(ease.to) - Math.log(ease.from)) * s));
+    if (t === 1) ease = null;
+  }
+  // A small readout above the bracelet, shown while you aren't at true size.
+  const badge = label('', 640, 112, () => {});
+  const badgeSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: badge.tex, transparent: true, toneMapped: false, depthTest: false }));
+  badgeSprite.scale.set(0.16, 0.028, 1);
+  badgeSprite.position.set(0, 0, 0.09);
+  badgeSprite.renderOrder = 20;
+  badgeSprite.frustumCulled = false;
+  badgeSprite.visible = false;
+  bracelet.add(badgeSprite);
+  let badgeText = '';
+  function showZoom() {
+    const text = zoomWords(zoom);
+    badgeSprite.visible = text !== 'True size';
+    if (text === badgeText) return;
+    badgeText = text;
+    const { g, canvas: c } = badge;
+    g.clearRect(0, 0, c.width, c.height);
+    g.fillStyle = 'rgba(250,249,246,0.94)';
+    g.beginPath();
+    g.roundRect(0, 0, c.width, c.height, 56);
+    g.fill();
+    g.fillStyle = '#2b2d31';
+    g.font = FONT(48);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, c.width / 2, c.height / 2 + 2);
+    badge.tex.needsUpdate = true;
   }
 
   // ── Every frame ──
@@ -708,7 +818,7 @@ export function createXR(env) {
       s.aiming = true;
       const hit = floorHit(ray);
       target.visible = !!hit;
-      if (hit) target.position.copy(hit);
+      if (hit) target.position.copy(hit), target.scale.setScalar(zoom);
     } else if (s.aiming && y > -0.3) {
       s.aiming = false;
       if (target.visible) walkTo(target.position);
@@ -751,7 +861,7 @@ export function createXR(env) {
       const at = ray.origin.clone().addScaledVector(ray.direction, pr.depth);
       end = at;
       const turned = ray.direction.angleTo(pr.dir);
-      if (!pr.moved && turned < DEAD_ZONE && ray.origin.distanceTo(pr.origin) < DEAD_SLIDE) {
+      if (!pr.moved && turned < DEAD_ZONE && ray.origin.distanceTo(pr.origin) < DEAD_SLIDE * zoom) {
         // Still a tap: hold the pointer still.
       } else {
         pr.moved = true;
@@ -776,7 +886,7 @@ export function createXR(env) {
     } else if (pr?.kind === 'walk') {
       const hit = floorHit(ray);
       target.visible = !!hit;
-      if (hit) target.position.copy(hit);
+      if (hit) target.position.copy(hit), target.scale.setScalar(zoom);
       end = hit;
     } else {
       // Resting: show where a press would land.
@@ -796,7 +906,7 @@ export function createXR(env) {
     p.dot.visible = !!end;
     if (end) {
       p.dot.position.copy(end);
-      p.dot.scale.setScalar(Math.max(0.6, reach / 12));
+      p.dot.scale.setScalar(Math.max(0.6 * zoom, reach / 12));
     }
     poll(p, ray);
   }
@@ -809,7 +919,7 @@ export function createXR(env) {
     // anything held close. A wide, honest frustum culls nothing it shouldn't.
     const n = 0.01,
       t = Math.tan((70 * Math.PI) / 180) * n;
-    both.projectionMatrix.makePerspective(-t, t, t, -t, n, 1000);
+    both.projectionMatrix.makePerspective(-t, t, t, -t, n, eyes.far * 2);
     both.projectionMatrixInverse.copy(both.projectionMatrix).invert();
     both.matrixWorld.decompose(head.p, head.q, head.s);
     // The room's own camera follows your head, in Garden units.
@@ -821,7 +931,7 @@ export function createXR(env) {
     camera.updateMatrixWorld(true);
     // The floor, the courts and the shadows centre on where you look.
     const f = headForward();
-    controls.target.set(head.p.x + f.x * 15, head.p.y + f.y * 15, floor);
+    controls.target.set(head.p.x + f.x * 15 * zoom, head.p.y + f.y * 15 * zoom, floor);
     for (const joint of pointers.flatMap((p) => (p.isHand ? Object.values(p.hand.joints) : []))) {
       const b = joint.userData.bead;
       if (b) b.scale.setScalar(joint.jointRadius ?? 0.008);
@@ -841,6 +951,8 @@ export function createXR(env) {
     }
     hovered = -1;
     frames++;
+    pinchZoom();
+    stepEase(now);
     for (const p of pointers) track(p);
     litCell(menu.visible ? hovered : -1);
     placeGrip();
@@ -881,6 +993,10 @@ export function createXR(env) {
     }
     dir.normalize();
     state.start = { to: to.setZ(floor), dir };
+    rig.scale.setScalar(SCALE);
+    zoom = 1;
+    pinch = ease = null;
+    showZoom();
     setRig(to.x, to.y, 0);
     scene.add(rig);
     room.viewer.xr = eyes;
@@ -920,10 +1036,12 @@ export function createXR(env) {
 
   Object.assign(state, {
     enter,
+    zoomTo: easeZoom,
     rig,
     pointers,
     // For tests: what the headset parts are doing now.
     inspect: () => ({
+      zoom,
       presenting: state.presenting,
       mode: state.mode,
       rig: { position: rig.position.toArray(), yaw: rigYaw, scale: rig.scale.x },

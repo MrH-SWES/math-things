@@ -343,6 +343,58 @@ const floor = -0.14;
   renderer.loop(1208);
   nearV(new V3(...xr.inspect().head), after, 1e-6, 'turning on the spot');
 
+  // Zoom: both hands squeeze over bare floor, then spread apart.
+  const L = controllers[0].ray;
+  L.dispatchEvent({ type: 'connected', data: { handedness: 'left', gamepad: { axes: [0, 0, 0, 0], buttons: [] } } });
+  c.dispatchEvent({ type: 'disconnected' });
+  c.dispatchEvent({ type: 'connected', data: { handedness: 'right', gamepad: { axes: [0, 0, 0, 0], buttons: [] } } });
+  // Hands in your own space (metres, Y up): 30 cm apart at chest height, pointing at the floor.
+  const pose = (ctl, x) => {
+    ctl.position.set(x, 1.2, -0.3);
+    ctl.quaternion.setFromAxisAngle(new V3(1, 0, 0), -1);
+    ctl.updateMatrixWorld(true);
+  };
+  pose(L, -0.15);
+  pose(c, 0.15);
+  renderer.loop(1220);
+  xr.rig.updateMatrixWorld(true);
+  const mid0 = xr.rig.localToWorld(new V3(0, 1.2, -0.3));
+  L.dispatchEvent({ type: 'squeezestart' });
+  c.dispatchEvent({ type: 'squeezestart' });
+  pose(L, -0.3);
+  pose(c, 0.3); // hands twice as far apart
+  renderer.loop(1236);
+  near(xr.inspect().zoom, 0.5, 1e-9, 'spreading your hands twice as far makes everything twice as big');
+  near(xr.rig.position.z, floor, 1e-9, 'feet stay on the floor');
+  const mid1 = xr.rig.localToWorld(new V3(0, 1.2, -0.3));
+  near(Math.hypot(mid1.x - mid0.x, mid1.y - mid0.y), 0, 1e-6, 'the spot between your hands stays put');
+  renderer.loop(1244); // the head reading catches up on the next frame
+  near(new V3(...xr.inspect().head).z - floor, 8, 1e-6, 'eye height halves with you');
+  pose(L, -0.155);
+  pose(c, 0.155); // almost back: true size pulls you in
+  renderer.loop(1252);
+  assert.equal(xr.inspect().zoom, 1, 'true size is magnetic');
+  pose(L, -0.06);
+  pose(c, 0.06);
+  renderer.loop(1268);
+  near(xr.inspect().zoom, 2.5, 1e-9, 'closing your hands shrinks the room');
+  L.dispatchEvent({ type: 'squeezeend' });
+  pose(L, -0.3);
+  pose(c, 0.3);
+  renderer.loop(1284);
+  near(xr.inspect().zoom, 2.5, 1e-9, 'letting go with one hand ends the zoom');
+  c.dispatchEvent({ type: 'squeezeend' });
+  assert.deepEqual(xr.inspect().presses, [null, null]);
+  // True size from the shelf eases back smoothly, landing exactly.
+  xr.zoomTo(1);
+  const t1 = performance.now();
+  renderer.loop(t1 + 200);
+  const midway = xr.inspect().zoom;
+  assert.ok(midway > 1 && midway < 2.5, `eases, no jump (${midway})`);
+  renderer.loop(t1 + 500);
+  assert.equal(xr.inspect().zoom, 1, 'lands on true size exactly');
+  assert.equal(xr.rig.scale.x, 10, 'one Garden unit is 10 cm again');
+
   // Leaving puts the desktop view back exactly.
   xrListeners.sessionend();
   assert.equal(xr.presenting, false);
