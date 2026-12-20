@@ -338,6 +338,7 @@ export function createRoom(canvas) {
   });
   architecture.setFinish(architecture.finish);
   let settling = false;
+  const viewer = { xr: null };
   const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 6000);
   camera.position.copy(home).multiplyScalar(Math.max(59, (camera.aspect < 1.14 ? 68 : 119) / camera.aspect));
   const controls = new RoomControls(camera, canvas);
@@ -389,8 +390,16 @@ export function createRoom(canvas) {
     sun.shadow.normalBias = THREE.MathUtils.clamp((0.012 * r) / 12, 0.008, 0.15);
     sun.target.updateMatrixWorld();
     settling = architecture.update({ camera, target: controls.target, box, parts: withDocks(parts) });
-    architecture.renderContact(architecture.contactRegion(box, controls.target, d));
-    renderer.render(scene, camera);
+    // The contact pass has its own camera, even while a headset is presenting.
+    const xrOn = renderer.xr.enabled;
+    renderer.xr.enabled = false;
+    try {
+      architecture.renderContact(architecture.contactRegion(box, controls.target, d));
+    } finally {
+      renderer.xr.enabled = xrOn;
+    }
+    // In VR the headset's own eyes see the room; `camera` follows the head.
+    renderer.render(scene, renderer.xr.isPresenting && viewer.xr ? viewer.xr : camera);
   }
   // Visible dock pads count as furniture: a court stays clear of them too.
   function withDocks(parts) {
@@ -407,6 +416,8 @@ export function createRoom(canvas) {
     return all;
   }
   return {
+    renderer,
+    viewer,
     camera,
     controls,
     scene,

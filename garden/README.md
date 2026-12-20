@@ -129,6 +129,22 @@ Press **Docks** at the bottom of the screen to show eight optional floor docks. 
 
 [`docks.js`](docks.js) uses the room's `controls.frame` command to turn between stations. [`focus.js`](focus.js) frames each tool in the same camera, leaving room for Done, the controls and the written record. It accounts for the separate pieces of an open tray or ruler. Reduced motion skips the fade.
 
+## In a headset (VR)
+
+On a headset browser that supports WebXR, such as Quest Browser on a Meta Quest 3, a **VR** button appears at the top right, beside the finish swatches. Where the browser also supports passthrough, an **AR** button keeps the tools and their shadows and hides the Garden's floor and walls, so the tools stand in your own room. The button doesn't appear in browsers without WebXR, and the desktop and touchscreen controls don't change.
+
+- **True scale.** One Garden unit is 10 cm, so the headset's metres are scaled by ten: a unit cube is a litre, the meter stick is a metre long and The Dial is 80 cm across. You start 1.6 m back from where the room was looking, facing it. With docks out, you start in the middle of the ring, facing the current dock.
+- **Point and press.** A ray comes from each controller or tracked hand. Pull the trigger, or pinch, to press. A press on a tool goes through the room's own pointer path, so every bead, rail, piece and snap works as it does with a mouse. Docked tools respond directly; there is no Focus mode in VR. A small wobble while pressing still counts as a tap.
+- **Bring a tool.** Point at the bead bracelet on your left wrist and press, or press X, Y, A or B. A shelf of every tool opens in front of you. Choose one and it lands on the floor in front of you, facing you. A check means it is out; choose it again to put it away. **Leave VR** is on the shelf too. The shelf opens by itself when the room is empty.
+- **Move a whole tool.** A round grip sits on the floor beside the last tool you used. Point at it, hold, and slide it along the floor. Twist your wrist to turn the tool; it settles on quarter turns as the turn handle does. With a controller you can also squeeze the grip button while pointing at a tool, and push the thumbstick sideways to turn it.
+- **Walk.** Press on bare floor, hold until the ring appears, and let go to step there (up to 8 m). With a controller, push the thumbstick forward to aim and let go to step, or push it sideways to turn 30° on the spot.
+
+The floating HTML parts of a tool (records, steppers, typed entry and the toolbar) are not drawn inside the headset yet. The 3D pieces, printed labels and in-room numbers are.
+
+[xr.js](xr.js) holds all of this. Each press builds a virtual camera at the hand, looking down its ray, and holds it fixed for the press. The hand's later positions are projected onto that camera's screen at the depth the press first touched, so a tool's pixel-based taps, slider deltas and pick radii keep working. `node garden/tests/xr.mjs` checks the scale and orientation, that a press and a drag land where the ray points, the tap dead zone, the grip, walking and snap turns, and that leaving VR restores the desktop view, against a pretend WebXR runtime.
+
+To try it without a headset, open the Garden in desktop Chrome with Meta's Immersive Web Emulator extension, which adds a pretend Quest to the browser's developer tools. Inside Claude's artifact viewer the button stays hidden, because that frame doesn't allow VR.
+
 ## Architecture and finishes
 
 The switch at top right changes the room between **polished dark terrazzo** (the default) and **satin ivory stone**. `?finish=ivory` opens on the light floor. Switching changes only materials. The camera, every tool's position, yaw and dock seat, and all in-progress math stay as they were.

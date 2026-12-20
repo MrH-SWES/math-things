@@ -6,6 +6,7 @@ import { catalog, sections } from './catalog.js';
 import { createDocks } from './docks.js';
 import { focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
 import { snapYaw, startSnap, stepYaw, wrapPi } from './yaw-snap.js';
+import { createXR } from './xr.js';
 
 const V3 = THREE.Vector3,
   clamp = THREE.MathUtils.clamp;
@@ -36,6 +37,14 @@ const invalidate = () => {
   dirty = true;
 };
 const sizes = new ResizeObserver(invalidate);
+// VR hands and controllers send pointers that the page never saw, so the
+// browser can refuse to capture them. Their ownership works the same anyway.
+function capture(id) {
+  try {
+    canvas.setPointerCapture(id);
+  } catch {}
+}
+let xr = { presenting: false };
 canvas.addEventListener('webglcontextrestored', invalidate);
 controls.addEventListener('change', invalidate);
 // Once the viewer turns or zooms a focused tool, that view is theirs. Edits to
@@ -140,7 +149,7 @@ function changeView(change) {
   }
 }
 function enterFocus(tool) {
-  if (focus || tool.seat === undefined || !tool.out || loading) return;
+  if (xr.presenting || focus || tool.seat === undefined || !tool.out || loading) return;
   leaveHover();
   controls.settle();
   const pose = takePose(camera, controls);
@@ -208,7 +217,7 @@ function makeControls(t, markup, css) {
     (e) => {
       if (owner || navigation.size || !picker.hidden) {
         blocked.add(e.pointerId);
-        canvas.setPointerCapture(e.pointerId);
+        capture(e.pointerId);
         e.preventDefault();
         e.stopImmediatePropagation();
         return;
@@ -251,7 +260,7 @@ function makeControls(t, markup, css) {
     };
     host.setAttribute('moving', 'move');
     canvas.style.cursor = 'grabbing';
-    canvas.setPointerCapture(e.pointerId);
+    capture(e.pointerId);
     e.preventDefault();
   });
   // The turn handle is a separate, round target. It spins the whole tool about
@@ -285,7 +294,7 @@ function makeControls(t, markup, css) {
     };
     host.setAttribute('moving', 'turn');
     canvas.style.cursor = 'grabbing';
-    canvas.setPointerCapture(e.pointerId);
+    capture(e.pointerId);
     e.preventDefault();
     invalidate();
   });
@@ -731,6 +740,13 @@ function project(t) {
 let last = 0;
 function loop(now) {
   requestAnimationFrame(loop);
+  // A headset drives its own frames; the page's frames pause meanwhile.
+  if (xr.presenting) return;
+  step(now);
+  if (dirty) draw(all());
+}
+const all = () => live();
+function step(now) {
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000));
   last = now;
   if (!owner && controls.advance(now)) dirty = true;
@@ -746,7 +762,6 @@ function loop(now) {
     if (t.api.tick?.(now, dt, change) || change) dirty = true;
     if (change) groundTool(t, t.api.bounds());
   }
-  if (dirty) draw(all);
 }
 function draw(all) {
   dirty = false;
@@ -785,7 +800,9 @@ function draw(all) {
   room.render(bounds, reach, parts);
   // A court rising or sinking keeps drawing until it settles.
   if (room.settling()) dirty = true;
-  for (const t of all) if (t.out && !t.animating) project(t);
+  // The floating HTML controls can't be seen inside a headset.
+  // In VR only the 3D labels turn to face the viewer.
+  for (const t of all) if (t.out && !t.animating) xr.presenting ? t.api.project?.() : project(t);
 }
 
 // Some browsers deliver a compatibility click to the element newly under
@@ -1052,13 +1069,13 @@ function down(e) {
   if (!picker.hidden) {
     closePicker();
     blocked.add(e.pointerId);
-    canvas.setPointerCapture(e.pointerId);
+    capture(e.pointerId);
     return stop(e);
   }
   if (owner?.tool?.api.multi && hit(e) === owner.tool && e.pointerType === 'touch') {
     startMath(owner);
     owner.ids.add(e.pointerId);
-    canvas.setPointerCapture(e.pointerId);
+    capture(e.pointerId);
     owner.tool.fire('pointerdown', e);
     return stop(e);
   }
@@ -1080,7 +1097,7 @@ function down(e) {
   }
   if (owner || uiHands.size) {
     blocked.add(e.pointerId);
-    canvas.setPointerCapture(e.pointerId);
+    capture(e.pointerId);
     return stop(e);
   }
   canvas.focus({ preventScroll: true });
@@ -1091,10 +1108,12 @@ function down(e) {
       controls.settle();
       // When menus are tucked away, a tap always just shows them. With
       // another menu open, a direct hit on a cell is already an edit.
-      const docked = !focus && tool.seat !== undefined;
+      // In VR there are no floating menus to reveal and no Focus: a press
+      // always goes straight to the math under the ray.
+      const docked = !focus && !xr.presenting && tool.seat !== undefined;
       const direct = !docked && active && tool.api.directTap?.(e.clientX, e.clientY);
-      owner = { tool, id: e.pointerId, ids: new Set([e.pointerId]), pending: e, docked, reveal: active !== tool && !direct, since: e.timeStamp, travel: 0, x0: e.clientX, y0: e.clientY, lastTouch: e };
-      canvas.setPointerCapture(e.pointerId);
+      owner = { tool, id: e.pointerId, ids: new Set([e.pointerId]), pending: e, docked, reveal: !xr.presenting && active !== tool && !direct, since: e.timeStamp, travel: 0, x0: e.clientX, y0: e.clientY, lastTouch: e };
+      capture(e.pointerId);
       if (e.pointerType !== 'touch' && !docked && !owner.reveal) startMath(owner);
       return stop(e);
     }
@@ -1253,6 +1272,37 @@ document.addEventListener('keydown', (e) => {
   if (e.target === canvas || e.target === document.body) active?.fire('keydown', e);
 });
 
+// Quest 3 and other headsets: the same room, at true scale (1 unit = 10 cm).
+xr = createXR({
+  renderer: room.renderer,
+  room,
+  scene,
+  camera,
+  controls,
+  docks,
+  floor,
+  catalog: grouped,
+  invalidate,
+  live,
+  active: () => active,
+  owner: () => owner,
+  hit,
+  down,
+  move,
+  up,
+  select,
+  release: (t) => docks.release(t),
+  turnTo,
+  centreOf,
+  takePose: () => takePose(camera, controls),
+  restorePose: (pose) => restorePose(camera, controls, pose),
+  closePicker: () => picker.hidden || closePicker(),
+  summon: (entry) => summon(entry),
+  step,
+  draw: () => draw(live()),
+  thumbnail: (id) => picker.querySelector(`button[data-id="${id}"] img`),
+  notice: (text) => (document.querySelector('#notice').textContent = text),
+});
 await Promise.all([
   document.fonts.load('600 32px Lexend'),
   fetch('./instruments.css')
