@@ -182,6 +182,10 @@ async function run(width, height, touch) {
         await hit((await tool(id)).targets.lever);
         assert.equal((await tool(id)).state.vessels.liter, 1);
         break;
+      case 'money':
+        await hit(targets.dime);
+        assert.deepEqual((await tool(id)).state.left.pieces, { dime: 1 });
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
