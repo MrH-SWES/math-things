@@ -163,7 +163,7 @@ To add another native tool, add a [catalog](catalog.js) entry and thumbnail, and
 ### Adaptations and limits
 
 - The prism starts at 4 × 3 × 2 when first summoned so there is a solid to grab. It retains the original range and can be cleared.
-- Array Board and Division Board stand upright at eye level. Their frosted panels and opaque blocks stay anchored as you orbit. Fraction & Decimal Space keeps its working 0–1 interval and a shorter decorative continuation.
+- Array Board and Division Board stand upright at eye level. Their frosted panels and opaque blocks stay anchored as you orbit. Fraction & Decimal Space works from 0 to 1, or from 0 to 5 with its past-one button, one Garden unit per whole, with a short decorative continuation. Its regroup switch fuses parts into red unit cubes (and ten hundredths into a tenth), and the record and printed labels read as mixed numbers when regrouped and as improper fractions when not.
 - Large boards, especially Fair Share Estimate, can extend beyond the view. Zoom out for the whole board or to see more tools together. The available zoom range extends for very large powers. Zoom in to see the divisions of a single cube in Fraction & Decimal Space.
 - Crowded views and very small screens can make printed marks or targets small. A manually moved tool can overlap another. Use the grip to move it, or the picker to put it away. State persists through dismissal within the session only.
 
