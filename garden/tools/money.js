@@ -191,6 +191,7 @@ export function mount(ctx) {
 <button class="tool" id="sortBtn" aria-label="Sort each tray, greatest first" title="Sort each tray, greatest first"><svg class="mn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg></button>
 <button class="tool" id="recordBtn" aria-pressed="false" aria-label="Count on and show how much is in each tray" title="Count on and show how much is in each tray"><svg class="mn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12s3.9-6.9 10.5-6.9S22.5 12 22.5 12s-3.9 6.9-10.5 6.9S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.4"/></svg></button>
 <button class="tool" id="clearBtn" aria-label="Put everything back in the drawer" title="Put everything back in the drawer"><svg class="mn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 9.3A8.4 8.4 0 1 1 3.6 14.4"/><path d="M3.3 3.9v5.7h5.7"/></svg></button>
+<button class="tool" id="shopBtn" aria-label="Play Market Day, a shopping game with these coins and bills" title="Market Day: a shopping game with these coins and bills"><svg class="mn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5 5 4.5h14l1.5 5"/><path d="M3.5 9.5a2.1 2.1 0 0 0 4.2 0 2.1 2.1 0 0 0 4.3 0 2.1 2.1 0 0 0 4.3 0 2.1 2.1 0 0 0 4.2 0"/><path d="M5 11.5v8h14v-8M10 19.5v-5h4v5"/></svg></button>
 </div>
 </div>
 <div class="record mn off" id="record"><div class="mn-rec" id="rec"></div></div>
@@ -820,6 +821,12 @@ export function mount(ctx) {
     changed();
   }
   $('clearBtn').onclick = clearAll;
+  // Market Day (apps/market-day) is the game made of these same pieces: two players take turns
+  // buying from one shop. It opens in its own tab so this room keeps its work.
+  $('shopBtn').onclick = () => {
+    const base = /\/garden\//.test(location.pathname) ? '../' : './';
+    window.open(base + 'apps/market-day/index.html', '_blank', 'noopener');
+  };
 
   // ── POINTER ──
   const caster = new THREE.Raycaster();

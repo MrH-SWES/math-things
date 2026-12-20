@@ -64,7 +64,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Pan Balance | [apps/pan-balance/index.html](../apps/pan-balance/index.html) | Balance the apple with 100 + 50 + 20 + 10 g of brass, and the liter bottle with 1 kg; move pieces between pans and back to the tray |
 | Measure Bench | [apps/measure-bench/index.html](../apps/measure-bench/index.html), with real instruments | Stretch bar A to 6 in on the ruler, turn the ruler to read it in centimetres, put the meter stick behind a yardstick, pull the tape out past a metre, measure bar A in paper clips |
 | Liquid Volume | [apps/liquid-volume/index.html](../apps/liquid-volume/index.html), with real-size glass for i-Ready grade 3 | Fill the liter measure at the faucet and pour it into the fish tank eight times (8 × 1 L = 8 L); fill the vase, jar and bowl and empty them into the 6-liter jug (2 L + 2 L + 2 L = 6 L) |
-| Money | [apps/money/index.html](../apps/money/index.html), at real size for i-Ready grade 2 | Count 3 dimes, 3 nickels and 2 pennies to 47¢ and read 30¢ + 15¢ + 2¢ = 47¢; lay 20 nickels in one tray and a one-dollar bill in the other: $1 = $1; trade four quarters for a one |
+| Money | [apps/money/index.html](../apps/money/index.html), at real size for i-Ready grade 2 | Count 3 dimes, 3 nickels and 2 pennies to 47¢ and read 30¢ + 15¢ + 2¢ = 47¢; lay 20 nickels in one tray and a one-dollar bill in the other: $1 = $1; trade four quarters for a one; the shop button opens [Market Day](../apps/market-day/README.md), a two-player game with the same pieces |
 
 ### Measuring angles and mass
 

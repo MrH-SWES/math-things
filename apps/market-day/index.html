@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Math Things. | Market Day</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: 'Lexend'; src: url('../../garden/vendor/Lexend.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+:root {
+  --ink: #2b2420;
+  --p0: #1a9e93; --p0soft: #dff3ef;
+  --p1: #ee6a52; --p1soft: #fde6df;
+  --brass1: #f7dc8c; --brass2: #c99a2e;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --glide: cubic-bezier(.2, .85, .25, 1.04);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  font-family: 'Lexend', system-ui, sans-serif; color: var(--ink);
+  background: radial-gradient(ellipse at 50% 28%, #fbf8f3 0%, #f1ebe1 60%, #e6ddd0 100%);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 3px solid #2f7cf6; outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#stage { position: fixed; inset: 0; }
+.region { position: absolute; border-radius: 20px; }
+
+/* the shelf: warm wood, a board under each row */
+#shelf { background: linear-gradient(180deg, #f8ead3 0%, #efd6b1 100%); box-shadow: inset 0 0 0 6px #cf9f6a, inset 0 10px 22px rgba(120,70,25,.18), 0 10px 22px rgba(80,50,20,.16); }
+.board { position: absolute; height: 12px; border-radius: 5px; background: linear-gradient(180deg, #cf9659 0%, #a8713c 100%); box-shadow: 0 5px 8px rgba(70,40,12,.28); }
+
+/* the till: a steel drawer of cups and bill slots */
+#till { background: repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 1px, rgba(0,0,0,.02) 1px 3px), linear-gradient(180deg, #eef0f3 0%, #d3d6dc 100%); box-shadow: inset 0 2px 0 #fff, 0 8px 16px rgba(40,40,50,.14); border: 1px solid rgba(0,0,0,.07); }
+.cup { position: absolute; border: 0; padding: 0; border-radius: 12px; overflow: hidden; cursor: default;
+  background: linear-gradient(180deg, #c8ccd3 0%, #e3e6ea 100%); box-shadow: inset 0 4px 9px rgba(0,0,0,.28), 0 1px 0 #fff; }
+.cup .deco { position: absolute; left: 0; top: 0; pointer-events: none; }
+.cup.open { cursor: pointer; box-shadow: inset 0 4px 9px rgba(0,0,0,.28), 0 0 0 4px var(--who, #2f7cf6); animation: breathe 1.4s ease-in-out infinite alternate; }
+@keyframes breathe { to { box-shadow: inset 0 4px 9px rgba(0,0,0,.28), 0 0 0 7px var(--who, #2f7cf6); } }
+
+/* the counter: wood top, green felt mat, the item spot and the bell */
+#counter { background: linear-gradient(180deg, #dcaa70 0%, #c4894f 100%); box-shadow: 0 12px 26px rgba(80,45,15,.24), inset 0 3px 0 rgba(255,255,255,.35); outline: 5px solid transparent; outline-offset: -5px; transition: outline-color .4s; }
+#counter.t0 { outline-color: var(--p0); } #counter.t1 { outline-color: var(--p1); }
+#mat { background: radial-gradient(ellipse at 50% 35%, #3f8564 0%, #2c6449 100%); box-shadow: inset 0 4px 12px rgba(0,0,0,.38); border-radius: 16px; }
+#spot { background: rgba(255,255,255,.18); border: 3px dashed rgba(255,255,255,.55); border-radius: 16px; }
+#sign { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center;
+  background: #33433c; color: #fff; border-radius: 14px; box-shadow: inset 0 0 0 4px #8d6a43, 0 4px 8px rgba(0,0,0,.2);
+  font-weight: 800; letter-spacing: .01em; opacity: 0; transform: scale(.92); transition: opacity .25s, transform .3s var(--spring); pointer-events: none; }
+#sign.show { opacity: 1; transform: none; }
+#sign .l2 { opacity: .9; }
+#sign.ok { color: #b9f5c9; } #sign.no { color: #ffd0c4; }
+#bell { border: 0; padding: 0; background: none; cursor: pointer; transition: transform .2s var(--spring), opacity .3s, filter .3s; }
+#bell svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 5px rgba(60,35,10,.35)); }
+#bell:disabled { cursor: default; filter: grayscale(.55) opacity(.55); }
+#bell.ring svg { animation: ring .5s ease; }
+@keyframes ring { 0%{transform:rotate(0)} 20%{transform:rotate(-9deg) translateY(4px)} 45%{transform:rotate(7deg)} 70%{transform:rotate(-4deg)} 100%{transform:rotate(0)} }
+
+/* wallets and baskets, tinted for their player */
+.wallet { border: 0; transition: opacity .35s, filter .35s, box-shadow .35s; }
+#wallet0 { background: radial-gradient(ellipse at 50% 30%, #eef9f6, #d4ede8); box-shadow: inset 0 0 0 4px #a9d9d1, inset 0 6px 16px rgba(0,60,50,.12); }
+#wallet1 { background: radial-gradient(ellipse at 50% 30%, #fff3ef, #fbdcd3); box-shadow: inset 0 0 0 4px #f1b5a7, inset 0 6px 16px rgba(90,30,10,.12); }
+#wallet0.active { box-shadow: inset 0 0 0 5px var(--p0), 0 0 0 4px rgba(26,158,147,.25), inset 0 6px 16px rgba(0,60,50,.12); }
+#wallet1.active { box-shadow: inset 0 0 0 5px var(--p1), 0 0 0 4px rgba(238,106,82,.25), inset 0 6px 16px rgba(90,30,10,.12); }
+.wallet.idle { opacity: .6; filter: saturate(.55); }
+.wallet.shake { animation: shake .45s linear 2; }
+.basket { background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 3px rgba(120,90,60,.18); display: flex; align-items: flex-end; justify-content: center; }
+.basket svg { width: 46%; max-height: 70%; opacity: .14; margin-bottom: 4%; }
+.badge { position: absolute; border-radius: 50%; border: 0; padding: 0; background: none; transition: transform .4s var(--spring), filter .4s; }
+.badge svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.badge.active { transform: scale(1.14); filter: drop-shadow(0 0 10px var(--who)); }
+.badge.idle { filter: saturate(.6) opacity(.75); }
+.pause { display: none; } .badge.sitout .pause { display: inline; }
+.badge.shake { animation: shake .45s linear 2; }
+@keyframes shake { 0%,100%{translate:0} 20%{translate:-6px} 40%{translate:6px} 60%{translate:-4px} 80%{translate:4px} }
+
+/* pieces: real-size coins and bills */
+#layer { position: absolute; inset: 0; pointer-events: none; }
+#layer > * { pointer-events: auto; }
+.piece { position: absolute; left: 0; top: 0; border: 0; padding: 0; background: none; cursor: pointer; will-change: transform;
+  transition: transform .42s var(--glide), opacity .35s; filter: drop-shadow(0 2px 1.5px rgba(40,25,10,.4)); }
+.piece::before { content: ''; position: absolute; inset: -6px; }
+.piece svg { display: block; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.piece.dim { filter: saturate(.5) drop-shadow(0 1px 1px rgba(40,25,10,.3)); }
+.piece.extra { animation: hop .45s ease-in-out infinite alternate; filter: drop-shadow(0 0 5px #ff3b30) drop-shadow(0 0 3px #ff3b30); }
+@keyframes hop { to { translate: 0 -10px; } }
+.ct { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -5px); background: #fffdf6; color: var(--ink);
+  border-radius: 9px; padding: 1px 7px; font-weight: 800; font-size: 15px; line-height: 1.35; white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(0,0,0,.25); display: none; pointer-events: none; }
+.ct.show { display: block; animation: tagIn .3s var(--spring); }
+@keyframes tagIn { from { transform: translate(-50%, 4px) scale(.6); opacity: 0; } }
+.val { display: none; }
+body.values .val { display: inline; }
+
+/* things to buy */
+.item { position: absolute; left: 0; top: 0; width: 110px; height: 152px; border: 0; padding: 0; background: none; cursor: pointer;
+  transform-origin: 0 0; transition: transform .6s var(--glide), opacity .3s; will-change: transform; }
+.item > svg { width: 110px; height: 110px; display: block; filter: drop-shadow(0 5px 3px rgba(60,35,10,.3)); pointer-events: none; }
+.item.picked > svg { animation: bounce .5s var(--spring); }
+@keyframes bounce { 40% { transform: translateY(-14px) scale(1.06); } }
+.ptag { position: absolute; left: 50%; top: 106px; transform: translateX(-50%) rotate(-3deg); background: #fff8e4; color: var(--ink);
+  border: 2.5px solid #b98c57; border-radius: 7px 16px 16px 7px; padding: 1px 11px 1px 19px; font-weight: 800; font-size: 23px; white-space: nowrap;
+  box-shadow: 0 3px 5px rgba(0,0,0,.18); cursor: pointer; }
+.ptag::before { content: ''; position: absolute; left: 6px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #e9dcc0; border: 1.5px solid #b98c57; }
+.item.nudge > svg { animation: bounce .5s var(--spring); }
+
+/* top-left menu */
+#menuBtn { position: fixed; left: 12px; top: 12px; width: 52px; height: 52px; border-radius: 16px; border: 0; z-index: 40; cursor: pointer;
+  background: rgba(255,255,255,.88); box-shadow: 0 4px 12px rgba(60,40,20,.18); display: grid; place-items: center; }
+#menuBtn svg { width: 26px; height: 26px; }
+#menu { position: fixed; left: 12px; top: 72px; z-index: 41; background: #fffdf9; border-radius: 18px; padding: 10px; min-width: 250px;
+  box-shadow: 0 14px 34px rgba(50,35,20,.25); display: none; flex-direction: column; gap: 4px; }
+#menu.open { display: flex; }
+#menu button, #menu a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 0; background: none;
+  text-align: left; font-size: 16px; font-weight: 500; cursor: pointer; text-decoration: none; color: var(--ink); }
+#menu button:hover, #menu a:hover { background: #f3ece2; }
+#menu svg { width: 24px; height: 24px; flex: none; }
+#menu [aria-pressed="true"] { background: #e3f3ee; font-weight: 700; }
+#menu hr { border: 0; border-top: 1px solid #eadfce; margin: 4px 6px; width: auto; }
+
+/* start and end */
+.overlay { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; padding: 16px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(251,248,243,.97), rgba(232,222,206,.97)); overflow: auto; }
+.overlay.open { display: flex; }
+.card { background: #fffdf9; border-radius: 28px; box-shadow: 0 20px 50px rgba(60,40,20,.22); padding: clamp(16px, 3vw, 30px); max-width: 920px; width: 100%; }
+.title { display: flex; align-items: center; gap: 14px; justify-content: center; margin: 0 0 14px; font-size: clamp(30px, 5vw, 48px); font-weight: 800; letter-spacing: -.01em; }
+.title svg { width: clamp(44px, 7vw, 64px); height: auto; }
+.choices { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
+.choice { border: 0; border-radius: 22px; padding: 12px 16px 10px; background: #f4eee4; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  min-width: 160px; box-shadow: inset 0 0 0 3px transparent; transition: transform .25s var(--spring), box-shadow .2s, background .2s; }
+.choice small { font-size: 14px; font-weight: 500; color: #6c6158; }
+.choice[aria-pressed="true"] { background: #e6f5f1; box-shadow: inset 0 0 0 4px var(--p0); transform: scale(1.04); }
+.choice svg { display: block; }
+#play { display: block; margin: 16px auto 4px; width: 120px; height: 120px; border-radius: 50%; border: 0; cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #4fd1a5, #19977e); box-shadow: 0 10px 24px rgba(20,120,90,.35); transition: transform .25s var(--spring); }
+#play:hover { transform: scale(1.06); }
+#play svg { width: 56px; height: 56px; margin-left: 8px; }
+.tagline { text-align: center; color: #8a7d70; font-size: 13px; margin-top: 10px; }
+#endCols { display: flex; gap: 16px; align-items: stretch; justify-content: center; }
+.endCol { flex: 1; background: #f7f2ea; border-radius: 22px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; position: relative; }
+.endCol.win { background: #fff6d8; box-shadow: inset 0 0 0 4px #f3c63c; }
+.endBadge { width: 74px; height: 74px; position: relative; }
+.endBadge svg { width: 100%; height: 100%; overflow: visible; }
+.crown { position: absolute; left: 50%; top: -34px; width: 58px; translate: -50% 0; opacity: 0; transform: translateY(-40px) scale(.4); transition: transform .7s var(--spring), opacity .3s; }
+.endCol.win .crown { opacity: 1; transform: none; }
+.endItems { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.endItem { display: flex; flex-direction: column; align-items: center; width: 74px; opacity: .45; transition: opacity .3s, transform .3s var(--spring); }
+.endItem.lit { opacity: 1; transform: scale(1.06); }
+.endItem svg { width: 60px; height: 60px; }
+.endItem .p { font-weight: 800; font-size: 16px; background: #fff8e4; border: 2px solid #b98c57; border-radius: 8px; padding: 0 6px; }
+.endTotal { font-size: clamp(28px, 4vw, 40px); font-weight: 800; min-height: 1.3em; }
+#endSign { align-self: center; font-size: clamp(34px, 5vw, 54px); font-weight: 800; white-space: nowrap; opacity: 0; transform: scale(.5); transition: opacity .3s, transform .5s var(--spring); }
+#endSign.show { opacity: 1; transform: none; }
+#again { display: block; margin: 16px auto 0; width: 96px; height: 96px; border-radius: 50%; border: 0; cursor: pointer; background: radial-gradient(circle at 35% 30%, #4fd1a5, #19977e); box-shadow: 0 10px 24px rgba(20,120,90,.35); }
+#again svg { width: 50px; height: 50px; }
+.confetti { position: fixed; top: -20px; width: 12px; height: 16px; z-index: 50; pointer-events: none; border-radius: 3px; animation: fall linear forwards; }
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(var(--rot)); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
+@media (max-width: 640px) { .choice { min-width: 130px; } #endCols { gap: 8px; } }
+</style>
+</head>
+<body>
+<!-- metals and paper, shared by every coin and bill -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="g-copper" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#f7cba4"/><stop offset=".35" stop-color="#d98e57"/><stop offset=".75" stop-color="#a6572a"/><stop offset="1" stop-color="#c2753f"/></radialGradient>
+    <radialGradient id="g-nickel" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#fbfbf8"/><stop offset=".35" stop-color="#dddcd5"/><stop offset=".75" stop-color="#aeaca4"/><stop offset="1" stop-color="#cbc9c2"/></radialGradient>
+    <radialGradient id="g-silver" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#e6e8eb"/><stop offset=".75" stop-color="#b5b8bf"/><stop offset="1" stop-color="#d3d6da"/></radialGradient>
+    <linearGradient id="g-brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".4" stop-color="#f0c95a"/><stop offset="1" stop-color="#b98a21"/></linearGradient>
+    <linearGradient id="g-steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f5f7"/><stop offset="1" stop-color="#9ea3ab"/></linearGradient>
+  </defs>
+</svg>
+
+<div id="stage">
+  <div class="region basket" id="basket0" aria-label="Basket one"></div>
+  <div class="region basket" id="basket1" aria-label="Basket two"></div>
+  <template id="basketArt"><svg viewBox="0 0 100 70" aria-hidden="true"><path d="M28 26 Q50 -6 72 26" fill="none" stroke="#5a4330" stroke-width="6" stroke-linecap="round"/><path d="M8 26h84l-9 40H17z" fill="#5a4330"/></svg></template>
+  <div class="region" id="shelf" aria-label="Shelf"></div>
+  <div class="region" id="till" aria-label="Cash drawer"></div>
+  <div class="region" id="counter"></div>
+  <div class="region" id="spot"></div>
+  <div class="region" id="mat" aria-label="Counter"></div>
+  <div class="region" id="sign" aria-hidden="true"><div class="l1"></div><div class="l2"></div></div>
+  <button class="region" id="bell" aria-label="Ring the bell to pay" disabled>
+    <svg viewBox="0 0 100 90" aria-hidden="true">
+      <rect x="10" y="70" width="80" height="13" rx="5" fill="url(#g-steel)" stroke="#5d5f66" stroke-width="2"/>
+      <path d="M16 70 Q16 30 50 30 Q84 30 84 70 Z" fill="url(#g-brass)" stroke="#8a6414" stroke-width="2.5"/>
+      <path d="M28 52 Q34 38 48 36" fill="none" stroke="#fffbe6" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+      <rect x="45" y="17" width="10" height="14" rx="3" fill="url(#g-steel)" stroke="#5d5f66" stroke-width="2"/>
+      <ellipse cx="50" cy="16" rx="12" ry="5" fill="url(#g-steel)" stroke="#5d5f66" stroke-width="2"/>
+    </svg>
+  </button>
+  <div class="region wallet" id="wallet0" aria-label="Wallet one"></div>
+  <div class="region wallet" id="wallet1" aria-label="Wallet two"></div>
+  <button class="badge" id="badge0"></button>
+  <button class="badge" id="badge1"></button>
+  <div id="layer"></div>
+</div>
+
+<button id="menuBtn" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" stroke="#3a312b" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+<div id="menu" role="menu">
+  <button id="mNew" role="menuitem"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5" fill="none" stroke="#3a312b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>New game</button>
+  <hr>
+  <button id="mValues" role="menuitemcheckbox" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e6e8eb" stroke="#3a312b" stroke-width="1.8"/><text x="12" y="16" font-size="10" font-weight="800" text-anchor="middle" fill="#3a312b" font-family="Lexend">25¢</text></svg>Coin values</button>
+  <button id="mCount" role="menuitemcheckbox" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M1.5 12s3.9-6.9 10.5-6.9S22.5 12 22.5 12s-3.9 6.9-10.5 6.9S1.5 12 1.5 12z" fill="none" stroke="#3a312b" stroke-width="1.8"/><circle cx="12" cy="12" r="3.4" fill="#3a312b"/></svg>Count on over the counter</button>
+  <button id="mChange" role="menuitemcheckbox" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5" fill="#d3d6dc" stroke="#3a312b" stroke-width="1.8"/><circle cx="8" cy="12" r="2.6" fill="#f0c95a" stroke="#3a312b" stroke-width="1.2"/><circle cx="15" cy="12" r="2" fill="#e6e8eb" stroke="#3a312b" stroke-width="1.2"/></svg>Players count their own change</button>
+  <hr>
+  <button id="mSound" role="menuitemcheckbox" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#3a312b"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#3a312b" stroke-width="1.8" stroke-linecap="round"/></svg>Sounds</button>
+  <button id="mVoice" role="menuitemcheckbox" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="none" stroke="#3a312b" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 10.5h8M8 13.5h5" stroke="#3a312b" stroke-width="1.8" stroke-linecap="round"/></svg>Read prices aloud</button>
+  <hr>
+  <a id="mGarden"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M6 10v9h12v-9" fill="none" stroke="#3a312b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>Tool Garden</a>
+</div>
+
+<div class="overlay open" id="start" role="dialog" aria-label="Market Day">
+  <div class="card">
+    <h1 class="title"><span id="titleArt"></span>Market Day</h1>
+    <div class="choices" role="group" aria-label="Players">
+      <button class="choice" id="cTwo" aria-pressed="true" aria-label="Two players"></button>
+      <button class="choice" id="cOwl" aria-pressed="false" aria-label="One player against the owl"></button>
+    </div>
+    <div class="choices" role="group" aria-label="Money">
+      <button class="choice" data-level="coins" aria-pressed="true"></button>
+      <button class="choice" data-level="pennies" aria-pressed="false"></button>
+      <button class="choice" data-level="bills" aria-pressed="false"></button>
+    </div>
+    <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14-8.5z" fill="#fff"/></svg></button>
+    <div class="tagline">Math Things. | Math, in your hands.</div>
+  </div>
+</div>
+
+<div class="overlay" id="end" role="dialog" aria-label="Who spent the most">
+  <div class="card">
+    <div id="endCols"></div>
+    <button id="again" aria-label="Play again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+</div>
+
+<div id="live" class="sr-only" aria-live="polite"></div>
+
+<script type="module">
+import * as M from './market.js';
+const { KINDS, BILL, money } = M;
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), layer = $('layer');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const slow = +new URLSearchParams(location.search).get('slow') || 1; // tests can slow the clock to look
+const sleep = (ms) => new Promise((r) => setTimeout(r, reduced ? Math.min(ms, 80) : ms * slow));
+const r1 = (v) => Math.round(v * 10) / 10;
+
+// ═══════ SETTINGS ═══════
+const opts = { level: 'coins', owl: false, values: false, countOn: false, makeChange: false, sound: true, voice: true };
+const testing = new URLSearchParams(location.search);
+if (testing.has('fast')) opts.voice = false;
+
+// ═══════ ART ═══════
+const OUT = 'stroke="#3a2e2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+function star(cx, cy, r, fill) {
+  let d = '';
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r;
+    d += (i ? 'L' : 'M') + r1(cx + Math.cos(a) * rr) + ' ' + r1(cy + Math.sin(a) * rr);
+  }
+  return `<path d="${d}Z" fill="${fill}" ${OUT}/>`;
+}
+const shine = (d) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>`;
+function beachBall() {
+  const cols = ['#ff5a5a', '#fff', '#ffcc33', '#fff', '#3fa7f5', '#fff'];
+  let s = '';
+  for (let i = 0; i < 6; i++) {
+    const a0 = (i * Math.PI) / 3 - Math.PI / 2, a1 = a0 + Math.PI / 3;
+    s += `<path d="M50 54 L${r1(50 + 34 * Math.cos(a0))} ${r1(54 + 34 * Math.sin(a0))} A34 34 0 0 1 ${r1(50 + 34 * Math.cos(a1))} ${r1(54 + 34 * Math.sin(a1))} Z" fill="${cols[i]}"/>`;
+  }
+  return s + `<circle cx="50" cy="54" r="34" fill="none" ${OUT}/><circle cx="50" cy="54" r="6" fill="#fff" ${OUT}/>` + shine('M30 36 q6-8 16-10');
+}
+const ART = {
+  sticker: () => `<rect x="20" y="12" width="60" height="78" rx="9" fill="#fffaf0" ${OUT}/>` + star(38, 33, 13, '#ffcc33') + star(63, 47, 11, '#ff7aa8') + star(40, 66, 11, '#3fa7f5') + star(64, 74, 8, '#6fd34f'),
+  pop: () => `<rect x="44" y="70" width="12" height="24" rx="5" fill="#e8c48a" ${OUT}/><path d="M28 30a22 22 0 0 1 44 0v38a6 6 0 0 1-6 6H34a6 6 0 0 1-6-6z" fill="#ff7aa8"/><rect x="28" y="44" width="44" height="12" fill="#ffb347"/><path d="M28 30a22 22 0 0 1 44 0v38a6 6 0 0 1-6 6H34a6 6 0 0 1-6-6z" fill="none" ${OUT}/>` + shine('M36 26q4-8 12-9'),
+  apple: () => `<path d="M50 30C30 18 14 36 20 58c5 22 20 32 30 26 10 6 25-4 30-26 6-22-10-40-30-28z" fill="#e8443a" ${OUT}/><path d="M50 30q-2-12 4-18" fill="none" stroke="#6b4226" stroke-width="5" stroke-linecap="round"/><path d="M55 20q12-10 22-2-10 10-22 2z" fill="#6cc04a" ${OUT}/>` + shine('M30 44q2-10 10-13'),
+  balloon: () => `<path d="M50 74q-8 8 0 14t-2 10" fill="none" stroke="#3a2e2a" stroke-width="2"/><ellipse cx="50" cy="40" rx="25" ry="30" fill="#3fa7f5" ${OUT}/><path d="M45 72l5-3 5 3-5 4z" fill="#3fa7f5" ${OUT}/>` + shine('M36 30q4-10 12-12'),
+  crayons: () => [['#ff5a5a', 28], ['#3fa7f5', 44], ['#ffcc33', 60]].map(([c, x]) => `<path d="M${x} 44V22l6-10 6 10v22z" fill="${c}" ${OUT}/>`).join('') + `<path d="M22 40h56v46a4 4 0 0 1-4 4H26a4 4 0 0 1-4-4z" fill="#4caf6a" ${OUT}/><ellipse cx="50" cy="64" rx="17" ry="10" fill="#ffe066" ${OUT}/>`,
+  cupcake: () => `<path d="M26 56h48l-7 32H33z" fill="#3fa7f5" ${OUT}/><path d="M38 58l2 28M50 58v28M62 58l-2 28" stroke="#2b7fbf" stroke-width="2.5"/><path d="M22 58q-2-16 14-18 2-14 14-14t14 14q16 2 14 18z" fill="#ffd1e8" ${OUT}/><circle cx="50" cy="22" r="7" fill="#e8443a" ${OUT}/>` + ['#ffcc33 36 46', '#3fa7f5 58 42', '#6fd34f 46 50', '#9b5de5 66 52'].map((s) => { const [c, x, y] = s.split(' '); return `<rect x="${x}" y="${y}" width="6" height="3" rx="1.5" fill="${c}" transform="rotate(30 ${x} ${y})"/>`; }).join(''),
+  yoyo: () => `<path d="M50 12v30" stroke="#3a2e2a" stroke-width="2.5"/><circle cx="50" cy="9" r="5" fill="none" stroke="#3a2e2a" stroke-width="2.5"/><circle cx="50" cy="62" r="30" fill="#9b5de5" ${OUT}/><circle cx="50" cy="62" r="18" fill="#cdb0f7" ${OUT}/><circle cx="50" cy="62" r="5" fill="#3a2e2a"/>` + shine('M30 50q4-10 14-14'),
+  ball: beachBall,
+  slime: () => `<rect x="26" y="34" width="48" height="56" rx="11" fill="#e4f7ff"/><path d="M27 54q6-7 12 0t12 0 12 0 11 0v26a9 9 0 0 1-9 9H36a9 9 0 0 1-9-9z" fill="#6fd34f"/><rect x="26" y="34" width="48" height="56" rx="11" fill="none" ${OUT}/><rect x="22" y="22" width="56" height="15" rx="5" fill="#ff7aa8" ${OUT}/>` + shine('M33 46v14'),
+  crown: () => `<path d="M18 72l4-38 16 18 12-26 12 26 16-18 4 38z" fill="#ffcc33" ${OUT}/><rect x="16" y="70" width="68" height="15" rx="5" fill="#f5a800" ${OUT}/><circle cx="50" cy="61" r="6" fill="#ff5a5a" ${OUT}/><circle cx="33" cy="63" r="4.5" fill="#3fa7f5" ${OUT}/><circle cx="67" cy="63" r="4.5" fill="#6fd34f" ${OUT}/><circle cx="22" cy="33" r="4" fill="#ffcc33" ${OUT}/><circle cx="50" cy="25" r="4" fill="#ffcc33" ${OUT}/><circle cx="78" cy="33" r="4" fill="#ffcc33" ${OUT}/>`,
+  car: () => `<path d="M8 68V57q0-6 6-8l15-4 10-14h27l12 14 10 3q6 2 6 8v12z" fill="#ff5a5a" ${OUT}/><path d="M42 35h20l8 10H35z" fill="#bfe9ff" ${OUT}/><circle cx="27" cy="69" r="10" fill="#3a2e2a"/><circle cx="27" cy="69" r="4" fill="#c9ccd2"/><circle cx="73" cy="69" r="10" fill="#3a2e2a"/><circle cx="73" cy="69" r="4" fill="#c9ccd2"/><circle cx="54" cy="57" r="7.5" fill="#fff" ${OUT}/><text x="54" y="61" font-size="11" font-weight="800" text-anchor="middle" fill="#3a2e2a" font-family="Lexend">7</text>`,
+  kite: () => `<path d="M50 80q-9 6-1 12t-3 10" fill="none" stroke="#3a2e2a" stroke-width="2"/><path d="M44 88l-7-3 1 7zM54 95l7-2-2 7z" fill="#ff7aa8" stroke="#3a2e2a" stroke-width="1.5"/><path d="M50 8l28 32-28 40-28-40z" fill="#ffcc33"/><path d="M50 8l28 32H50z" fill="#ff5a5a"/><path d="M22 40h28v40z" fill="#3fa7f5"/><path d="M50 8l28 32-28 40-28-40zM50 8v72M22 40h56" fill="none" ${OUT}/>`,
+  rocket: () => `<path d="M42 76q8 22 8 20 0 2 8-20z" fill="#ffb000" ${OUT}/><path d="M35 56l-13 20h15zM65 56l13 20H63z" fill="#ff5a5a" ${OUT}/><path d="M50 8q19 16 16 48v20H34V56q-3-32 16-48z" fill="#f4f4f8" ${OUT}/><path d="M50 8q10 9 13 20H37q3-11 13-20z" fill="#ff5a5a" ${OUT}/><circle cx="50" cy="45" r="8.5" fill="#3fa7f5" ${OUT}/>` + shine('M44 40q2-4 6-5'),
+  robot: () => `<path d="M50 20v-8" stroke="#3a2e2a" stroke-width="3"/><circle cx="50" cy="9" r="4.5" fill="#ff5a5a" ${OUT}/><rect x="18" y="56" width="10" height="24" rx="5" fill="#8fa3c0" ${OUT}/><rect x="72" y="56" width="10" height="24" rx="5" fill="#8fa3c0" ${OUT}/><rect x="28" y="52" width="44" height="36" rx="7" fill="#8fa3c0" ${OUT}/><rect x="30" y="20" width="40" height="29" rx="7" fill="#b8c6da" ${OUT}/><circle cx="41" cy="33" r="5.5" fill="#fff" ${OUT}/><circle cx="59" cy="33" r="5.5" fill="#fff" ${OUT}/><circle cx="41" cy="33" r="2" fill="#3a2e2a"/><circle cx="59" cy="33" r="2" fill="#3a2e2a"/><rect x="41" y="41" width="18" height="3.5" rx="1.75" fill="#3a2e2a"/><circle cx="42" cy="68" r="4" fill="#ffcc33" ${OUT}/><circle cx="58" cy="68" r="4" fill="#6fd34f" ${OUT}/>`,
+  bear: () => `<ellipse cx="50" cy="90" rx="27" ry="14" fill="#c98b52" ${OUT}/><circle cx="29" cy="26" r="11" fill="#c98b52" ${OUT}/><circle cx="71" cy="26" r="11" fill="#c98b52" ${OUT}/><circle cx="29" cy="26" r="5" fill="#f0c39a"/><circle cx="71" cy="26" r="5" fill="#f0c39a"/><circle cx="50" cy="50" r="28" fill="#c98b52" ${OUT}/><ellipse cx="50" cy="60" rx="12" ry="9" fill="#f0c39a" ${OUT}/><ellipse cx="50" cy="56" rx="4.5" ry="3.2" fill="#3a2e2a"/><circle cx="40" cy="45" r="3.3" fill="#3a2e2a"/><circle cx="60" cy="45" r="3.3" fill="#3a2e2a"/><path d="M45 66q5 4 10 0" fill="none" stroke="#3a2e2a" stroke-width="2.5" stroke-linecap="round"/>`,
+  skateboard: () => `<rect x="21" y="55" width="14" height="7" rx="2" fill="#9aa0a8" ${OUT}/><rect x="65" y="55" width="14" height="7" rx="2" fill="#9aa0a8" ${OUT}/><circle cx="28" cy="68" r="8" fill="#ffcc33" ${OUT}/><circle cx="72" cy="68" r="8" fill="#ffcc33" ${OUT}/><path d="M8 48q0-8 8-8h68q8 0 8 8 0 7-7 7H15q-7 0-7-7z" fill="#9b5de5" ${OUT}/><path d="M24 47l8-4 8 4 8-4 8 4 8-4 8 4" fill="none" stroke="#ffcc33" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+};
+const itemSVG = (key) => `<svg viewBox="0 0 100 100" aria-hidden="true">${ART[key]()}</svg>`;
+
+// Players' tokens: a star and a heart, and the owl when the computer plays.
+const BADGES = {
+  0: `<circle cx="50" cy="50" r="46" fill="#1a9e93" stroke="#0e6f67" stroke-width="4"/>` + star(50, 53, 30, '#fff7d1').replace(OUT, 'stroke="#0e6f67" stroke-width="3" stroke-linejoin="round"'),
+  1: `<circle cx="50" cy="50" r="46" fill="#ee6a52" stroke="#b9442f" stroke-width="4"/><path d="M50 77C26 60 22 46 26 38c5-10 18-11 24-2 6-9 19-8 24 2 4 8 0 22-24 39z" fill="#fff4ef" stroke="#b9442f" stroke-width="3" stroke-linejoin="round"/>`,
+  owl: `<circle cx="50" cy="50" r="46" fill="#ee6a52" stroke="#b9442f" stroke-width="4"/><path d="M26 30l8 12M74 30l-8 12" stroke="#6d4b2f" stroke-width="7" stroke-linecap="round"/><ellipse cx="50" cy="56" rx="27" ry="28" fill="#8d6a49" stroke="#5d4026" stroke-width="3"/><ellipse cx="50" cy="66" rx="16" ry="15" fill="#d9bd94"/><circle cx="39" cy="47" r="10" fill="#fff" stroke="#5d4026" stroke-width="2.5"/><circle cx="61" cy="47" r="10" fill="#fff" stroke="#5d4026" stroke-width="2.5"/><circle cx="40" cy="48" r="4.5" fill="#2b2420"/><circle cx="60" cy="48" r="4.5" fill="#2b2420"/><path d="M45 56h10l-5 8z" fill="#f5a623" stroke="#9a5d0c" stroke-width="1.5" stroke-linejoin="round"/>`,
+};
+const PAUSE = `<g class="pause"><circle cx="82" cy="82" r="17" fill="#fff" stroke="#3a312b" stroke-width="3"/><rect x="74.5" y="73" width="5" height="18" rx="2" fill="#3a312b"/><rect x="84.5" y="73" width="5" height="18" rx="2" fill="#3a312b"/></g>`;
+const badgeSVG = (p) => `<svg viewBox="0 0 100 100" aria-hidden="true">${BADGES[p === 1 && opts.owl ? 'owl' : p]}${PAUSE}</svg>`;
+const CROWN = `<svg class="crown" viewBox="0 0 100 70" aria-hidden="true"><path d="M8 60L12 16l20 22 18-32 18 32 20-22 4 44z" fill="#ffcc33" stroke="#9a6b00" stroke-width="4" stroke-linejoin="round"/><circle cx="50" cy="44" r="7" fill="#ff5a5a"/></svg>`;
+
+// A coin, drawn in millimetres at its real size; its own words around the rim, its value in the
+// middle only when the teacher turns values on.
+function coinSVG(k) {
+  const K = KINDS[k], r = K.d / 2;
+  let edge = '';
+  if (K.reeded) for (let i = 0; i < 64; i++) {
+    const a = (i * Math.PI) / 32;
+    const f = (v) => v.toFixed(2);
+    edge += `M${f(Math.cos(a) * r * 0.93)} ${f(Math.sin(a) * r * 0.93)}L${f(Math.cos(a) * r)} ${f(Math.sin(a) * r)}`;
+  }
+  const ink = K.metal === 'copper' ? '#6e3514' : '#4c4f55';
+  const ar = r * 0.68, fs = K.d * 0.105;
+  const label = `${K.cents}¢`;
+  return `<svg viewBox="${-r} ${-r} ${K.d} ${K.d}" aria-hidden="true">` +
+    `<circle r="${r}" fill="url(#g-${K.metal})" stroke="rgba(40,30,25,.45)" stroke-width="${K.d * 0.02}"/>` +
+    (edge ? `<path d="${edge}" stroke="rgba(40,40,46,.3)" stroke-width="${K.d * 0.012}"/>` : '') +
+    `<circle r="${r * 0.86}" fill="none" stroke="rgba(40,30,25,.25)" stroke-width="${K.d * 0.018}"/>` +
+    `<text font-size="${fs.toFixed(2)}" font-weight="700" fill="${ink}" opacity=".6" letter-spacing="${(K.d * 0.01).toFixed(2)}"><textPath href="#arc-${K.key}" startOffset="50%" text-anchor="middle">${K.words}</textPath></text>` +
+    `<circle r="${r * 0.36}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="${K.d * 0.03}"/>` +
+    `<circle r="${r * 0.36}" fill="none" stroke="rgba(40,30,25,.18)" stroke-width="${K.d * 0.015}" transform="translate(${K.d * 0.012} ${K.d * 0.012})"/>` +
+    `<text class="val" y="${r * 0.62}" font-size="${r1(K.d * 0.27 * 10) / 10}" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="${ink}" stroke="#fff" stroke-width="${K.d * 0.03}" paint-order="stroke">${label}</text>` +
+    `</svg>`;
+}
+// A bill, 156 by 66.3 mm, its number in every corner.
+function billSVG(k) {
+  const K = KINDS[k], w = BILL.w, h = BILL.h, n = K.n;
+  const corner = (x, y, a) => `<text x="${x}" y="${y}" font-size="13" font-weight="900" fill="${K.ink}" text-anchor="${a}" dominant-baseline="central">${n}</text>`;
+  return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">` +
+    `<rect x=".4" y=".4" width="${w - 0.8}" height="${h - 0.8}" rx="2" fill="${K.tint}" stroke="${K.ink}" stroke-opacity=".45" stroke-width=".8"/>` +
+    `<rect x="5" y="5" width="${w - 10}" height="${h - 10}" rx="2" fill="none" stroke="${K.ink}" stroke-opacity=".55" stroke-width="1.2"/>` +
+    `<ellipse cx="${w / 2}" cy="${h / 2}" rx="20" ry="22" fill="#fff" fill-opacity=".45" stroke="${K.ink}" stroke-opacity=".5" stroke-width="1"/>` +
+    `<ellipse cx="${w / 2}" cy="${h / 2}" rx="15" ry="17" fill="none" stroke="${K.ink}" stroke-opacity=".3" stroke-width="2.5" stroke-dasharray="1 1.4"/>` +
+    `<text x="${w / 2}" y="${h / 2 + 1}" font-size="17" font-weight="900" fill="${K.ink}" text-anchor="middle" dominant-baseline="central">${n}</text>` +
+    corner(13, 13, 'middle') + corner(w - 13, 13, 'middle') + corner(13, h - 13, 'middle') + corner(w - 13, h - 13, 'middle') +
+    `<text x="${w / 2}" y="${h - 8.5}" font-size="5" font-weight="800" fill="${K.ink}" text-anchor="middle" letter-spacing=".6">${K.words}</text>` +
+    `<text x="${w / 2}" y="9.5" font-size="4.2" font-weight="700" fill="${K.ink}" fill-opacity=".8" text-anchor="middle" letter-spacing="1.4">MARKET DAY</text>` +
+    `</svg>`;
+}
+// The arcs coin words run along, one per coin, kept once in the shared defs.
+document.querySelector('svg defs').insertAdjacentHTML('beforeend', KINDS.filter((K) => K.coin).map((K) => { const ar = (K.d / 2) * 0.68; return `<path id="arc-${K.key}" d="M${-ar} 0A${ar} ${ar} 0 0 1 ${ar} 0"/>`; }).join(''));
+const pieceSVG = (k) => (KINDS[k].coin ? coinSVG(k) : billSVG(k));
+const pieceW = (k) => (KINDS[k].coin ? KINDS[k].d : BILL.w);
+const pieceH = (k) => (KINDS[k].coin ? KINDS[k].d : BILL.h);
+
+// ═══════ SOUND AND VOICE ═══════
+let ac = null;
+function audio() {
+  if (!opts.sound) return null;
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+  } catch (_) { return null; }
+  return ac;
+}
+function tone(f, dur, type = 'sine', gain = 0.12, when = 0, f2) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + when, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function swish(when = 0) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + when, len = Math.floor(a.sampleRate * 0.14), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / len);
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = buf; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.8; g.gain.value = 0.22;
+  s.connect(f).connect(g).connect(a.destination); s.start(t);
+}
+const sfx = {
+  piece(k, when = 0) { if (KINDS[k].coin) { tone(2300 + k * 260, 0.08, 'triangle', 0.07, when); tone(3500 + k * 200, 0.06, 'sine', 0.035, when + 0.025); } else swish(when); },
+  bell() { tone(1568, 1.3, 'sine', 0.16); tone(3136, 0.7, 'sine', 0.05); tone(4699, 0.35, 'sine', 0.025); },
+  yes() { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.09, 0.08 + i * 0.07)); for (let i = 0; i < 5; i++) tone(2600 + Math.random() * 1600, 0.06, 'triangle', 0.04, 0.35 + i * 0.05); },
+  no() { tone(220, 0.24, 'square', 0.045); tone(165, 0.38, 'square', 0.045, 0.17); },
+  pop() { tone(520, 0.12, 'sine', 0.1, 0, 1040); },
+  tick() { tone(1760, 0.05, 'triangle', 0.05); },
+  win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.7 : 0.18, 'triangle', 0.1, i * 0.13)); tone(1319, 0.7, 'triangle', 0.06, 0.65); tone(1568, 0.7, 'triangle', 0.05, 0.65); },
+};
+let voice = null;
+function speak(text, cut = false) {
+  if (!opts.voice || !('speechSynthesis' in window)) return;
+  try {
+    if (cut) speechSynthesis.cancel();
+    voice ??= speechSynthesis.getVoices().find((v) => /^en[-_]US/i.test(v.lang)) || null;
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) u.voice = voice;
+    u.rate = 0.95; u.pitch = 1.05;
+    speechSynthesis.speak(u);
+  } catch (_) {}
+}
+const live = (t) => { $('live').textContent = t; };
+const who = (p) => (p === 1 && opts.owl ? 'The owl' : p === 0 ? 'Star' : 'Heart');
+
+// ═══════ STATE ═══════
+let game = null, gid = 0, firstNext = 0, phase = 'start';
+let current = null; // the shelf thing on the counter
+let S = 2; // px per mm
+let R = {};
+let pieces = [], pid = 0, seq = 0;
+const itemEls = new Map();
+let cups = new Map(); // kind → { el, rect }
+let changeWait = null;
+
+const human = () => game && !game.players[game.turn].owl;
+const canAct = (owner) => phase === 'turn' && human() && owner === game.turn;
+
+// ═══════ LAYOUT ═══════
+function rect(x, y, w, h) { return { x, y, w, h }; }
+function layout() {
+  const W = stage.clientWidth, H = stage.clientHeight, pad = Math.max(8, Math.min(W, H) * 0.012);
+  const land = W >= H * 1.05;
+  if (land) {
+    const top = H * 0.41, tillH = H * 0.115, side = W * 0.19;
+    R.shelf = rect(side + pad, pad, W - 2 * side - 2 * pad, top - tillH - 2 * pad);
+    R.till = rect(R.shelf.x, top - tillH - pad * 0.5, R.shelf.w, tillH);
+    R.basket = [rect(pad, 74, side - pad, top - 74 - pad * 0.5), rect(W - side, 74, side - pad, top - 74 - pad * 0.5)];
+    const y0 = top + pad * 0.5, h = H - y0 - pad;
+    R.wallet = [rect(pad, y0, W * 0.34 - pad * 1.5, h), rect(W * 0.66 + pad * 0.5, y0, W * 0.34 - pad * 1.5, h)];
+    R.counter = rect(W * 0.34, y0, W * 0.32, h);
+  } else {
+    const shelfH = H * 0.22, tillH = H * 0.075, bH = H * 0.075, cH = H * 0.24;
+    R.shelf = rect(pad, 72, W - 2 * pad, shelfH);
+    R.till = rect(pad, R.shelf.y + shelfH + pad * 0.5, W - 2 * pad, tillH);
+    const by = R.till.y + tillH + pad * 0.5;
+    R.basket = [rect(pad, by, W / 2 - pad * 1.5, bH), rect(W / 2 + pad * 0.5, by, W / 2 - pad * 1.5, bH)];
+    R.counter = rect(pad, by + bH + pad * 0.5, W - 2 * pad, cH);
+    const wy = R.counter.y + cH + pad * 0.5;
+    R.wallet = [rect(pad, wy, W / 2 - pad * 1.5, H - wy - pad), rect(W / 2 + pad * 0.5, wy, W / 2 - pad * 1.5, H - wy - pad)];
+  }
+  const c = R.counter, ip = Math.max(8, c.w * 0.025), rowH = Math.min(c.h * 0.36, 160);
+  R.spot = rect(c.x + ip, c.y + ip, Math.min(rowH * 0.85, c.w * 0.3), rowH - ip);
+  R.bell = rect(c.x + c.w - ip - Math.min(rowH * 0.95, c.w * 0.24), c.y + ip, Math.min(rowH * 0.95, c.w * 0.24), rowH - ip);
+  R.sign = rect(R.spot.x + R.spot.w + ip, c.y + ip, R.bell.x - (R.spot.x + R.spot.w) - 2 * ip, rowH - ip);
+  R.mat = rect(c.x + ip, c.y + rowH + ip * 0.5, c.w - 2 * ip, c.h - rowH - ip * 1.5);
+  for (const id of ['shelf', 'till', 'counter', 'spot', 'sign', 'bell', 'mat']) put($(id), R[id]);
+  for (const p of [0, 1]) { put($('wallet' + p), R.wallet[p]); put($('basket' + p), R.basket[p]); }
+  // badges sit at the top of each basket (landscape) or at its outer end (portrait)
+  const bs = land ? Math.min(64, R.basket[0].w * 0.3) : Math.min(R.basket[0].h * 0.9, 52);
+  R.badge = [0, 1].map((p) => {
+    const b = R.basket[p];
+    return land ? rect(b.x + b.w / 2 - bs / 2, b.y - bs * 0.5 - 6, bs, bs) : rect(p ? b.x + b.w - bs - 4 : b.x + 4, b.y + (b.h - bs) / 2, bs, bs);
+  });
+  if (land) R.basket = R.basket.map((b) => rect(b.x, b.y + bs * 0.55, b.w, b.h - bs * 0.55));
+  else R.basket = R.basket.map((b, p) => rect(p ? b.x : b.x + bs + 8, b.y, b.w - bs - 12, b.h));
+  [0, 1].forEach((p) => put($('badge' + p), R.badge[p]));
+  $('sign').style.fontSize = Math.max(14, Math.min(R.sign.h * 0.26, R.sign.w * 0.13)) + 'px';
+  R.land = land;
+  const s = scaleFor();
+  if (Math.abs(s - S) > 0.01) { S = s; for (const p of pieces) sizePiece(p); }
+  S = s;
+  buildShelfBoards();
+  if (game) { layoutTill(); placeItems(); placePieces(); }
+}
+function put(el, r) { Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); }
+// One scale for every piece, so a dime is always smaller than a nickel and a bill is a bill.
+function scaleFor() {
+  const L = game ? game.level : M.levelOf(opts.level);
+  const need = { coins: [130, 92], pennies: [215, 112], bills: [212, 240] }[L.key];
+  const w = R.wallet[0];
+  let s = Math.min((w.w - 16) / need[0], (w.h - 16) / need[1], 3.4);
+  s = Math.min(s, (R.mat.h - 16) / (L.key === 'bills' ? 100 : 56), (R.mat.w - 16) / (L.key === 'bills' ? BILL.w + 8 : 120));
+  s = Math.min(s, (R.till.h - 8) / 21);
+  return Math.max(0.7, s);
+}
+
+// ═══════ THE SHELF AND THINGS ═══════
+function shelfSlots() {
+  const n = 8, sh = R.shelf, cols = R.land ? 8 : 4, rows = Math.ceil(n / cols);
+  const cw = (sh.w - 24) / cols, rh = (sh.h - 16) / rows;
+  const f = Math.min(cw / 118, (rh - 14) / 152);
+  return Array.from({ length: n }, (_, i) => {
+    const c = i % cols, r = Math.floor(i / cols);
+    return { x: sh.x + 12 + c * cw + (cw - 110 * f) / 2, y: sh.y + 8 + r * rh + (rh - 14 - 152 * f), f };
+  });
+}
+function buildShelfBoards() {
+  const sh = $('shelf');
+  sh.innerHTML = '';
+  const rows = R.land ? 1 : 2, rh = (R.shelf.h - 16) / rows;
+  for (let r = 0; r < rows; r++) {
+    const b = document.createElement('div');
+    b.className = 'board';
+    Object.assign(b.style, { left: '6px', right: '6px', top: 8 + (r + 1) * rh - 14 + 'px' });
+    sh.append(b);
+  }
+}
+function makeItems() {
+  for (const el of itemEls.values()) el.remove();
+  itemEls.clear();
+  game.shelf.forEach((it, i) => {
+    it.slot = i;
+    const el = document.createElement('button');
+    el.className = 'item';
+    el.dataset.key = it.key;
+    el.innerHTML = itemSVG(it.key) + `<span class="ptag">${money(it.price)}</span>`;
+    el.setAttribute('aria-label', `${it.name}, ${M.say(it.price)}`);
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.ptag')) { speak(M.say(it.price), true); return; }
+      onItem(it);
+    });
+    layer.append(el);
+    itemEls.set(it, el);
+  });
+}
+function placeItems() {
+  const slots = shelfSlots();
+  const inBasket = new Map();
+  game.players.forEach((p, pi) => p.basket.forEach((it, j) => inBasket.set(it, [pi, j])));
+  for (const [it, el] of itemEls) {
+    let x, y, f, z = 2;
+    if (it === current) {
+      const sp = R.spot;
+      f = Math.min((sp.w - 8) / 118, (sp.h - 8) / 152);
+      x = sp.x + (sp.w - 110 * f) / 2; y = sp.y + (sp.h - 152 * f) / 2; z = 6;
+    } else if (inBasket.has(it)) {
+      const [pi, j] = inBasket.get(it), b = R.basket[pi];
+      const per = R.land ? 3 : 8;
+      const cw = (b.w - 8) / per;
+      f = Math.min(cw / 112, R.land ? 0.55 : (b.h - 4) / 110);
+      const rows = R.land ? Math.floor(j / per) : 0;
+      x = b.x + 4 + (j % per) * cw + (cw - 110 * f) / 2;
+      y = b.y + 4 + rows * 150 * f * 0.92;
+      z = 3 + j;
+    } else {
+      const s = slots[it.slot];
+      x = s.x; y = s.y; f = s.f;
+    }
+    el.style.transform = `translate(${r1(x)}px, ${r1(y)}px) scale(${r1(f * 1000) / 1000})`;
+    el.style.zIndex = z;
+    el.querySelector('.ptag').style.opacity = inBasket.has(it) && R.land ? 1 : inBasket.has(it) ? 0 : 1;
+  }
+}
+
+// ═══════ THE TILL ═══════
+function tillKinds() {
+  const L = game.level;
+  const ks = new Set([...L.change, ...Object.keys(L.wallet)].map(M.kindOf));
+  return [...ks].sort((a, b) => a - b);
+}
+function layoutTill() {
+  const t = R.till, ks = tillKinds(), gap = 8;
+  const widths = ks.map((k) => (KINDS[k].coin ? 27 * S : BILL.h * S + 6));
+  const sum = widths.reduce((a, b) => a + b, 0) + gap * (ks.length - 1);
+  let x = t.x + (t.w - sum) / 2;
+  const h = t.h - 12;
+  ks.forEach((k, i) => {
+    let c = cups.get(k);
+    if (!c) {
+      const el = document.createElement('button');
+      el.className = 'cup';
+      el.tabIndex = -1;
+      el.setAttribute('aria-label', `Take a ${KINDS[k].name}`);
+      el.addEventListener('click', () => onCup(k));
+      stage.insertBefore(el, layer);
+      c = { el }; cups.set(k, c);
+    }
+    c.rect = rect(x, t.y + 6, widths[i], h);
+    put(c.el, c.rect);
+    // a few pieces showing in each compartment (coins flat, bills on their long edge)
+    const K = KINDS[k];
+    if (K.coin) {
+      const d = K.d * S;
+      c.el.innerHTML = [0, 1, 2].map((j) => `<div class="deco" style="width:${d}px;height:${d}px;transform:translate(${r1((widths[i] - d) / 2 + (j - 1) * 2)}px,${r1((h - d) / 2 + (j - 1) * d * 0.1)}px)">${coinSVG(k)}</div>`).join('');
+    } else {
+      const bw = BILL.w * S, bh = BILL.h * S;
+      c.el.innerHTML = `<div class="deco" style="width:${bw}px;height:${bh}px;transform-origin:0 0;transform:translate(${r1((widths[i] - bh) / 2 + bh)}px,${r1(h * 0.18)}px) rotate(90deg)">${billSVG(k)}</div>`;
+    }
+    x += widths[i] + gap;
+  });
+  for (const [k, c] of cups) if (!ks.includes(k)) { c.el.remove(); cups.delete(k); }
+}
+const cupCenter = (k) => { const r = (cups.get(k) || {}).rect || R.till; return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
+
+// ═══════ PIECES ═══════
+function makePiece(k, owner, at, x, y) {
+  const p = { id: ++pid, k, owner, at, seq: ++seq };
+  const el = document.createElement('button');
+  el.className = 'piece ' + (KINDS[k].coin ? 'coin' : 'bill');
+  el.setAttribute('aria-label', KINDS[k].name);
+  el.innerHTML = pieceSVG(k) + '<span class="ct"></span>';
+  el.addEventListener('click', () => onPiece(p));
+  p.el = el; p.ct = el.querySelector('.ct');
+  sizePiece(p);
+  if (x != null) { el.style.transition = 'none'; el.style.transform = `translate(${r1(x - pieceW(k) * S / 2)}px, ${r1(y - pieceH(k) * S / 2)}px)`; }
+  layer.append(el);
+  if (x != null) { el.getBoundingClientRect(); el.style.transition = ''; }
+  pieces.push(p);
+  return p;
+}
+function sizePiece(p) { p.el.style.width = r1(pieceW(p.k) * S) + 'px'; p.el.style.height = r1(pieceH(p.k) * S) + 'px'; }
+const walletOf = (pl) => pieces.filter((p) => p.at === 'wallet' && p.owner === pl);
+const onMat = () => pieces.filter((p) => p.at === 'mat').sort((a, b) => a.seq - b.seq);
+const counts = (list) => list.reduce((c, p) => (c[p.k]++, c), M.empty());
+
+// Rows of a kind, laid side by side (coins) or fanned (bills), wrapping inside the box.
+function rows(list, box, order) {
+  const pos = new Map(), m = 6 * Math.max(1, S / 2);
+  let y = box.y + m + (list.length ? 14 : 0);
+  for (const k of order) {
+    const g = list.filter((p) => p.k === k).sort((a, b) => a.seq - b.seq);
+    if (!g.length) continue;
+    const w = pieceW(k) * S, h = pieceH(k) * S, step = KINDS[k].coin ? (KINDS[k].d + 1.6) * S : 21 * S;
+    let x = box.x + m, n = 0;
+    for (const p of g) {
+      if (n && (x + w > box.x + box.w - m || (KINDS[k].coin && n % 10 === 0))) { x = box.x + m; y += h + 3 * S; }
+      pos.set(p.id, { x, y, z: 10 + n });
+      x += step; n++;
+    }
+    y += h + 4.5 * S;
+  }
+  return pos;
+}
+function placePieces() {
+  const desc = KINDS.map((_, k) => k).reverse();
+  const all = new Map();
+  for (const pl of [0, 1]) for (const [id, v] of rows(walletOf(pl), R.wallet[pl], desc)) all.set(id, v);
+  const mat = onMat();
+  const order = [...new Set(mat.map((p) => p.k))];
+  for (const [id, v] of rows(mat, R.mat, order)) all.set(id, { ...v, z: v.z + 40 });
+  // count-on tags over the counter: the owl always counts out loud; players only with the eye on
+  const showCt = opts.countOn || (game && game.players[game.turn].owl) || phase === 'counting';
+  let run = mat.length && mat[0].take ? (current ? current.price : 0) : 0;
+  for (const p of mat) { run += KINDS[p.k].cents; p.ct.textContent = money(run); p.ct.classList.toggle('show', showCt && !p.noTag); }
+  for (const p of pieces) {
+    const v = all.get(p.id);
+    if (p.at !== 'mat') p.ct.classList.remove('show');
+    if (!v) continue;
+    p.el.style.transform = `translate(${r1(v.x)}px, ${r1(v.y)}px)`;
+    p.el.style.zIndex = v.z;
+    p.el.dataset.at = p.at; p.el.dataset.owner = p.owner; p.el.dataset.k = p.k;
+    p.el.classList.toggle('dim', p.at === 'wallet' && game && (p.owner !== game.turn || phase === 'over'));
+  }
+}
+function dealWallets() {
+  for (const p of pieces) p.el.remove();
+  pieces = [];
+  game.players.forEach((pl, i) => pl.wallet.forEach((n, k) => { for (let j = 0; j < n; j++) makePiece(k, i, 'wallet'); }));
+}
+// The last piece of a kind in a wallet: the end of its row.
+const lastOf = (pl, k) => walletOf(pl).filter((p) => p.k === k).sort((a, b) => b.seq - a.seq)[0];
+function toMat(p, opts2 = {}) { p.at = 'mat'; p.seq = ++seq; Object.assign(p, opts2); sfx.piece(p.k); placePieces(); }
+function toWallet(p, owner = p.owner) { p.at = 'wallet'; p.owner = owner; p.take = false; p.seq = ++seq; p.el.classList.remove('extra'); placePieces(); }
+function intoTill(p) {
+  p.at = 'gone';
+  p.ct.classList.remove('show');
+  const c = cupCenter(p.k);
+  p.el.style.zIndex = 60;
+  p.el.style.transform = `translate(${r1(c.x - pieceW(p.k) * S / 2)}px, ${r1(c.y - pieceH(p.k) * S / 2)}px) scale(.5)`;
+  p.el.style.opacity = 0;
+  setTimeout(() => p.el.remove(), 500);
+  pieces = pieces.filter((q) => q !== p);
+}
+
+// ═══════ TURNS ═══════
+function setTurnLook() {
+  const t = game ? game.turn : -1;
+  for (const p of [0, 1]) {
+    const on = phase !== 'over' && t === p;
+    $('wallet' + p).classList.toggle('active', on);
+    $('wallet' + p).classList.toggle('idle', !on);
+    const b = $('badge' + p);
+    b.classList.toggle('active', on); b.classList.toggle('idle', !on);
+    b.classList.toggle('sitout', !!(game && game.players[p].sitOut));
+    b.style.setProperty('--who', p ? 'var(--p1)' : 'var(--p0)');
+  }
+  $('counter').className = 'region' + (t >= 0 ? ' t' + t : '');
+  for (const c of cups.values()) { c.el.classList.toggle('open', phase === 'change' && human()); c.el.tabIndex = phase === 'change' && human() ? 0 : -1; c.el.style.setProperty('--who', t ? 'var(--p1)' : 'var(--p0)'); }
+  const bellOn = human() && ((phase === 'turn' && current && onMat().length) || phase === 'change');
+  $('bell').disabled = !bellOn;
+  placePieces();
+}
+function showSign(a, b = '', kind = '') {
+  const s = $('sign');
+  s.querySelector('.l1').textContent = a; s.querySelector('.l2').textContent = b;
+  s.className = 'region show ' + kind;
+}
+const hideSign = () => { $('sign').className = 'region'; };
+
+function newGame() {
+  gid++;
+  for (const el of itemEls.values()) el.remove();
+  for (const c of cups.values()) c.el.remove();
+  cups = new Map();
+  current = null; changeWait = null;
+  const seed = testing.has('seed') ? +testing.get('seed') : undefined;
+  game = M.newGame({ level: opts.level, owl: opts.owl, first: firstNext, seed });
+  firstNext = 1 - firstNext;
+  for (const p of [0, 1]) $('badge' + p).innerHTML = badgeSVG(p);
+  $('badge0').setAttribute('aria-label', 'Star player');
+  $('badge1').setAttribute('aria-label', opts.owl ? 'The owl' : 'Heart player');
+  S = 0; layout();
+  makeItems(); dealWallets(); layoutTill(); placeItems(); placePieces();
+  hideSign();
+  startTurn();
+}
+function startTurn() {
+  phase = 'turn';
+  setTurnLook();
+  live(`${who(game.turn)}'s turn`);
+  if (game.players[game.turn].owl) owlTurn(gid);
+}
+async function endTurn(g) {
+  if (g !== gid) return;
+  current = null;
+  const a = M.advance(game);
+  for (const s of a.skipped) {
+    setTurnLook();
+    const el = s.why === 'broke' ? $('wallet' + s.player) : $('badge' + s.player);
+    $('badge' + s.player).classList.add('shake'); el.classList.add('shake');
+    live(s.why === 'broke' ? `${who(s.player)} can't buy anything` : `${who(s.player)} sits out`);
+    await sleep(1100);
+    if (g !== gid) return;
+    $('badge' + s.player).classList.remove('shake'); el.classList.remove('shake');
+  }
+  if (a.over) return showEnd(g);
+  startTurn();
+}
+
+// ═══════ PLAYER ACTIONS ═══════
+function onItem(it) {
+  const inBasket = game.players.some((p) => p.basket.includes(it));
+  if (inBasket || !canAct(game.turn)) { speak(`${it.name}, ${M.say(it.price)}`, true); return; }
+  if (it === current) { // put it back, and the money with it
+    current = null;
+    for (const p of onMat()) toWallet(p);
+  } else {
+    current = it;
+    const el = itemEls.get(it);
+    el.classList.remove('picked'); void el.offsetWidth; el.classList.add('picked');
+    speak(`${it.name}, ${M.say(it.price)}`, true);
+    sfx.pop();
+  }
+  placeItems(); setTurnLook();
+}
+function onPiece(p) {
+  if (phase === 'change' && p.at === 'mat' && p.take && human()) { intoTill(p); placePieces(); sfx.piece(p.k); return; }
+  if (!canAct(p.owner)) return;
+  if (p.at === 'wallet') {
+    if (!current) { // pick something first: the shelf bounces
+      for (const el of itemEls.values()) { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); }
+      return;
+    }
+    toMat(lastOf(p.owner, p.k));
+  } else if (p.at === 'mat') toWallet(p);
+  setTurnLook();
+}
+function onCup(k) {
+  if (phase !== 'change' || !human()) return;
+  const c = cupCenter(k);
+  const p = makePiece(k, game.turn, 'mat', c.x, c.y);
+  p.take = true;
+  p.seq = ++seq;
+  sfx.piece(k);
+  placePieces();
+}
+$('bell').addEventListener('click', () => {
+  if (!human()) return;
+  if (phase === 'change' && changeWait) { const w = changeWait; changeWait = null; w(); return; }
+  if (phase === 'turn' && current && onMat().length) ring(gid);
+});
+
+// ═══════ PAYING ═══════
+async function ring(g) {
+  phase = 'judging'; setTurnLook();
+  const bell = $('bell'); bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring');
+  sfx.bell();
+  await sleep(450); if (g !== gid) return;
+  const buyer = game.turn, item = current, price = item.price;
+  const mat = onMat(), pay = counts(mat), v = M.judge(pay, price);
+  if (!v.ok) {
+    if (v.why === 'short') { showSign(M.compare(v.paid, price), '', 'no'); speak('Not enough', true); live(`${money(v.paid)} is less than ${money(price)}. Not enough.`); }
+    else {
+      const ex = mat.filter((p) => p.k === v.extra).at(-1);
+      ex.el.classList.add('extra');
+      const less = v.paid - KINDS[v.extra].cents;
+      showSign(`${money(v.paid)} − ${money(KINDS[v.extra].cents)} = ${money(less)}`, M.compare(less, price), 'no');
+      speak(`You didn't need the ${KINDS[v.extra].name}`, true);
+      live(`Without the ${KINDS[v.extra].name} it is still ${money(less)}, enough for ${money(price)}. One piece too many.`);
+    }
+    sfx.no();
+    await sleep(2300); if (g !== gid) return;
+    for (const p of mat) toWallet(p);
+    current = null; placeItems(); hideSign();
+    await sleep(600);
+    return endTurn(g);
+  }
+  // the shopkeeper takes it
+  const i = game.shelf.indexOf(item);
+  const res = M.buy(game, i, pay);
+  showSign(v.change ? M.compare(v.paid, price) : `${money(v.paid)} = ${money(price)}`, '', 'ok');
+  sfx.yes();
+  live(`${who(buyer)} paid ${money(v.paid)} for ${money(price)}.`);
+  await sleep(900); if (g !== gid) return;
+  for (const p of mat) intoTill(p);
+  await sleep(450); if (g !== gid) return;
+  if (v.change) {
+    if (opts.makeChange) await theirChange(g, buyer, price, v.paid, res.changeList);
+    else await countChange(g, buyer, price, res.changeList);
+    if (g !== gid) return;
+  }
+  // into the basket
+  current = null; sfx.pop(); placeItems(); hideSign();
+  await sleep(900);
+  return endTurn(g);
+}
+// The shopkeeper counts change up from the price: 45¢ … 50¢, 75¢, $1.
+async function countChange(g, buyer, price, list, fromSign = true) {
+  phase = 'counting'; setTurnLook();
+  if (fromSign) showSign(money(price), '', 'ok');
+  speak(M.say(price), true);
+  await sleep(700);
+  let run = price;
+  const made = [];
+  for (const k of list) {
+    if (g !== gid) return;
+    const c = cupCenter(k), p = makePiece(k, buyer, 'mat', c.x, c.y);
+    p.take = true; made.push(p);
+    run += KINDS[k].cents;
+    sfx.piece(k); placePieces(); speak(M.say(run));
+    showSign(`${money(price)} … ${money(run)}`, '', 'ok');
+    await sleep(800);
+  }
+  await sleep(700); if (g !== gid) return;
+  for (const p of made) toWallet(p, buyer);
+}
+// Players (or the owl) take their own change from the drawer, then ring.
+async function theirChange(g, buyer, price, paid, right) {
+  const owed = paid - price;
+  showSign(`${money(price)} … ${money(paid)}`, '', 'ok');
+  let taken;
+  if (game.players[buyer].owl) {
+    phase = 'counting'; setTurnLook();
+    speak(M.say(price));
+    await sleep(800);
+    let run = price;
+    for (const k of M.owlChange(owed, game.level, 0.15, game.r)) {
+      if (g !== gid) return;
+      const c = cupCenter(k), p = makePiece(k, buyer, 'mat', c.x, c.y);
+      p.take = true; run += KINDS[k].cents;
+      sfx.piece(k); placePieces(); speak(M.say(run));
+      await sleep(800);
+    }
+    const bell = $('bell'); bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); sfx.bell();
+    await sleep(500);
+  } else {
+    phase = 'change'; setTurnLook();
+    speak(`${M.say(price)}. Take your change.`, true);
+    await new Promise((res) => { changeWait = res; });
+    if (g !== gid) return;
+    phase = 'counting'; setTurnLook();
+  }
+  const mine = onMat().filter((p) => p.take);
+  taken = M.total(counts(mine));
+  if (taken === owed) {
+    sfx.yes(); showSign(`${money(price)} + ${money(taken)} = ${money(paid)}`, '', 'ok');
+    await sleep(1200); if (g !== gid) return;
+    for (const p of mine) toWallet(p, buyer);
+    return;
+  }
+  sfx.no();
+  showSign(`${money(price)} + ${money(taken)} = ${money(price + taken)}`, M.compare(price + taken, paid), 'no');
+  speak(taken > owed ? 'Too much change' : 'Not enough change', true);
+  live(`${money(price)} plus ${money(taken)} is ${money(price + taken)}, not ${money(paid)}. ${who(buyer)} sits out next turn.`);
+  for (const p of mine) p.el.classList.add('extra');
+  await sleep(2200); if (g !== gid) return;
+  for (const p of mine) intoTill(p);
+  game.players[buyer].sitOut = true;
+  setTurnLook();
+  await sleep(400);
+  await countChange(g, buyer, price, right);
+}
+
+// ═══════ THE OWL ═══════
+async function owlTurn(g) {
+  await sleep(1100); if (g !== gid) return;
+  const i = M.owlChoice(game);
+  if (i < 0) return endTurn(g);
+  current = game.shelf[i];
+  const el = itemEls.get(current);
+  el.classList.remove('picked'); void el.offsetWidth; el.classList.add('picked');
+  sfx.pop(); placeItems(); speak(`${current.name}, ${M.say(current.price)}`, true);
+  await sleep(1400);
+  const pay = M.owlPayment(game, i, 0.15);
+  let run = 0;
+  for (let k = KINDS.length - 1; k >= 0; k--)
+    for (let n = 0; n < pay[k]; n++) {
+      if (g !== gid) return;
+      toMat(lastOf(1, k));
+      run += KINDS[k].cents; speak(M.say(run));
+      await sleep(850);
+    }
+  await sleep(500); if (g !== gid) return;
+  ring(g);
+}
+
+// ═══════ THE END ═══════
+async function showEnd(g) {
+  phase = 'over'; setTurnLook();
+  await sleep(500); if (g !== gid) return;
+  const cols = $('endCols');
+  cols.innerHTML = '';
+  const res = M.result(game);
+  const colEls = [0, 1].map((p) => {
+    const c = document.createElement('div');
+    c.className = 'endCol';
+    c.innerHTML = `<div class="endBadge">${badgeSVG(p)}${CROWN}</div><div class="endItems">${game.players[p].basket.map((it) => `<div class="endItem">${itemSVG(it.key)}<span class="p">${money(it.price)}</span></div>`).join('')}</div><div class="endTotal"></div>`;
+    return c;
+  });
+  const sign = document.createElement('div');
+  sign.id = 'endSign';
+  cols.append(colEls[0], sign, colEls[1]);
+  $('end').classList.add('open');
+  await sleep(700);
+  for (const p of [0, 1]) {
+    let run = 0;
+    const its = [...colEls[p].querySelectorAll('.endItem')];
+    const tot = colEls[p].querySelector('.endTotal');
+    tot.textContent = money(0);
+    for (const [j, el] of its.entries()) {
+      if (g !== gid) return;
+      run += game.players[p].basket[j].price;
+      el.classList.add('lit'); tot.textContent = money(run); sfx.tick();
+      await sleep(550);
+    }
+    await sleep(350);
+  }
+  sign.textContent = res.sign;
+  sign.classList.add('show');
+  speak(M.say(res.totals[0]) + (res.winner === -1 ? ' equals ' : res.winner === 0 ? ' is more than ' : ' is less than ') + M.say(res.totals[1]), true);
+  await sleep(1200); if (g !== gid) return;
+  for (const p of res.winner === -1 ? [0, 1] : [res.winner]) colEls[p].classList.add('win');
+  sfx.win(); confetti();
+  speak(res.winner === -1 ? 'A tie!' : `${who(res.winner)} wins!`);
+  live(`${money(res.totals[0])} and ${money(res.totals[1])}. ${res.winner === -1 ? 'A tie.' : who(res.winner) + ' spent the most and wins.'}`);
+}
+function confetti() {
+  if (reduced) return;
+  const cols = ['#ff5a5a', '#ffcc33', '#3fa7f5', '#6fd34f', '#9b5de5', '#ff7aa8', '#1a9e93'];
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = cols[i % cols.length];
+    c.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px');
+    c.style.setProperty('--rot', (Math.random() * 1080 - 540) + 'deg');
+    c.style.animationDuration = 2.2 + Math.random() * 1.8 + 's';
+    c.style.animationDelay = Math.random() * 0.6 + 's';
+    document.body.append(c);
+    setTimeout(() => c.remove(), 5000);
+  }
+}
+
+// ═══════ START, MENU ═══════
+function miniMoney(keys, scale = 1.9) {
+  let x = 0;
+  const parts = keys.map((key) => {
+    const k = M.kindOf(key), w = pieceW(k) * scale, h = pieceH(k) * scale;
+    const s = `<div style="position:absolute;left:${x}px;top:${(48 - h) / 2 + (KINDS[k].coin ? 0 : 0)}px;width:${w}px;height:${h}px">${pieceSVG(k)}</div>`;
+    x += w + 4;
+    return s;
+  });
+  return `<div style="position:relative;height:48px;width:${x}px">${parts.join('')}</div>`;
+}
+function buildStart() {
+  $('titleArt').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${ART.balloon()}</svg>`;
+  const pair = (a, b) => `<svg viewBox="0 0 210 100" width="170" height="80" aria-hidden="true"><g transform="translate(5 5) scale(.9)">${BADGES[0]}</g><text x="105" y="62" font-size="30" font-weight="800" text-anchor="middle" fill="#8a7d70" font-family="Lexend">+</text><g transform="translate(115 5) scale(.9)">${b}</g></svg>`;
+  $('cTwo').innerHTML = pair(0, BADGES[1]) + '<small>Two players</small>';
+  $('cOwl').innerHTML = pair(0, BADGES.owl) + '<small>Play the owl</small>';
+  const lv = { coins: ['quarter', 'dime', 'nickel'], pennies: ['quarter', 'dime', 'nickel', 'penny'], bills: ['one', 'quarter', 'dime'] };
+  for (const b of document.querySelectorAll('[data-level]')) {
+    const L = M.levelOf(b.dataset.level);
+    b.innerHTML = miniMoney(lv[L.key], L.key === 'bills' ? 0.75 : 1.9) + `<small>${L.name}</small>`;
+    b.setAttribute('aria-label', L.name);
+    b.addEventListener('click', () => { opts.level = L.key; for (const o of document.querySelectorAll('[data-level]')) o.setAttribute('aria-pressed', o === b); });
+  }
+  const setOwl = (v) => { opts.owl = v; $('cTwo').setAttribute('aria-pressed', !v); $('cOwl').setAttribute('aria-pressed', v); };
+  $('cTwo').onclick = () => setOwl(false);
+  $('cOwl').onclick = () => setOwl(true);
+  $('play').onclick = () => { audio(); $('start').classList.remove('open'); newGame(); };
+  $('again').onclick = () => { $('end').classList.remove('open'); newGame(); };
+}
+function toggle(id, key, after) {
+  const b = $(id);
+  b.setAttribute('aria-pressed', opts[key]);
+  b.onclick = () => { opts[key] = !opts[key]; b.setAttribute('aria-pressed', opts[key]); after && after(); };
+}
+$('menuBtn').onclick = () => { const m = $('menu'), o = !m.classList.contains('open'); m.classList.toggle('open', o); $('menuBtn').setAttribute('aria-expanded', o); };
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menu, #menuBtn')) { $('menu').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', false); } });
+$('mNew').onclick = () => { gid++; $('menu').classList.remove('open'); $('end').classList.remove('open'); $('start').classList.add('open'); phase = 'start'; };
+toggle('mValues', 'values', () => document.body.classList.toggle('values', opts.values));
+toggle('mCount', 'countOn', () => game && placePieces());
+toggle('mChange', 'makeChange');
+toggle('mSound', 'sound');
+toggle('mVoice', 'voice', () => { if (!opts.voice && 'speechSynthesis' in window) speechSynthesis.cancel(); });
+$('mGarden').href = location.pathname.includes('/apps/') ? '../../' : '/';
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('menu').classList.remove('open'); });
+
+let resizeT;
+addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(layout, 60); });
+buildStart();
+for (const p of [0, 1]) $('basket' + p).append($('basketArt').content.cloneNode(true));
+layout();
+// For tests: a read-only look at the game.
+window.marketDay = { get game() { return game; }, get phase() { return phase; }, get current() { return current; }, pieces: () => pieces.map(({ id, k, owner, at }) => ({ id, k, owner, at })), opts };
+</script>
+</body>
+</html>
