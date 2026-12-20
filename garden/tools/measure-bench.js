@@ -730,6 +730,8 @@ export function mount(ctx) {
 
   return {
     bounds: () => box,
+    // Every instrument's 0 end, at the front-left: laid against the Number Line, 0 meets 0.
+    zero: () => new V3(0, 0, 0),
     directTap: (x, y) => !!barAt(x, y) || !!tapeCaseAt(x, y),
     save: () => ({
       front,

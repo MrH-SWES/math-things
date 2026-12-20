@@ -613,6 +613,8 @@ export function mount(ctx) {
 
   return {
     bounds: contentBox,
+    // Zero is the left end of the line, where the first cube starts: a ruler laid against it starts here.
+    zero: () => new V3(0, 0, 0),
     unitMesh: () => slots.unit.mesh,
     prepare() {
       for (const b of Object.values(beads)) ctx.sizeHandle(b.group, 2 * BEAD_R, 18, b.scale);

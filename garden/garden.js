@@ -6,6 +6,7 @@ import { catalog, sections } from './catalog.js';
 import { createDocks } from './docks.js';
 import { focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
 import { snapYaw, startSnap, stepYaw, wrapPi } from './yaw-snap.js';
+import { layAgainst } from './zero-snap.js';
 
 const V3 = THREE.Vector3,
   clamp = THREE.MathUtils.clamp;
@@ -1164,6 +1165,21 @@ function move(e) {
     t?.fire('pointermove', e);
   }
 }
+// A flat tool that knows its zero, let go near another, lies against it zero to zero.
+function settleAgainst(t) {
+  if (!t.api.zero || t.tilt || t.board) return;
+  const shape = (o) => {
+    const box = o.api.bounds();
+    return { pos: o.root.position, yaw: o.root.rotation.z, offset: o.group.position, box, zero: o.api.zero() };
+  };
+  const others = live().filter((o) => o !== t && o.out && o.api.zero && !o.tilt && !o.board);
+  const fit = layAgainst(shape(t), others.map(shape));
+  if (!fit) return;
+  t.root.position.set(fit.x, fit.y, floor);
+  t.root.rotation.z = fit.yaw;
+  t.root.updateMatrixWorld(true);
+  t.changed = true;
+}
 function up(e) {
   if (blocked.delete(e.pointerId)) return stop(e);
   if (owner?.id === e.pointerId || owner?.ids?.has(e.pointerId)) {
@@ -1176,6 +1192,7 @@ function up(e) {
         hand.ring.material.dispose();
       }
       canvas.style.cursor = '';
+      if (e.type === 'pointerup') settleAgainst(hand.move);
       invalidate();
     }
     if (hand.pending && e.type === 'pointerup') {
