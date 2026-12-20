@@ -161,11 +161,13 @@ export function mountMachine(ctx, kind) {
   function pieceGeo(w, h, d = CUBE) {
     return new RoundedBoxGeometry(w - 2 * G, h - 2 * G, d, 3, 0.09).translate(w / 2, -h / 2, d / 2);
   }
-  const GEO = [pieceGeo(1, 1), pieceGeo(1, 10), pieceGeo(10, 10), pieceGeo(10, 10, 10 - 2 * G)];
+  // A flat stands on its edge (Will, Dec 20): one unit wide, ten tall, ten deep along Z, so it is ten rods
+  // stacked toward you, and ten flats side by side are exactly the cube.
+  const GEO = [pieceGeo(1, 1), pieceGeo(1, 10), pieceGeo(1, 10, 10 - 2 * G), pieceGeo(10, 10, 10 - 2 * G)];
   const SIZE = [
     [1, 1, CUBE],
     [1, 10, CUBE],
-    [10, 10, CUBE],
+    [1, 10, 10 - 2 * G],
     [10, 10, 10 - 2 * G],
   ];
   // Hollow outlines (subtraction): the bottom number, waiting to be filled
@@ -421,14 +423,13 @@ export function mountMachine(ctx, kind) {
   function rowW(p, n) {
     if (n <= 0) return 0;
     if (p === 0) return Math.ceil(n / 10) * 1.6 - 0.6;
-    if (p === 1) return n <= 10 ? n : 11.5 + (n - 10);
-    if (p === 2) return n <= 10 ? 10 + 1.2 * (n - 1) : 20.8 + 1.5 + 10 + 1.2 * (n - 11);
+    // rods and standing flats line up side by side, a break after ten
+    if (p === 1 || p === 2) return n <= 10 ? n : 11.5 + (n - 10);
     return 10;
   }
   function slot(p, k) {
     if (p === 0) return [Math.floor(k / 10) * 1.6, -(k % 10), 0];
-    if (p === 1) return [k < 10 ? k : 11.5 + (k - 10), 0, 0];
-    if (p === 2) return k < 10 ? [1.2 * k, 0, 0.5 * k] : [22.3 + 1.2 * (k - 10), 0, 0.5 * (k - 10)];
+    if (p === 1 || p === 2) return [k < 10 ? k : 11.5 + (k - 10), 0, 0];
     return [0, 0, 0];
   }
   const MIN_W = [3, 10, 10, 10];
@@ -607,7 +608,7 @@ export function mountMachine(ctx, kind) {
     signS.to.set(left - 3, TOP.b - 5, 0.4);
     const hiY = ADD ? TOP.c + PAD + 0.5 : PUCK_Y + 2.3;
     const loY = ADD ? PUCK_Y - 2.3 : SUM_BOT - 0.5;
-    const tall = ADD && S.T === 2 ? 10.2 : 9;
+    const tall = S.T === 2 ? 10.2 : 9; // a standing flat (or a carried cube) is ten deep
     bounds = new THREE.Box3(new V3(left - 5.6, loY, -0.5), new V3(0.5, hiY, tall));
     lockLook();
     requestRender();
@@ -752,7 +753,11 @@ export function mountMachine(ctx, kind) {
     const COLLAPSE = REDUCED ? 0 : 320;
     ten.forEach((pc, k) => {
       if (p === 2) {
-        // a fan of ten flats squares up into a stack the size of the cube they become
+        // ten standing flats close up side by side into the cube they become
+        pc.nextDelay = 0;
+        retarget(pc, new V3(at.x + k, at.y, 0), now);
+      } else if (p === 1) {
+        // ten rods stack up toward you into the standing flat they become
         pc.nextDelay = 0;
         retarget(pc, new V3(at.x, at.y, k * 0.98), now);
       }
@@ -844,8 +849,8 @@ export function mountMachine(ctx, kind) {
     old.dying = now;
     const fresh = [];
     for (let i = 0; i < 10; i++) {
-      // the ten start exactly where the one was: a flat is ten rods, a rod is ten ones
-      const pos = at.clone().add(q === 2 ? new V3(i, 0, 0) : new V3(0, -i, 0));
+      // the ten start exactly where the one was: a standing flat is ten rods stacked toward you, a rod ten ones
+      const pos = at.clone().add(q === 2 ? new V3(0, 0, i) : new V3(0, -i, 0));
       const pc = newPiece(q - 1, pos);
       pc.nextDelay = REDUCED ? 0 : 260 + i * 35;
       fresh.push(pc);

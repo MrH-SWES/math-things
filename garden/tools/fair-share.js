@@ -70,7 +70,7 @@ export function mount(ctx) {
 
   // ── LAYOUT ── (screen-aligned: X right, Y up, Z toward the viewer; 1 unit = 1 unit cube's cell)
   // Three glass bins across the top (hundreds, tens, ones, in place order), plates below.
-  // Ten rods side by side make a flat's footprint; ten units stacked make a rod's: ancestry shows.
+  // Ten rods stacked toward you make a standing flat; ten units stacked make a rod: ancestry shows.
   const PAD = 1,
     BIN_GAP = 3.2,
     PLATE_PAD = 1.2,
@@ -180,10 +180,12 @@ export function mount(ctx) {
   });
 
   // Local origin at a piece's top-left cell corner, so seams fall on whole units
-  function pieceGeo(w, h) {
-    return new RoundedBoxGeometry(w - 2 * G, h - 2 * G, CUBE, 3, 0.1).translate(w / 2, -h / 2, CUBE / 2);
+  function pieceGeo(w, h, d = CUBE) {
+    return new RoundedBoxGeometry(w - 2 * G, h - 2 * G, d, 3, 0.1).translate(w / 2, -h / 2, d / 2);
   }
-  const GEO = [pieceGeo(1, 1), pieceGeo(1, 10), pieceGeo(10, 10)];
+  // A flat stands on its edge (Will, Dec 20): one wide, ten tall, ten deep along Z: ten rods stacked toward you.
+  const FLAT_D = 10 - 2 * G;
+  const GEO = [pieceGeo(1, 1), pieceGeo(1, 10), pieceGeo(1, 10, FLAT_D)];
 
   // ── TEXT ──
   const texCache = new Map();
@@ -367,16 +369,8 @@ export function mount(ctx) {
 
   // Slots inside a bin: (x, y) offsets of a piece's top-left corner from the bin's inner top-left
   function binShape(p, n) {
-    if (p === 2) {
-      const c = n <= 4 ? 2 : 3,
-        rows = Math.max(1, Math.ceil(n / c));
-      return {
-        w: Math.max(10, Math.min(Math.max(n, 1), c) * 11 - 1),
-        h: Math.max(10, rows * 11 - 1),
-        slot: (k) => [(k % c) * 11, -Math.floor(k / c) * 11],
-      };
-    }
-    if (p === 1) {
+    // standing flats line up side by side, like rods
+    if (p === 1 || p === 2) {
       const groups = Math.max(1, Math.ceil(n / 10)),
         gpr = groups > 1 ? 2 : 1,
         rows = Math.ceil(groups / gpr);
@@ -392,7 +386,7 @@ export function mount(ctx) {
   // A plate holds flats fanned left, then rods side by side, then units stacked in tens
   function plateShape(nf, nr, nu) {
     const parts = [];
-    if (nf) parts.push({ p: 2, w: 10 + 1.6 * (nf - 1) });
+    if (nf) parts.push({ p: 2, w: nf });
     if (nr) parts.push({ p: 1, w: nr });
     if (nu) parts.push({ p: 0, w: Math.ceil(nu / 10) * 1.6 - 0.6 });
     let x = 0;
@@ -404,7 +398,7 @@ export function mount(ctx) {
     return { w: x, off };
   }
   const plateSlot = (p, k) =>
-    p === 2 ? [1.6 * k, 0, 0.14 * k] : p === 1 ? [k, 0, 0] : [Math.floor(k / 10) * 1.6, -(k % 10), 0];
+    p === 2 || p === 1 ? [k, 0, 0] : [Math.floor(k / 10) * 1.6, -(k % 10), 0];
 
   let bounds = new THREE.Box3();
   function layout() {
@@ -463,7 +457,7 @@ export function mount(ctx) {
     const rows = Math.ceil(S.d / per);
     bounds = new THREE.Box3(
       new V3(Math.min(-PAD, x0) - 0.5, top0 - rows * (10 + 2 * PLATE_PAD + 4) + 3, -0.5),
-      new V3(Math.max(bankW + PAD, x0 + rowW) + 0.5, PAD + 0.5, 1.2),
+      new V3(Math.max(bankW + PAD, x0 + rowW) + 0.5, PAD + 0.5, topPlace() === 2 ? FLAT_D + 0.2 : 1.2),
     );
     lockLook();
     requestRender();
@@ -573,8 +567,9 @@ export function mount(ctx) {
       const at = old.cur.clone();
       old.dying = performance.now() + (REDUCED ? 0 : Math.min(o * 40, 700));
       for (let i = 0; i < 10; i++) {
-        // The ten new pieces start exactly where the old one was: a flat is ten rods, a rod is ten units
-        const pos = at.clone().add(p === 2 ? new V3(i, 0, 0) : new V3(0, -i, 0));
+        // The ten new pieces start exactly where the old one was: a standing flat is ten rods stacked toward
+        // you, a rod is ten units
+        const pos = at.clone().add(p === 2 ? new V3(0, 0, i) : new V3(0, -i, 0));
         const pc = newPiece(p - 1, pos, false);
         pc.nextDelay = REDUCED ? 0 : 260 + Math.min(o * 40, 700) + i * 35;
         fresh.push(pc);
