@@ -282,7 +282,9 @@ This is the current **revision 3 palette: candy pastels** (Will, Dec 20).
 
 Only three fraction colors are place-value colors, because only those three
 fractions *are* place values: one whole (ones red), tenths (tenths cyan) and
-hundredths (hundredths orange). Every other part size has its **own candy
+hundredths (hundredths orange). These three stay in their place-value
+colors and never go pastel (Will, Dec 20: "Decimals stay as are"). Every
+other part size has its **own candy
 pastel**, so halves, fourths and eighths side by side in a fraction wall or a
 set of circles are told apart at a glance. Place-value enamel is fully
 saturated; fraction enamel is light, sweet and fun, so a fraction piece never
