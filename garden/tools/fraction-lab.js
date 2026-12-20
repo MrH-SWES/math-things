@@ -179,6 +179,8 @@ export function mount(ctx) {
   on('pointercancel',()=>{hand=null;});
   rebuild(false);
   return {
+    // The whole bar's left end: stacked with a line, 0 meets 0.
+    zero:()=>new V3(LEFT,0,0),
     bounds:()=>new THREE.Box3(new V3(LEFT-2.25,-(Math.max(1,model.view().rows.length)-1)*STEP-H/2-.36,-.15),new V3(LEFT+W+.42,H/2+.36,guideZ+.02)),
     directTap:(x,y)=>!!hit(x,y),
     bareGlass:(ray,x,y)=>!hit(x,y),

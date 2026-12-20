@@ -24,6 +24,7 @@ const THREE = await import('three');
 const V3 = THREE.Vector3;
 const { layAgainst, REACH } = await import(pathToFileURL(root + 'zero-snap.js').href);
 const { CM } = await import(pathToFileURL(root + 'tools/measure-bench.js').href);
+const { shapeOf } = await import(pathToFileURL(root + 'anchors.js').href);
 
 globalThis.matchMedia = () => ({ matches: true });
 globalThis.window ??= globalThis;
@@ -95,9 +96,9 @@ async function seat(id, at, yaw = 0) {
   r.position.set(at[0], at[1], 0);
   r.rotation.z = yaw;
   r.updateMatrixWorld(true);
-  return { id, api, root: r, group, press: (i) => els.get(i)?.click() };
+  return { id, api, root: r, group, section: 'Measuring', press: (i) => els.get(i)?.click() };
 }
-const shape = (t) => ({ pos: t.root.position, yaw: t.root.rotation.z, offset: t.group.position, box: t.api.bounds(), zero: t.api.zero() });
+const shape = (t) => shapeOf(t);
 function settle(t, others) {
   const fit = layAgainst(shape(t), others.map(shape));
   if (!fit) return null;

@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { floor } from './room.js';
 import { footprint } from './placement.js';
+import { relative, place, union } from './stack.js';
 
 const V3 = THREE.Vector3;
 export const STEP = Math.PI / 4; // one side of an octagon
@@ -55,7 +56,7 @@ function touching(a, b, gap = GAP) {
 
 export function createDocks(env) {
   const { scene, controls, camera, live, invalidate, busy, atFloor, occupied, reduced } = env;
-  const state = { on: false, initialized: false, yaw: 0, anchor: new V3(), radius: 0, seats: new Map(), dims: new Map(), pads: new Map() };
+  const state = { on: false, initialized: false, yaw: 0, anchor: new V3(), radius: 0, seats: new Map(), dims: new Map(), pads: new Map(), stacks: new Map() };
 
   // --- the ring ---------------------------------------------------------
   function frameAt(k, R = state.radius) {
@@ -68,9 +69,8 @@ export function createDocks(env) {
   function dimsFor(k) {
     const t = state.seats.get(k);
     if (!t) return DEFAULT;
-    t.root.updateMatrixWorld(true);
-    const f = footprint(t);
-    return [Math.max(DEFAULT[0], 2 * f.radius(f.x) + 2 * MARGIN), Math.max(DEFAULT[1], 2 * f.radius(f.y) + 2 * MARGIN)];
+    const u = extent(t);
+    return [Math.max(DEFAULT[0], u.width + 2 * MARGIN), Math.max(DEFAULT[1], u.depth + 2 * MARGIN)];
   }
   // Smallest ring on which no two pads touch. Widths set the spacing.
   function solve(dims) {
@@ -88,18 +88,44 @@ export function createDocks(env) {
   const held = new Map();
 
   // Place a tool: yaw to the dock's heading and its footprint's centre on the pad.
+  // A stack moves as one: the base turns to the dock, the tools laid against it keep their places
+  // beside it, and the middle of the whole stack goes on the pad.
   function settle(t, k) {
     const { psi, pos } = frameAt(k);
     t.root.rotation.z = psi;
     t.root.updateMatrixWorld(true);
+    carry(t);
     const c = centreOf(t);
-    t.root.position.x += pos.x - c.x;
-    t.root.position.y += pos.y - c.y;
-    t.root.updateMatrixWorld(true);
+    for (const m of members(t)) {
+      m.root.position.x += pos.x - c.x;
+      m.root.position.y += pos.y - c.y;
+      m.root.updateMatrixWorld(true);
+    }
+  }
+  const members = (t) => [t, ...(state.stacks.get(t) ?? []).map((r) => r.t)];
+  const poseOf = (t) => ({ x: t.root.position.x, y: t.root.position.y, yaw: t.root.rotation.z });
+  function carry(base) {
+    for (const r of state.stacks.get(base) ?? []) {
+      const p = place(poseOf(base), r.rel);
+      r.t.root.position.x = p.x;
+      r.t.root.position.y = p.y;
+      r.t.root.rotation.z = p.yaw;
+      r.t.root.updateMatrixWorld(true);
+    }
+  }
+  // The floor the whole stack covers, along the base's heading.
+  function extent(t) {
+    const all = members(t);
+    for (const m of all) m.root.updateMatrixWorld(true);
+    return union(all.map((m) => footprint(m)), t.root.rotation.z);
   }
   function centreOf(t) {
-    t.root.updateMatrixWorld(true);
-    return t.api.bounds().getCenter(new V3()).applyMatrix4(t.group.matrixWorld);
+    if (!state.stacks.get(t)?.length) {
+      t.root.updateMatrixWorld(true);
+      return t.api.bounds().getCenter(new V3()).applyMatrix4(t.group.matrixWorld);
+    }
+    const c = extent(t).centre;
+    return new V3(c.x, c.y, floor);
   }
   function layout() {
     held.clear();
@@ -321,12 +347,40 @@ export function createDocks(env) {
   function release(t) {
     if (t?.seat === undefined) return;
     held.delete(t);
-    if (state.seats.get(t.seat) === t) state.seats.delete(t.seat);
+    if (t.stackedOn) {
+      // A tool taken off a stack leaves the others where they are.
+      const rest = (state.stacks.get(t.stackedOn) ?? []).filter((r) => r.t !== t);
+      if (rest.length) state.stacks.set(t.stackedOn, rest);
+      else state.stacks.delete(t.stackedOn);
+      delete t.stackedOn;
+    } else if (state.stacks.get(t)?.length) {
+      // The base leaves: the next tool in the stack holds the seat, and nobody moves.
+      const [next, ...rest] = state.stacks.get(t).map((r) => r.t);
+      state.stacks.delete(t);
+      delete next.stackedOn;
+      state.seats.set(t.seat, next);
+      if (rest.length) state.stacks.set(next, rest.map((m) => ({ t: m, rel: relative(poseOf(next), poseOf(m)) })));
+      for (const m of rest) m.stackedOn = next;
+    } else if (state.seats.get(t.seat) === t) state.seats.delete(t.seat);
     delete t.seat;
     if (!state.seats.size) state.radius = solve(new Map(SLOTS.map((k) => [k, DEFAULT])));
     state.dims = allDims();
     paint();
     invalidate();
+  }
+  // Lay `t` on the dock `on` already holds (Will, Dec 19: machines never stack; anchors.js leaves
+  // them out, and the loose Zooming Number Line and Place Value Blocks too).
+  function stack(t, on) {
+    const base = on?.stackedOn ?? on;
+    if (!state.on || base?.seat === undefined || state.seats.get(base.seat) !== base || t === base || !eligible(t)) return false;
+    if (t.seat !== undefined) release(t);
+    const list = state.stacks.get(base) ?? [];
+    list.push({ t, rel: relative(poseOf(base), poseOf(t)) });
+    state.stacks.set(base, list);
+    t.seat = base.seat;
+    t.stackedOn = base;
+    layout();
+    return true;
   }
   function toggleSeat(t) {
     if (t.seat !== undefined) release(t);
@@ -428,7 +482,7 @@ export function createDocks(env) {
       t.root.updateMatrixWorld(true);
       const f = footprint(t),
         c = centreOf(t);
-      return { id: t.id, half: [f.radius(f.x), f.radius(f.y)], centre: [c.x, c.y], yaw: t.root.rotation.z };
+      return { id: t.id, half: [f.radius(f.x), f.radius(f.y)], centre: [c.x, c.y], yaw: t.root.rotation.z, stack: (state.stacks.get(t) ?? []).map((r) => r.t.id) };
     };
     return {
       on: state.on,
@@ -452,6 +506,6 @@ export function createDocks(env) {
     root.visible = state.on && !focused;
     bar.inert = focused;
   }
-  return { enable, disable, seat, release, toggleSeat, go, sync, inspect, available, at,
+  return { enable, disable, seat, release, stack, toggleSeat, go, sync, inspect, available, at,
     occupant: (k) => state.seats.get(k), setFocused, setFinish, get on() { return state.on; }, eligible, bar };
 }

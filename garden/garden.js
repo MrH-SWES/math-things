@@ -7,6 +7,7 @@ import { createDocks } from './docks.js';
 import { focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
 import { snapYaw, startSnap, stepYaw, wrapPi } from './yaw-snap.js';
 import { layAgainst } from './zero-snap.js';
+import { anchorOf, shapeOf } from './anchors.js';
 
 const V3 = THREE.Vector3,
   clamp = THREE.MathUtils.clamp;
@@ -1165,20 +1166,30 @@ function move(e) {
     t?.fire('pointermove', e);
   }
 }
-// A flat tool that knows its zero, let go near another, lies against it zero to zero.
+// A tool let go near another lies against it, anchor to anchor: zero to zero, pivot to pivot, or
+// pivot to zero (anchors.js). If the other is seated in a dock, the two now share that dock.
 function settleAgainst(t) {
-  if (!t.api.zero || t.tilt || t.board) return;
-  const shape = (o) => {
-    const box = o.api.bounds();
-    return { pos: o.root.position, yaw: o.root.rotation.z, offset: o.group.position, box, zero: o.api.zero() };
-  };
-  const others = live().filter((o) => o !== t && o.out && o.api.zero && !o.tilt && !o.board);
-  const fit = layAgainst(shape(t), others.map(shape));
+  const mine = shapeOf(t);
+  if (!mine) return;
+  const others = live().filter((o) => o !== t && o.out && anchorOf(o));
+  const fit = layAgainst(mine, others.map(shapeOf));
   if (!fit) return;
   t.root.position.set(fit.x, fit.y, floor);
   t.root.rotation.z = fit.yaw;
   t.root.updateMatrixWorld(true);
   t.changed = true;
+  const o = others[fit.index];
+  // Two standing pivots, the Protractor in front of The Dial, also meet at the same height.
+  if (t.board && o.board && anchorOf(t).kind === 'pivot' && anchorOf(o).kind === 'pivot') {
+    const at = (x) => anchorOf(x).point.clone().applyMatrix4(x.group.matrixWorld).z;
+    const low = t.api.bounds().clone().applyMatrix4(t.group.matrix).min.z;
+    const lift = Math.max(at(o) - at(t), 0.2 - low);
+    t.group.position.z += lift;
+    if (t.eyeline !== undefined) t.eyeline += lift;
+    t.group.updateMatrix();
+    t.root.updateMatrixWorld(true);
+  }
+  if (o.seat !== undefined) docks.stack(t, o);
 }
 function up(e) {
   if (blocked.delete(e.pointerId)) return stop(e);

@@ -1,0 +1,58 @@
+// Where each tool is held when it stacks with another (Will, Dec 19 and 20).
+//
+// "Tools stack at zero." Grids, blocks, bars, rulers and lines keep their zero at the front-left,
+// and that IS their anchor. Pivots (The Dial, the Protractor) and symmetric tools (the Pan Balance's
+// fulcrum, the Polygon Jig's middle) are held at their centre: "for symmetrical tools, zero is the
+// midpoint." Two anchors meet zero to zero, pivot to pivot, or pivot to zero.
+//
+// Machines never stack: reference tools go on the next dock instead. The Zooming Number Line and the
+// Place Value Blocks are loose objects and are never docked, so they have no anchor either.
+//
+// An anchor is a point in the tool's own (group-local) units. Only its x matters for lining up: the
+// tools then rest edge to edge, in front of or behind one another, the way real objects would.
+import * as THREE from 'three';
+
+const V3 = THREE.Vector3;
+// id -> [kind, local x of the anchor]. A tool may instead export zero() or pivot() itself.
+export const ANCHORS = {
+  'number-line': ['zero', 0],
+  'measure-bench': ['zero', 0],
+  'fraction-number-line': ['zero', 0],
+  'array-architect-3d': ['zero', 0], // the times table's first cell starts at x = 0
+  'bar-model-3d': ['zero', 0], // every bar starts against the aluminium stop at x = 0
+  'ten-frame': ['zero', 0],
+  'rekenrek': ['zero', 0],
+  'fraction-lab': ['zero'], // its own zero() export: the left end of the whole bar
+  'the-dial': ['pivot', 0],
+  'protractor': ['pivot', 0],
+  'pan-balance': ['pivot', 0], // the fulcrum, at the midpoint
+  'polygon-jig': ['pivot', 0], // the middle of the board, where the grid crosses
+};
+
+// { kind: 'zero' | 'pivot', point: V3 } in the tool's group-local units, or null.
+export function anchorOf(t) {
+  const entry = ANCHORS[t.id];
+  if (!entry || t.dockable === false || t.section === 'Machines') return null;
+  const [kind, x] = entry;
+  const own = kind === 'pivot' ? t.api?.pivot : t.api?.zero;
+  if (own) return { kind, point: own() };
+  if (x === undefined) return null;
+  return { kind, point: new V3(x, 0, 0) };
+}
+
+// The floor-plane picture of a tool that zero-snap.js works with: its root's position and heading,
+// its box and its anchor's x, both in root-local floor units (the group's tilt and offset applied).
+export function shapeOf(t) {
+  const a = anchorOf(t);
+  if (!a) return null;
+  t.group.updateMatrix();
+  const box = t.api.bounds().clone().applyMatrix4(t.group.matrix);
+  const p = a.point.clone().applyMatrix4(t.group.matrix);
+  return {
+    pos: { x: t.root.position.x, y: t.root.position.y },
+    yaw: t.root.rotation.z,
+    box: { min: { x: box.min.x, y: box.min.y }, max: { x: box.max.x, y: box.max.y } },
+    anchor: p.x,
+    kind: a.kind,
+  };
+}
