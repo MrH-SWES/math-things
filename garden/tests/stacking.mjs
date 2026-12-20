@@ -172,7 +172,7 @@ await check('every stacking tool has an anchor of the right kind; machines and l
       const t = { ...entry(id), api: {} };
       const a = ['fraction-lab', 'fraction-pieces'].includes(id) ? ANCHORS[id] : anchorOf(t);
       if (name === 'Machines' || id === 'zooming-number-line' || id === 'place-value-blocks-original') assert.equal(anchorOf(t), null, id + ' never stacks');
-      else if (['the-dial', 'protractor', 'pan-balance', 'polygon-jig', 'fraction-pieces'].includes(id)) assert.equal(a.kind ?? a[0], 'pivot', id + ' is held at its centre');
+      else if (['the-dial', 'protractor', 'pan-balance', 'polygon-jig', 'fraction-pieces', 'number-bond'].includes(id)) assert.equal(a.kind ?? a[0], 'pivot', id + ' is held at its centre');
       else assert.equal(a.kind ?? a[0], 'zero', id + ' is held at its zero, front-left ("zero is zero")');
     }
   }
@@ -206,6 +206,15 @@ await check('pivot to zero: the Protractor\'s centre over the number line\'s 0, 
   lined(prot, line, 'back', 'protractor behind the line');
   const bal = await seat('pan-balance', [0, 0], 0);
   lined(bal, line, 'back', 'balance behind the line');
+});
+
+await check('Number Bond is held at its middle: centre over the Ten Frame\'s 0, and on The Dial\'s centre', async () => {
+  const frame = await seat('ten-frame', [0, 0], 0);
+  const bond = await seat('number-bond', [0, 0], 0);
+  lined(bond, frame, 'back', 'bond behind the ten frame');
+  const dial = await seat('the-dial', [0, 0], 0.4);
+  const bond2 = await seat('number-bond', [0, 0], 0.4);
+  lined(bond2, dial, 'front', 'bond before the dial');
 });
 
 await check('Fraction Pieces is circles only and is held at the middle of its circles (Dec 20)', async () => {

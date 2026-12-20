@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 27 Math Things. Twenty-five can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 28 Math Things. Twenty-six can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -19,7 +19,7 @@ python3 -m http.server 4193 --bind 127.0.0.1 --directory garden
 - **Focus** by tapping a docked tool. The tool fills the available view in its own orientation. The other tools and docks fade out and stop receiving input. Dragging a piece directly in the room still edits it. Press **Done** at the top left or **Esc** to return to the exact previous view and selection. Your edits stay with the tool.
 - **Move a whole tool** by dragging its four-arrow grip. Drag the round arrow to turn it in place. On an upright board, swipe that arrow sideways.
 - **Lay a ruler against a line.** Let go of the Measure Bench near the Number Line, turned the same way, and it slides the last few centimetres so its 0 sits under the line's 0 and its edge rests against the tray, in front or behind. Either tool can be the one you move. Nothing is scaled, so the 10 cm mark meets the end of the first cube and 100 cm meets the end of the tenth: one cube is a decimetre.
-- **Stack tools, anchor to anchor.** Let go of a tool near another, turned the same way, and it slides the last 20 cm so their anchors line up and the two rest edge to edge, one in front of the other. Lines, rulers, bars and grids are held at their zero, front-left ("zero is zero": Number Line, Measure Bench, Fraction & Decimal Space, Fraction & Decimal Tabletop, Fraction Bars, Volume Space, Exponent Understander, Multiple Stacks, Array Board, Division Board, Bar Model, Ten Frame, Rekenrek). The Dial, the Protractor, the Pan Balance's fulcrum, the Polygon Jig's middle and the middle of Fraction Pieces' row of circles are held at their centre. Zero meets zero, pivot meets pivot, and a pivot meets a zero: a number line on the floor in front of the standing Array Board, the Protractor standing in front of The Dial at the same height, the Protractor's centre over the line's 0. Machines never stack (put a reference tool on the next dock), and the Zooming Number Line and Place Value Blocks stay loose. The table is `anchors.js`.
+- **Stack tools, anchor to anchor.** Let go of a tool near another, turned the same way, and it slides the last 20 cm so their anchors line up and the two rest edge to edge, one in front of the other. Lines, rulers, bars and grids are held at their zero, front-left ("zero is zero": Number Line, Measure Bench, Fraction & Decimal Space, Fraction & Decimal Tabletop, Fraction Bars, Volume Space, Exponent Understander, Multiple Stacks, Array Board, Division Board, Bar Model, Ten Frame, Rekenrek). The Dial, the Protractor, the Pan Balance's fulcrum, the Polygon Jig's middle, the middle of Fraction Pieces' row of circles and the Number Bond's whole (the bond's line of symmetry) are held at their centre. Zero meets zero, pivot meets pivot, and a pivot meets a zero: a number line on the floor in front of the standing Array Board, the Protractor standing in front of The Dial at the same height, the Protractor's centre over the line's 0. Machines never stack (put a reference tool on the next dock), and the Zooming Number Line and Place Value Blocks stay loose. The table is `anchors.js`.
 - **Several tools on one dock.** Tap the exposed edge of a stackable tool’s dock and choose **Add a tool to this dock**. The picker offers only compatible tools that aren’t already out, and puts the new tool in front of the group at its shared zero or pivot. **Show dock controls** still opens the base tool’s controls. You can also lay a loose tool against a docked one to join it: the pad grows to hold both, and when the dock turns or re-centres, the stack moves as one. Move a tool off the stack and the others stay put; if the first tool leaves, the next one keeps the dock.
 - **Change the math** by dragging a bead, rail or piece. With controls visible, you can tap a printed Array Board cell directly, even when another tool is selected.
 - **Put a tool away** with its **×** or choose its thumbnail marked **−**. Bring it back from the picker. It keeps its work and heading, and returns to its spot if clear.
@@ -51,6 +51,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Number Line | [apps/number-line/index.html](../apps/number-line/index.html) | Separate whole-number bead and ticks |
 | Ten Frame | [apps/ten-frame/index.html](../apps/ten-frame/index.html) | Fill and clear the frame |
 | Rekenrek | [apps/rekenrek/index.html](../apps/rekenrek/index.html) | Slide the beads |
+| Number Bond (Make 10) | [apps/number-bond/index.html](../apps/number-bond/index.html) | Put 3 in one part and 7 in the other, see the whole fill two rows of five and 3 + 7 = 10 turn green; take one back; hit the 15 cap |
 | Place Value Blocks | [apps/place-value-blocks-original/index.html](../apps/place-value-blocks-original/index.html) | Place, remove or tip blocks without leaving the shared room |
 | Polygon Jig | [apps/quadrilateral-jig/index.html](../apps/quadrilateral-jig/index.html), grown to 3–8 sides | Build an equilateral triangle, lock a kite, make a regular hexagon and drag it bigger, use the labels-off quiz |
 | Plates & Bags | [apps/plates-and-bags/index.html](../apps/plates-and-bags/index.html) | Deal counters onto plates, place sealed bags in whole groups and refuse an overflowing bag |
@@ -90,6 +91,12 @@ The newest lock wins, the marks on the frame match the icons on the buttons, and
 
 `node garden/tests/polygon-jig.mjs` checks the solver and the tool without a browser; `node garden/tests/quadrilateral-jig-model.mjs` checks the triangle and quadrilateral locks.
 
+### Making 10
+
+The **Number Bond** is part, part, whole on a porcelain desk: a glazed whole dish with a dark rim, two part dishes joined to it by enamel bond bars. Tap a part to put a counter in it, red on the left, silver on the right, the same enamel counter as Plates & Bags. Its twin drops into the whole at the same moment, so the whole always holds both parts together, reds first. Every dish fills in rows of five, like a five-frame, so 10 in the whole is two full rows over a faint 10 printed on its floor. At 10 the record (a + b = 10) turns green; screen readers hear "3 and 7 make 10". Tap a counter, or drag it out of its dish, to take it back; its twin leaves the whole. Fifteen in all is the most, as in the original; one more and the part shakes. **←** and **→** add to a part and **Backspace** takes back the last one. The bond is symmetric, so it stacks at its middle, like The Dial.
+
+`node garden/tests/number-bond.mjs` checks the tool without a browser; `number-bond.test.mjs` works it with real mouse and touch. The original app stays at `apps/number-bond/`.
+
 ### Working with groups
 
 In **Plates & Bags**, 12 ÷ 3 can mean sharing 12 among three plates or finding how many bags of three fit on the tray. Each picture keeps its own work. Finish both to compare them. A whole bag that would overfill the tray shakes and stays on the shelf.
@@ -117,7 +124,7 @@ For this snapshot the evidence is the Volume Space lineage in source, warm three
 - [Puzzle Cube](../apps/puzzle-cube/index.html) uses RoomEnvironment with a different background, light rig, contact shadow and held-cube camera.
 - [Nets](../apps/nets/index.html), [Solids](../apps/solids/index.html) and [Slicing Solids](../apps/slicing-solids/index.html) have their own stages and lighting.
 - [Prime Altar Preview](../apps/prime-altar-preview/index.html) uses its own Room 6 environment.
-- Number Line, Ten Frame, Rekenrek, Plates & Bags, Place Value Blocks, Polygon Jig, Fraction Bars, The Dial, Protractor, Pan Balance and Measure Bench are native Garden adaptations. The Addition and Subtraction Machines share a new Garden module; the Multiplication Machine has its own, with the same pieces, glass and pucks. Prime Altar remains parked outside the active catalog.
+- Number Line, Ten Frame, Rekenrek, Number Bond, Plates & Bags, Place Value Blocks, Polygon Jig, Fraction Bars, The Dial, Protractor, Pan Balance and Measure Bench are native Garden adaptations. The Addition and Subtraction Machines share a new Garden module; the Multiplication Machine has its own, with the same pieces, glass and pucks. Prime Altar remains parked outside the active catalog.
 
 Run `python3 garden/tests/audit.py` to repeat the source checks against this checkout. New renderers or a change in lighting conventions merit a fresh review.
 

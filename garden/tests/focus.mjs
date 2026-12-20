@@ -167,6 +167,11 @@ async function run(width, height, touch) {
         assert.equal(done.B.r, 9);
         break;
       }
+      case 'number-bond':
+        await hit(targets.partA);
+        await hit((await tool(id)).targets.partB);
+        assert.deepEqual([(await tool(id)).state.a, (await tool(id)).state.b, (await tool(id)).state.whole], [1, 1, 2]);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

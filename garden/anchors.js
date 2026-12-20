@@ -33,6 +33,7 @@ export const ANCHORS = {
   'protractor': ['pivot', 0],
   'pan-balance': ['pivot', 0], // the fulcrum, at the midpoint
   'polygon-jig': ['pivot', 0], // the middle of the board, where the grid crosses
+  'number-bond': ['pivot', 0], // the bond's line of symmetry, through the middle of the whole
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
