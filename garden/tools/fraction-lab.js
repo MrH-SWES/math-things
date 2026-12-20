@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makePane } from '../glass.js';
 import { DISK_DEPTH, ONE_VOLUME } from '../units.js';
-import { fractionColor, FRACTION_COLORS } from '../math-things-fractions.js';
+import { fractionColorAny } from '../math-things-fractions.js';
 import { newFractionBars, QUICK_DENOMINATORS, MAX_BARS, MAX_DENOMINATOR } from '../fraction-bar-model.js';
 
 export function mount(ctx) {
@@ -48,9 +48,7 @@ export function mount(ctx) {
   const colorMap = new Map();
   function colors(d) {
     if (!colorMap.has(d)) {
-      const c = Object.hasOwn(FRACTION_COLORS,d)
-        ? new THREE.Color(fractionColor(d))
-        : new THREE.Color().setHSL((d * .381966) % 1, .29, .56);
+      const c = new THREE.Color(fractionColorAny(d));
       colorMap.set(d, {
         fill: new THREE.MeshPhysicalMaterial({color:c,roughness:.4,clearcoat:1,clearcoatRoughness:.12}),
         rest: new THREE.MeshStandardMaterial({color:c.clone().lerp(new THREE.Color(0xf6f3ed),.76),roughness:.66}),

@@ -1,8 +1,7 @@
-import { ONE_VOLUME, DISK_DEPTH as T, DISK_ARC as ARC, DISK_RADIUS as R, WELL_CLEARANCE as CLEAR, WELL_RADIUS, WELL_SEGMENTS } from '../units.js';
+import { DISK_DEPTH as T, DISK_ARC as ARC, DISK_RADIUS as R, WELL_RADIUS, WELL_SEGMENTS } from '../units.js';
 import { FRACTION_DENOMINATORS, fractionColor } from '../math-things-fractions.js';
 // Adapted from apps/fraction-pieces/index.html @ d93c4eb. Coordinates are local to group.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export function mount(ctx) {
   const { group, canvas, camera, on } = ctx;
@@ -11,7 +10,7 @@ export function mount(ctx) {
 <div class="header-controls">
 <div class="pv-toggle-wrap">
 <svg class="pv-icon" width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true" focusable="false">
-<rect x="1" y="1" width="20" height="20" rx="4" fill="#D1AE6C"/>
+<rect x="1" y="1" width="20" height="20" rx="4" fill="#94A8FF"/>
 <text x="11" y="9.2" text-anchor="middle" font-family="Lexend, system-ui, sans-serif" font-size="8" font-weight="800" fill="#1D1D1F">1</text>
 <rect x="6.5" y="10.4" width="9" height="1.3" rx=".6" fill="#1D1D1F"/>
 <text x="11" y="19" text-anchor="middle" font-family="Lexend, system-ui, sans-serif" font-size="8" font-weight="800" fill="#1D1D1F">4</text>
@@ -22,9 +21,8 @@ export function mount(ctx) {
 </label>
 </div>
 <div class="wholes-wrap">
-<svg class="pv-icon" width="30" height="18" viewBox="0 0 30 18" fill="none" aria-hidden="true" focusable="false">
-<circle cx="8" cy="9" r="7" fill="#D1D1D6" stroke="#AEAEB2" stroke-width="1.2"/>
-<rect x="17.5" y="5" width="11.5" height="8" rx="1.5" fill="#D1D1D6" stroke="#AEAEB2" stroke-width="1.2"/>
+<svg class="pv-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false">
+<circle cx="9" cy="9" r="7.4" fill="#D1D1D6" stroke="#AEAEB2" stroke-width="1.2"/>
 </svg>
 <div class="tools" role="group" aria-label="Number of wholes">
 <button class="tool" type="button" id="fewer" aria-label="One fewer whole">−</button>
@@ -48,15 +46,8 @@ export function mount(ctx) {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   // Hundredths stay with the number line and decimal grids: a 1/100 wedge is a sliver.
   const DENS = FRACTION_DENOMINATORS.filter((d) => d !== 100);
-  // Common thickness: equal volume means equal face area. Match the actual
-  // polygon used by all the wedge meshes, not just the ideal circle formula.
-  const BAR_ASPECT = 8 / 1.2;
-  const wholeArea = ONE_VOLUME / T;
-  const BAR_L = Math.sqrt(wholeArea * BAR_ASPECT);
-  const BAR_H = wholeArea / BAR_L;
   const LIFT = 0.9; // height of a piece in the hand
-  const MINI_WEDGE = 0.4,
-    MINI_BAR = 0.45; // dispenser pieces are shown smaller
+  const MINI_WEDGE = 0.4; // dispenser pieces are shown smaller
   const FONT = 'Lexend, system-ui, sans-serif';
   const state = { labels: true, wholes: 1 };
   // ── MATERIALS ──
@@ -69,40 +60,25 @@ export function mount(ctx) {
   const shelfMat = new THREE.MeshStandardMaterial({ color: 0xdcdbdf, roughness: 0.66 });
 
   // ── LAYOUT ──
-  // Wide screens: circles in a row on the left, bars stacked on the right (two or
-  // three stacked bars stand about as tall as one circle), dispensers beneath.
-  // Tall screens: circles, then bars, then dispensers. Adding a whole extends the
+  // Circles only: Fraction Bars is its own tool (Will, Dec 20). The wholes sit in a
+  // row centred on x = 0, the tool's pivot ("for symmetrical tools, zero is the
+  // midpoint"), with the dispenser shelf beneath them. Adding a whole extends the
   // table; pieces never change size.
   const MAX_WHOLES = 3,
-    PITCH = 2 * R + 0.8,
-    ROW = BAR_H + 0.4;
+    PITCH = 2 * WELL_RADIUS + 0.5,
+    SLOT_X = 1,
+    SLOT_Y = 0.95,
+    ROW1 = -(WELL_RADIUS + 0.75);
   const isWide = () => window.innerWidth / window.innerHeight >= 1.15;
   function makeLayout(wide, n) {
-    if (wide) {
-      const barX = 0.7 + (n - 1) * PITCH,
-        x1 = barX + BAR_L + 1;
-      return {
-        wide,
-        n,
-        circles: Array.from({ length: n }, (_, i) => ({ x: -4.6 + i * PITCH, y: 1.75 })),
-        bars: Array.from({ length: n }, (_, j) => ({ x0: barX, y: 1.75 + ((n - 1) * ROW) / 2 - j * ROW })),
-        wedgeSlots: DENS.map((d, i) => ({ x: -8.1 + (i % 5) * 1.85, y: -2.45 - Math.floor(i / 5) * 1.95 })),
-        barSlots: DENS.map((d, i) => ({ x: 0.7 + Math.floor(i / 5) * 4.2, y: -1.75 - (i % 5) * 0.74 })),
-        shelf: { x0: -9.25, x1: x1 - 0.45, y0: -5.45, y1: -1.1 },
-        bounds: { x0: -9.7, x1, y0: -5.9, y1: 4.65 },
-      };
-    }
-    const half = Math.max(5.25, (n * PITCH - 0.8) / 2 + 0.45),
-      up = (n - 1) * ROW;
+    const half = Math.max(2 * SLOT_X + 0.95, ((n - 1) / 2) * PITCH + WELL_RADIUS + 0.45);
     return {
       wide,
       n,
-      circles: Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * PITCH, y: 8.15 + up })),
-      bars: Array.from({ length: n }, (_, j) => ({ x0: -BAR_L / 2, y: 4.6 + up - j * ROW })),
-      wedgeSlots: DENS.map((d, i) => ({ x: -3.7 + (i % 5) * 1.85, y: 2.35 - Math.floor(i / 5) * 1.95 })),
-      barSlots: DENS.map((d, i) => ({ x: -4.25 + Math.floor(i / 5) * 4.4, y: -1.15 - (i % 5) * 0.74 })),
-      shelf: { x0: -half + 0.45, x1: half - 0.45, y0: -4.5, y1: 3.3 },
-      bounds: { x0: -half, x1: half, y0: -4.95, y1: 11.05 + up },
+      circles: Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * PITCH, y: 0 })),
+      wedgeSlots: DENS.map((d, i) => ({ x: ((i % 5) - 2) * SLOT_X, y: ROW1 - Math.floor(i / 5) * SLOT_Y })),
+      shelf: { x0: -2 * SLOT_X - 0.55, x1: 2 * SLOT_X + 0.55, y0: ROW1 - SLOT_Y - 0.45, y1: ROW1 + 0.45 },
+      bounds: { x0: -half, x1: half, y0: ROW1 - SLOT_Y - 0.85, y1: R + 0.55 },
     };
   }
   let L = makeLayout(isWide(), state.wholes);
@@ -116,17 +92,12 @@ export function mount(ctx) {
     const key = kind + d;
     if (shapeGeos.has(key)) return shapeGeos.get(key);
     let points;
-    if (kind === 'wedge') {
-      const n = ARC / d;
-      if (!Number.isInteger(n)) throw new RangeError('Circle resolution must divide into equal sectors.');
-      points = [new THREE.Vector2(0, 0)];
-      for (let i = 0; i <= n; i++) {
-        const angle = Math.PI / 2 + Math.PI / d - i * TAU / ARC;
-        points.push(new THREE.Vector2(R * Math.cos(angle), R * Math.sin(angle)));
-      }
-    } else {
-      const x = BAR_L / d, y = BAR_H / 2;
-      points = [[0, -y], [0, y], [x, y], [x, -y]].map(([a,b]) => new THREE.Vector2(a,b));
+    const n = ARC / d;
+    if (!Number.isInteger(n)) throw new RangeError('Circle resolution must divide into equal sectors.');
+    points = [new THREE.Vector2(0, 0)];
+    for (let i = 0; i <= n; i++) {
+      const angle = Math.PI / 2 + Math.PI / d - i * TAU / ARC;
+      points.push(new THREE.Vector2(R * Math.cos(angle), R * Math.sin(angle)));
     }
     const solid = new THREE.ExtrudeGeometry(new THREE.Shape(points), {depth: T, bevelEnabled: false});
     const outline = new THREE.BufferGeometry().setFromPoints(points.map(p => new THREE.Vector3(p.x, p.y, T + 0.002)));
@@ -203,17 +174,13 @@ export function mount(ctx) {
   }
   // Where a piece's label sits (in the piece's own frame) and how big it can be.
   function labelPlacement(kind, d) {
-    if (kind === 'bar') {
-      const w = BAR_L / d;
-      return { x: w / 2, y: 0, size: Math.min(0.92, w * 0.8, BAR_H * 0.75) };
-    }
     const half = Math.PI / d,
       rho = d <= 2 ? R * 0.48 : d <= 4 ? R * 0.58 : R * 0.66;
     return { x: 0, y: rho, size: Math.min(0.95, 2 * rho * Math.sin(half) * 0.78, (R - rho) * 1.4) };
   }
 
   // ── THE TABLE ──
-  // One slab with every whole circle, every whole bar and the dispenser shelf cut into it.
+  // One slab with every whole circle and the dispenser shelf cut into it.
   let tableParts = [];
   function rrect(path, x0, y0, x1, y1, r) {
     path.moveTo(x0 + r, y0);
@@ -239,11 +206,6 @@ export function mount(ctx) {
     for (const c of L.circles) {
       const h = new THREE.Path();
       h.absarc(c.x, c.y, WELL_RADIUS, 0, TAU, true);
-      top.holes.push(h);
-    }
-    for (const bar of L.bars) {
-      const h = new THREE.Path();
-      rrect(h, bar.x0 - CLEAR, bar.y - BAR_H / 2 - CLEAR, bar.x0 + BAR_L + CLEAR, bar.y + BAR_H / 2 + CLEAR, 0.08);
       top.holes.push(h);
     }
     const shelfHole = new THREE.Path();
@@ -280,11 +242,10 @@ export function mount(ctx) {
       tableParts.push(l);
     };
     for (const c of L.circles) one(c.x - R * 0.92, c.y + R * 0.92);
-    for (const bar of L.bars) one(bar.x0 - 0.45, bar.y);
   }
 
   // ── DISPENSERS ──
-  // One per size and shape. Each shows its piece, smaller; pull and a full piece comes out.
+  // One per size. Each shows its wedge, smaller; pull and a full piece comes out.
   const minis = [];
   const miniGroup = new THREE.Group();
   group.add(miniGroup);
@@ -301,15 +262,8 @@ export function mount(ctx) {
       // centre each mini wedge's centroid on its slot
       wedge.position.set(ws.x, ws.y - wedgeCentroid(d) * MINI_WEDGE, -0.1);
       wedge.userData.mini = { kind: 'wedge', d };
-      const bar = pieceMesh('bar', d);
-      const bs = L.barSlots[i];
-      bar.scale.setScalar(MINI_BAR);
-      bar.position.set(bs.x, bs.y, -0.1);
-      bar.userData.mini = { kind: 'bar', d };
-      for (const m of [wedge, bar]) {
-        miniGroup.add(m);
-        minis.push(m);
-      }
+      miniGroup.add(wedge);
+      minis.push(wedge);
     });
   }
 
@@ -327,13 +281,14 @@ export function mount(ctx) {
   }
 
   // ── PIECES ON THE TABLE ──
-  // A piece in a whole has `whole` (which circle or bar) and `slot`: where it sits,
-  // in turns clockwise from 12 o'clock (circle) or in wholes from the left end (bar).
+  // A piece in a whole has `whole` (which circle) and `slot`: where it sits, in turns
+  // clockwise from 12 o'clock.
   // A loose piece has slot null.
   const pieces = [];
   const pieceGroup = new THREE.Group();
   group.add(pieceGroup);
   function addPiece(kind, d) {
+    kind = 'wedge'; // every piece is a wedge now
     const mesh = pieceMesh(kind, d);
     const p = {
       kind,
@@ -366,50 +321,43 @@ export function mount(ctx) {
     if (active === p) active = null;
   }
   const slotRotation = (s, w) => -(s + w / 2) * TAU;
-  function slotPosition(p, whole, s) {
-    if (p.kind === 'wedge') {
-      const c = L.circles[whole];
-      return new V3(c.x, c.y, -T);
-    }
-    const b = L.bars[whole];
-    return new V3(b.x0 + s * BAR_L, b.y, -T);
+  function slotPosition(p, whole) {
+    const c = L.circles[whole];
+    return new V3(c.x, c.y, -T);
   }
   function placeInSlot(p, whole, s) {
     p.whole = whole;
     p.slot = s;
-    p.target.copy(slotPosition(p, whole, s));
-    p.targetRot = p.kind === 'wedge' ? slotRotation(s, p.w) : 0;
+    p.target.copy(slotPosition(p, whole));
+    p.targetRot = slotRotation(s, p.w);
     if (active === p) active = null;
   }
 
   // Overlap of two arcs on the circle, in turns.
   const mod1 = (x) => ((x % 1) + 1) % 1;
-  function fits(kind, whole, s, w, ignore) {
-    if (kind === 'bar' && (s < -EPS || s + w > 1 + EPS)) return false;
+  function fits(whole, s, w, ignore) {
     for (const q of pieces) {
-      if (q === ignore || q.slot === null || q.kind !== kind || q.whole !== whole) continue;
-      if (kind === 'wedge') {
-        if (mod1(s - q.slot) < q.w - EPS || mod1(q.slot - s) < w - EPS) return false;
-      } else if (s < q.slot + q.w - EPS && q.slot < s + w - EPS) return false;
+      if (q === ignore || q.slot === null || q.whole !== whole) continue;
+      if (mod1(s - q.slot) < q.w - EPS || mod1(q.slot - s) < w - EPS) return false;
     }
     return true;
   }
   // The slot nearest to where the student is aiming. Candidates are the piece's own
-  // grid (1/d steps from 12 o'clock or the left end) plus every edge of the pieces
+  // grid (1/d steps from 12 o'clock) plus every edge of the pieces
   // already in that whole, so mixed sizes pack against each other.
   function findSlot(p, whole, aim) {
     const cands = [];
     for (let k = 0; k < p.d; k++) cands.push(k * p.w);
     for (const q of pieces) {
-      if (q === p || q.slot === null || q.kind !== p.kind || q.whole !== whole) continue;
+      if (q === p || q.slot === null || q.whole !== whole) continue;
       cands.push(q.slot + q.w, q.slot - p.w);
     }
     let best = null,
       bestDist = Infinity;
     for (let s of cands) {
-      if (p.kind === 'wedge') s = mod1(s);
-      if (!fits(p.kind, whole, s, p.w, p)) continue;
-      const dist = p.kind === 'wedge' ? Math.abs(mod1(s + p.w / 2 - aim + 0.5) - 0.5) : Math.abs(s - aim);
+      s = mod1(s);
+      if (!fits(whole, s, p.w, p)) continue;
+      const dist = Math.abs(mod1(s + p.w / 2 - aim + 0.5) - 0.5);
       if (dist < bestDist - EPS) {
         best = s;
         bestDist = dist;
@@ -481,8 +429,6 @@ export function mount(ctx) {
     return ray.ray.intersectPlane(tablePlane, new V3());
   }
   const circleAt = (pt) => L.circles.findIndex((c) => Math.hypot(pt.x - c.x, pt.y - c.y) < R + 0.35);
-  const barAt = (pt) =>
-    L.bars.findIndex((b) => pt.x > b.x0 - 0.35 && pt.x < b.x0 + BAR_L + 0.35 && Math.abs(pt.y - b.y) < ROW / 2);
   const overShelf = (pt) => pt.x > L.shelf.x0 && pt.x < L.shelf.x1 && pt.y > L.shelf.y0 && pt.y < L.shelf.y1;
   const offTable = (pt) => pt.x < L.bounds.x0 || pt.x > L.bounds.x1 || pt.y < L.bounds.y0 || pt.y > L.bounds.y1;
 
@@ -523,8 +469,7 @@ export function mount(ctx) {
         p = addPiece(kind, d);
         p.mesh.position.copy(obj.position);
         p.mesh.scale.copy(obj.scale);
-        const c = kind === 'wedge' ? new V3(0, wedgeCentroid(d), 0) : new V3(BAR_L / d / 2, 0, 0);
-        grab = c.negate();
+        grab = new V3(0, -wedgeCentroid(d), 0);
       } else {
         p = obj.userData.piece;
         grab = new V3(p.mesh.position.x - pt.x, p.mesh.position.y - pt.y, 0);
@@ -543,27 +488,16 @@ export function mount(ctx) {
     const { p, grab } = drag;
     const pos = new V3(pt.x + grab.x, pt.y + grab.y, LIFT);
     drag.slot = null;
-    if (p.kind === 'wedge') {
-      const i = circleAt(pt);
-      if (i >= 0) {
-        const c = L.circles[i];
-        const s = findSlot(p, i, mod1(Math.atan2(pt.x - c.x, pt.y - c.y) / TAU));
-        if (s !== null) drag.slot = { whole: i, s };
-      }
-    } else {
-      const j = barAt(pt);
-      if (j >= 0) {
-        const s = findSlot(p, j, (pos.x - L.bars[j].x0) / BAR_L);
-        if (s !== null) drag.slot = { whole: j, s };
-      }
+    const i = circleAt(pt);
+    if (i >= 0) {
+      const c = L.circles[i];
+      const s = findSlot(p, i, mod1(Math.atan2(pt.x - c.x, pt.y - c.y) / TAU));
+      if (s !== null) drag.slot = { whole: i, s };
     }
     if (drag.slot) {
-      p.target.copy(slotPosition(p, drag.slot.whole, drag.slot.s)).setZ(LIFT * 0.55);
-      p.targetRot = p.kind === 'wedge' ? slotRotation(drag.slot.s, p.w) : 0;
-    } else {
-      p.target.copy(pos);
-      if (p.kind === 'bar') p.targetRot = 0;
-    }
+      p.target.copy(slotPosition(p, drag.slot.whole)).setZ(LIFT * 0.55);
+      p.targetRot = slotRotation(drag.slot.s, p.w);
+    } else p.target.copy(pos);
     drag.pt = pt;
   }
   // Turning: the wedge pivots on its centre, easing onto 15° steps so pieces line up.
@@ -607,7 +541,7 @@ export function mount(ctx) {
     else if (!pt || overShelf(pt) || offTable(pt)) putAway(p);
     else {
       p.target.z = restingHeight(p);
-      if (p.kind === 'wedge') active = p;
+      active = p;
     }
     announce();
   }
@@ -676,11 +610,11 @@ export function mount(ctx) {
 
   // What the wholes hold altogether, as a mixed number, for screen readers.
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
-  function total(kind) {
+  function total() {
     let n = 0,
       d = 1;
     for (const p of pieces) {
-      if (p.kind !== kind || p.slot === null || p.removing) continue;
+      if (p.slot === null || p.removing) continue;
       n = n * p.d + d;
       d *= p.d;
       const g = gcd(n, d);
@@ -695,7 +629,7 @@ export function mount(ctx) {
   const announcer = ui.getElementById('announce');
   function announce() {
     const s = state.wholes > 1;
-    announcer.textContent = `${s ? 'The circles hold' : 'The circle holds'} ${total('wedge')}. ${s ? 'The bars hold' : 'The bar holds'} ${total('bar')}.`;
+    announcer.textContent = `${s ? 'The circles hold' : 'The circle holds'} ${total()}.`;
   }
 
   function relayout(force) {
@@ -748,8 +682,8 @@ export function mount(ctx) {
   updateWholeControls();
   announce();
   return {
-    // The left end of the whole bar: laid against a line, 0 meets 0.
-    zero: () => new V3(L.bars[0].x0, 0, 0),
+    // The middle of the row of circles: held at its centre like The Dial.
+    pivot: () => new V3(0, 0, 0),
     bounds: () => new THREE.Box3(new V3(L.bounds.x0, L.bounds.y0, -T - 0.12), new V3(L.bounds.x1, L.bounds.y1, 1.15)),
     save: () => ({
       ...state,

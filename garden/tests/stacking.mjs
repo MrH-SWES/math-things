@@ -172,7 +172,7 @@ await check('every stacking tool has an anchor of the right kind; machines and l
       const t = { ...entry(id), api: {} };
       const a = ['fraction-lab', 'fraction-pieces'].includes(id) ? ANCHORS[id] : anchorOf(t);
       if (name === 'Machines' || id === 'zooming-number-line' || id === 'place-value-blocks-original') assert.equal(anchorOf(t), null, id + ' never stacks');
-      else if (['the-dial', 'protractor', 'pan-balance', 'polygon-jig'].includes(id)) assert.equal(a.kind ?? a[0], 'pivot', id + ' is held at its centre');
+      else if (['the-dial', 'protractor', 'pan-balance', 'polygon-jig', 'fraction-pieces'].includes(id)) assert.equal(a.kind ?? a[0], 'pivot', id + ' is held at its centre');
       else assert.equal(a.kind ?? a[0], 'zero', id + ' is held at its zero, front-left ("zero is zero")');
     }
   }
@@ -208,6 +208,19 @@ await check('pivot to zero: the Protractor\'s centre over the number line\'s 0, 
   lined(bal, line, 'back', 'balance behind the line');
 });
 
+await check('Fraction Pieces is circles only and is held at the middle of its circles (Dec 20)', async () => {
+  const line = await seat('number-line', [0, 0], 0);
+  const pieces = await seat('fraction-pieces', [0, 0], 0);
+  const a = anchorOf(pieces);
+  assert.equal(a.kind, 'pivot', 'held at its centre');
+  const box = pieces.api.bounds();
+  assert.ok(a.point.x > box.min.x && a.point.x < box.max.x, 'the pivot is on the tool');
+  const kinds = new Set();
+  pieces.group.traverse((o) => { if (o.userData.mini) kinds.add(o.userData.mini.kind); if (o.userData.piece) kinds.add(o.userData.piece.kind); });
+  assert.deepEqual([...kinds], ['wedge'], 'only wedges in the dispensers');
+  lined(pieces, line, 'back', 'circles behind the line, centre over 0');
+});
+
 await check('far away, or turned another way, nothing snaps', async () => {
   const dial = await seat('the-dial', [0, 0], 0);
   const prot = await seat('protractor', [0, 0], 0);
@@ -239,7 +252,7 @@ await check('a stack keeps its shape when its dock moves it, and one pad covers 
 });
 
 await check('every zero tool mounts, knows its zero, and lies in front of the number line 0 under 0', async () => {
-  for (const id of ['volume-space', 'exponent-understander', 'multiple-stacks', 'division-architect-3d', 'fraction-tabletop', 'fraction-pieces', 'fraction-lab', 'bar-model-3d', 'ten-frame', 'rekenrek']) {
+  for (const id of ['volume-space', 'exponent-understander', 'multiple-stacks', 'division-architect-3d', 'fraction-tabletop', 'fraction-lab', 'bar-model-3d', 'ten-frame', 'rekenrek']) {
     const line = await seat('number-line', [0, 0], 0.2);
     const t = await seat(id, [0, 0], 0.2);
     const a = anchorOf(t);

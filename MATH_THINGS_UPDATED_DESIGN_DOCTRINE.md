@@ -278,32 +278,43 @@ color. Never use opacity or saturation proportional to numerator.
 
 Use the shared source: \`math-things-fractions.js\` (exports
 \`FRACTION_DENOMINATORS\`, \`FRACTION_COLORS\`, and \`fractionColor\`).
-This is the current **revision 2 palette**, pending classroom visual testing.
+This is the current **revision 3 palette: candy pastels** (Will, Dec 20).
 
 Only three fraction colors are place-value colors, because only those three
 fractions *are* place values: one whole (ones red), tenths (tenths cyan) and
-hundredths (hundredths orange). Every other part size has its **own distinct
-color**, so halves, fourths and eighths side by side in a fraction wall or a
-set of circles are told apart at a glance. Those colors are **dusty**:
-place-value enamel is fully saturated, fraction enamel is muted, so a fraction
-piece never reads as a place-value block. Revision 1 used saturated rainbow
-hues that sat next to the hundreds, thousands, tens, hundred-thousands and
-millions colors; revision 2 retires it.
+hundredths (hundredths orange). Every other part size has its **own candy
+pastel**, so halves, fourths and eighths side by side in a fraction wall or a
+set of circles are told apart at a glance. Place-value enamel is fully
+saturated; fraction enamel is light, sweet and fun, so a fraction piece never
+reads as a place-value block. Revision 2's dusty colors looked dingy and are
+retired; revision 1's saturated rainbow sat on top of the base ten colors and
+was retired before it.
+
+Every pastel is checked (CIEDE2000) against every other pastel and against
+every base ten color: at least 12.9 apart from each other and 15.8 from base
+ten. Yellow and orange stay rare because hundreds, ten thousands and
+hundredths already live there, and nothing sits near tenths cyan except
+seafoam, which is visibly greener and paler.
 
 | Part size | Enamel color | Hex |
 |---|---|---|
 | One whole | Volume Space ones red | \`#DC143C\` |
-| Halves | Mauve | \`#B47AA3\` |
-| Thirds | Sage | \`#8DB596\` |
-| Fourths | Sand | \`#D1AE6C\` |
-| Fifths | Slate | \`#7E93C2\` |
-| Sixths | Clay | \`#CF8E70\` |
-| Eighths | Lavender | \`#A898D3\` |
-| Ninths | Cocoa | \`#8B6A58\` |
+| Halves | Bubblegum | \`#FF94C6\` |
+| Thirds | Mint | \`#6EDDA0\` |
+| Fourths | Periwinkle | \`#94A8FF\` |
+| Fifths | Peach | \`#FFC8A8\` |
+| Sixths | Lilac | \`#D7B4FF\` |
+| Eighths | Seafoam | \`#8EE8E2\` |
+| Ninths | Watermelon | \`#FF7C86\` |
 | Tenths | Canonical decimal-tenths cyan | \`#64D2FF\` |
-| Twelfths | Moss | \`#8C9A4E\` |
-| Sixteenths | Deep teal | \`#4F8A8B\` |
+| Twelfths | Pistachio | \`#CDEE8A\` |
+| Sixteenths | Vanilla | \`#FFF0B0\` |
 | Hundredths | Canonical decimal-hundredths orange | \`#FF9F0A\` |
+
+Tools that take any denominator (Fraction Bars) use \`fractionColorAny(d)\`:
+the table above where it has the size, otherwise a pastel of its own that
+skips the hues of tenths cyan and the gold and orange place values. Labels
+printed on pastel enamel use dark ink.
 
 The deliberate overlap at tenths and hundredths teaches that 1/10 = 0.1 and
 1/100 = 0.01. A fully assembled whole stays red, regardless of the colors
@@ -312,6 +323,16 @@ the bundle becomes one cyan tenth. Individual fractional parts remain fully
 opaque, with physically distinct edges. The number/denominator must remain
 available in ruler labels and screen-reader text: color is supporting structure,
 not the only way to recognize the part.
+
+## 10B. One Model per Fraction Tool
+
+Each fraction tool holds one model of the whole (Will, Dec 20). **Fraction
+Pieces is circles only**: whole circles and fraction wedges. Bars belong to
+**Fraction Bars**, which is its own tool, and the number line belongs to the
+Fraction & Decimal Number Line. Do not add bars back to Fraction Pieces or
+circles to Fraction Bars; put the two tools side by side instead. In the
+Garden, Fraction Pieces is held at the middle of its row of circles (a pivot,
+like The Dial), and Fraction Bars at the left end of its whole bar (a zero).
 
 ## 11. Motion Doctrine
 

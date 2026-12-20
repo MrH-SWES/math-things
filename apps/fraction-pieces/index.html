@@ -191,14 +191,14 @@
     </script>
 </head>
 <body>
-  <div id="stage" role="application" aria-label="Fraction pieces: whole circles and whole bars recessed into the table, with dispensers of fraction pieces below"></div>
+  <div id="stage" role="application" aria-label="Fraction pieces: whole circles recessed into the table, with dispensers of fraction wedges below"></div>
   <header>
     <div class="logo">Math Things<span class="logo-bead"></span></div>
     <div class="header-controls">
       <div class="pv-toggle-wrap">
         <!-- Wordless icon: a piece carrying a printed fraction -->
         <svg class="pv-icon" width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true" focusable="false">
-          <rect x="1" y="1" width="20" height="20" rx="4" fill="#D1AE6C"/>
+          <rect x="1" y="1" width="20" height="20" rx="4" fill="#94A8FF"/>
           <text x="11" y="9.2" text-anchor="middle" font-family="Lexend, system-ui, sans-serif" font-size="8" font-weight="800" fill="#1D1D1F">1</text>
           <rect x="6.5" y="10.4" width="9" height="1.3" rx=".6" fill="#1D1D1F"/>
           <text x="11" y="19" text-anchor="middle" font-family="Lexend, system-ui, sans-serif" font-size="8" font-weight="800" fill="#1D1D1F">4</text>
@@ -210,9 +210,8 @@
       </div>
       <!-- How many wholes are cut into the table: 1 to 3 -->
       <div class="wholes-wrap">
-        <svg class="pv-icon" width="30" height="18" viewBox="0 0 30 18" fill="none" aria-hidden="true" focusable="false">
-          <circle cx="8" cy="9" r="7" fill="#D1D1D6" stroke="#AEAEB2" stroke-width="1.2"/>
-          <rect x="17.5" y="5" width="11.5" height="8" rx="1.5" fill="#D1D1D6" stroke="#AEAEB2" stroke-width="1.2"/>
+        <svg class="pv-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false">
+          <circle cx="9" cy="9" r="7.4" fill="#D1D1D6" stroke="#AEAEB2" stroke-width="1.2"/>
         </svg>
         <div class="tools" role="group" aria-label="Number of wholes">
           <button class="tool" type="button" id="fewer" aria-label="One fewer whole">−</button>
@@ -232,7 +231,6 @@
   <footer>Math Things<span class="footer-bead"></span> &nbsp;|&nbsp; Math, in your hands<span class="footer-bead"></span></footer>
 <script type="module">
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FRACTION_DENOMINATORS, fractionColor } from '../../math-things-fractions.js';
 
@@ -243,12 +241,11 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 // Hundredths stay with the number line and decimal grids: a 1/100 wedge is a sliver.
 const DENS=FRACTION_DENOMINATORS.filter(d=>d!==100);
 const R=2.4;            // radius of the whole circle
-const BAR_L=8,BAR_H=1.2;// length and width of the whole bar
 const T=.28;            // piece thickness = cavity depth, so a filled whole sits flush
 const GAP=.022;         // half the seam between neighbouring pieces
 const CLEAR=.05;        // cavity clearance around a whole
 const LIFT=.9;          // height of a piece in the hand
-const MINI_WEDGE=.4,MINI_BAR=.45;   // dispenser pieces are shown smaller
+const MINI_WEDGE=.4;    // dispenser pieces are shown smaller
 const FONT='Lexend, system-ui, sans-serif';
 const state={labels:true,wholes:1};
 
@@ -284,34 +281,19 @@ const floorMat=new THREE.MeshStandardMaterial({color:0xD1D1D6,roughness:.7});
 const shelfMat=new THREE.MeshStandardMaterial({color:0xDCDBDF,roughness:.66});
 
 // ── LAYOUT ──
-// Wide screens: circles in a row on the left, bars stacked on the right (two or
-// three stacked bars stand about as tall as one circle), dispensers beneath.
-// Tall screens: circles, then bars, then dispensers. Adding a whole extends the
-// table; pieces never change size.
-const MAX_WHOLES=3,PITCH=2*R+.8,ROW=BAR_H+.4;
+// Circles only: Fraction Bars is its own app (Will, Dec 20). The wholes sit in a
+// row with the dispensers on a shelf beneath them, on any screen shape. Adding a
+// whole extends the table; pieces never change size.
+const MAX_WHOLES=3,PITCH=2*R+.8;
 const isWide=()=>window.innerWidth/window.innerHeight>=1.15;
 function makeLayout(wide,n){
-  if(wide){
-    const barX=.7+(n-1)*PITCH,x1=barX+BAR_L+1;
-    return {
-      wide,n,
-      circles:Array.from({length:n},(_,i)=>({x:-4.6+i*PITCH,y:1.75})),
-      bars:Array.from({length:n},(_,j)=>({x0:barX,y:1.75+(n-1)*ROW/2-j*ROW})),
-      wedgeSlots:DENS.map((d,i)=>({x:-8.1+(i%5)*1.85,y:-2.45-Math.floor(i/5)*1.95})),
-      barSlots:DENS.map((d,i)=>({x:.7+Math.floor(i/5)*4.2,y:-1.75-(i%5)*.74})),
-      shelf:{x0:-9.25,x1:x1-.45,y0:-5.45,y1:-1.1},
-      bounds:{x0:-9.7,x1,y0:-5.9,y1:4.65}
-    };
-  }
-  const half=Math.max(5.25,(n*PITCH-.8)/2+.45),up=(n-1)*ROW;
+  const half=Math.max(5.25,(n*PITCH-.8)/2+.45),cy=6.3;
   return {
     wide,n,
-    circles:Array.from({length:n},(_,i)=>({x:(i-(n-1)/2)*PITCH,y:8.15+up})),
-    bars:Array.from({length:n},(_,j)=>({x0:-4,y:4.6+up-j*ROW})),
+    circles:Array.from({length:n},(_,i)=>({x:(i-(n-1)/2)*PITCH,y:cy})),
     wedgeSlots:DENS.map((d,i)=>({x:-3.7+(i%5)*1.85,y:2.35-Math.floor(i/5)*1.95})),
-    barSlots:DENS.map((d,i)=>({x:-4.25+Math.floor(i/5)*4.4,y:-1.15-(i%5)*.74})),
-    shelf:{x0:-half+.45,x1:half-.45,y0:-4.5,y1:3.3},
-    bounds:{x0:-half,x1:half,y0:-4.95,y1:11.05+up}
+    shelf:{x0:-half+.45,x1:half-.45,y0:-.75,y1:3.3},
+    bounds:{x0:-half,x1:half,y0:-1.2,y1:cy+R+.65}
   };
 }
 let L=makeLayout(isWide(),state.wholes);
@@ -320,7 +302,7 @@ let L=makeLayout(isWide(),state.wholes);
 // A wedge is built around the circle's centre, pointing straight up, so placing it
 // is only a rotation. Its edges are inset by GAP so neighbours show a seam.
 const BEVEL=.03;
-const wedgeGeos=new Map(),barGeos=new Map();
+const wedgeGeos=new Map();
 function wedgeGeometry(d){
   if(wedgeGeos.has(d))return wedgeGeos.get(d);
   const half=Math.PI/d,inset=GAP+BEVEL,r=R-inset;
@@ -334,14 +316,6 @@ function wedgeGeometry(d){
     bevelSize:BEVEL,bevelSegments:3,curveSegments:Math.max(6,Math.ceil(96/d))});
   g.translate(0,0,BEVEL);
   wedgeGeos.set(d,g);return g;
-}
-// A bar's origin is its left end, so a slot is only an x offset.
-function barGeometry(d){
-  if(barGeos.has(d))return barGeos.get(d);
-  const w=BAR_L/d;
-  const g=new RoundedBoxGeometry(w-2*GAP,BAR_H-2*GAP,T,3,.05);
-  g.translate(w/2,0,T/2);
-  barGeos.set(d,g);return g;
 }
 // Centroid of a sector of angle 2π/d, measured from the apex.
 const wedgeCentroid=d=>{const a=TAU/d;return 4*R*Math.sin(a/2)/(3*a)};
@@ -387,14 +361,13 @@ function makeLabel(n,d,background,size){
   labels.add(m);return m;
 }
 // Where a piece's label sits (in the piece's own frame) and how big it can be.
-function labelPlacement(kind,d){
-  if(kind==='bar'){const w=BAR_L/d;return {x:w/2,y:0,size:Math.min(.92,w*.8,BAR_H*.75)}}
+function labelPlacement(d){
   const half=Math.PI/d,rho=d<=2?R*.48:d<=4?R*.58:R*.66;
   return {x:0,y:rho,size:Math.min(.95,2*rho*Math.sin(half)*.78,(R-rho)*1.4)};
 }
 
 // ── THE TABLE ──
-// One slab with every whole circle, every whole bar and the dispenser shelf cut into it.
+// One slab with every whole circle and the dispenser shelf cut into it.
 let tableParts=[];
 function rrect(path,x0,y0,x1,y1,r){
   path.moveTo(x0+r,y0);path.lineTo(x1-r,y0);path.quadraticCurveTo(x1,y0,x1,y0+r);
@@ -407,7 +380,6 @@ function buildTable(){
   const b=L.bounds,sh=L.shelf;
   const top=new THREE.Shape();rrect(top,b.x0,b.y0,b.x1,b.y1,.45);
   for(const c of L.circles){const h=new THREE.Path();h.absarc(c.x,c.y,R+CLEAR,0,TAU,true);top.holes.push(h)}
-  for(const bar of L.bars){const h=new THREE.Path();rrect(h,bar.x0-CLEAR,bar.y-BAR_H/2-CLEAR,bar.x0+BAR_L+CLEAR,bar.y+BAR_H/2+CLEAR,.08);top.holes.push(h)}
   const shelfHole=new THREE.Path();rrect(shelfHole,sh.x0,sh.y0,sh.x1,sh.y1,.3);top.holes.push(shelfHole);
   const slab=new THREE.Mesh(new THREE.ExtrudeGeometry(top,{depth:T,bevelEnabled:false,curveSegments:96}),tableMat);
   slab.position.z=-T;
@@ -423,7 +395,6 @@ function buildTable(){
   // "1" printed beside each whole.
   const one=(x,y)=>{const l=makeLabel(1,1,'#E5E5EA',.62);l.position.set(x,y,.003);scene.add(l);tableParts.push(l)};
   for(const c of L.circles)one(c.x-R*.92,c.y+R*.92);
-  for(const bar of L.bars)one(bar.x0-.45,bar.y);
   const sc=sun.shadow.camera,span=Math.max(b.x1-b.x0,b.y1-b.y0)/2+1;
   sc.left=-span;sc.right=span;sc.top=span;sc.bottom=-span;sc.near=.1;sc.far=60;sc.updateProjectionMatrix();
   const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
@@ -431,32 +402,27 @@ function buildTable(){
 }
 
 // ── DISPENSERS ──
-// One per size and shape. Each shows its piece, smaller; pull and a full piece comes out.
+// One per size. Each shows its wedge, smaller; pull and a full piece comes out.
 const minis=[];
 const miniGroup=new THREE.Group();scene.add(miniGroup);
 function buildDispensers(){
   for(const m of minis){miniGroup.remove(m);labels.delete(m.userData.label)}
   minis.length=0;
   DENS.forEach((d,i)=>{
-    const wedge=pieceMesh('wedge',d);
+    const wedge=pieceMesh(d);
     const ws=L.wedgeSlots[i];
     wedge.scale.setScalar(MINI_WEDGE);
     // centre each mini wedge's centroid on its slot
     wedge.position.set(ws.x,ws.y-wedgeCentroid(d)*MINI_WEDGE,-.1);
     wedge.userData.mini={kind:'wedge',d};
-    const bar=pieceMesh('bar',d);
-    const bs=L.barSlots[i];
-    bar.scale.setScalar(MINI_BAR);
-    bar.position.set(bs.x,bs.y,-.1);
-    bar.userData.mini={kind:'bar',d};
-    for(const m of [wedge,bar]){miniGroup.add(m);minis.push(m)}
+    miniGroup.add(wedge);minis.push(wedge);
   });
 }
 
-function pieceMesh(kind,d){
-  const m=new THREE.Mesh(kind==='wedge'?wedgeGeometry(d):barGeometry(d),pieceMat.get(d));
+function pieceMesh(d){
+  const m=new THREE.Mesh(wedgeGeometry(d),pieceMat.get(d));
   m.castShadow=m.receiveShadow=true;
-  const p=labelPlacement(kind,d);
+  const p=labelPlacement(d);
   const label=makeLabel(1,d,fractionColor(d),p.size);
   label.position.set(p.x,p.y,T+.004);
   m.add(label);m.userData.label=label;
@@ -464,13 +430,15 @@ function pieceMesh(kind,d){
 }
 
 // ── PIECES ON THE TABLE ──
-// A piece in a whole has `whole` (which circle or bar) and `slot`: where it sits,
-// in turns clockwise from 12 o'clock (circle) or in wholes from the left end (bar).
+// A piece in a whole has `whole` (which circle) and `slot`: where it sits, in turns
+// clockwise from 12 o'clock.
 // A loose piece has slot null.
 const pieces=[];
 const pieceGroup=new THREE.Group();scene.add(pieceGroup);
 function addPiece(kind,d){
-  const mesh=pieceMesh(kind,d);
+  // Every piece is a wedge now; `kind` stays so older callers keep working.
+  kind='wedge';
+  const mesh=pieceMesh(d);
   const p={kind,d,w:1/d,mesh,whole:0,slot:null,
     target:new V3(),targetRot:0,targetScale:1,removing:false};
   mesh.userData.piece=p;
@@ -487,46 +455,40 @@ function putAway(p){
   if(active===p)active=null;
 }
 const slotRotation=(s,w)=>-(s+w/2)*TAU;
-function slotPosition(p,whole,s){
-  if(p.kind==='wedge'){const c=L.circles[whole];return new V3(c.x,c.y,-T)}
-  const b=L.bars[whole];return new V3(b.x0+s*BAR_L,b.y,-T);
+function slotPosition(p,whole){
+  const c=L.circles[whole];return new V3(c.x,c.y,-T);
 }
 function placeInSlot(p,whole,s){
   p.whole=whole;p.slot=s;
-  p.target.copy(slotPosition(p,whole,s));
-  p.targetRot=p.kind==='wedge'?slotRotation(s,p.w):0;
+  p.target.copy(slotPosition(p,whole));
+  p.targetRot=slotRotation(s,p.w);
   if(active===p)active=null;
 }
 
 // Overlap of two arcs on the circle, in turns.
 const mod1=x=>((x%1)+1)%1;
-function fits(kind,whole,s,w,ignore){
-  if(kind==='bar'&&(s<-EPS||s+w>1+EPS))return false;
+function fits(whole,s,w,ignore){
   for(const q of pieces){
-    if(q===ignore||q.slot===null||q.kind!==kind||q.whole!==whole)continue;
-    if(kind==='wedge'){
-      if(mod1(s-q.slot)<q.w-EPS||mod1(q.slot-s)<w-EPS)return false;
-    }else if(s<q.slot+q.w-EPS&&q.slot<s+w-EPS)return false;
+    if(q===ignore||q.slot===null||q.whole!==whole)continue;
+    if(mod1(s-q.slot)<q.w-EPS||mod1(q.slot-s)<w-EPS)return false;
   }
   return true;
 }
 // The slot nearest to where the student is aiming. Candidates are the piece's own
-// grid (1/d steps from 12 o'clock or the left end) plus every edge of the pieces
+// grid (1/d steps from 12 o'clock) plus every edge of the pieces
 // already in that whole, so mixed sizes pack against each other.
 function findSlot(p,whole,aim){
   const cands=[];
   for(let k=0;k<p.d;k++)cands.push(k*p.w);
   for(const q of pieces){
-    if(q===p||q.slot===null||q.kind!==p.kind||q.whole!==whole)continue;
+    if(q===p||q.slot===null||q.whole!==whole)continue;
     cands.push(q.slot+q.w,q.slot-p.w);
   }
   let best=null,bestDist=Infinity;
   for(let s of cands){
-    if(p.kind==='wedge')s=mod1(s);
-    if(!fits(p.kind,whole,s,p.w,p))continue;
-    const dist=p.kind==='wedge'
-      ?Math.abs(mod1(s+p.w/2-aim+.5)-.5)
-      :Math.abs(s-aim);
+    s=mod1(s);
+    if(!fits(whole,s,p.w,p))continue;
+    const dist=Math.abs(mod1(s+p.w/2-aim+.5)-.5);
     if(dist<bestDist-EPS){best=s;bestDist=dist}
   }
   return best;
@@ -570,7 +532,6 @@ function aimRay(e){
 }
 function tablePoint(e){aimRay(e);return ray.ray.intersectPlane(tablePlane,new V3())}
 const circleAt=pt=>L.circles.findIndex(c=>Math.hypot(pt.x-c.x,pt.y-c.y)<R+.35);
-const barAt=pt=>L.bars.findIndex(b=>pt.x>b.x0-.35&&pt.x<b.x0+BAR_L+.35&&Math.abs(pt.y-b.y)<ROW/2);
 const overShelf=pt=>pt.x>L.shelf.x0&&pt.x<L.shelf.x1&&pt.y>L.shelf.y0&&pt.y<L.shelf.y1;
 const offTable=pt=>pt.x<L.bounds.x0||pt.x>L.bounds.x1||pt.y<L.bounds.y0||pt.y>L.bounds.y1;
 
@@ -597,8 +558,7 @@ canvas.addEventListener('pointerdown',e=>{
       const {kind,d}=obj.userData.mini;
       p=addPiece(kind,d);
       p.mesh.position.copy(obj.position);p.mesh.scale.copy(obj.scale);
-      const c=kind==='wedge'?new V3(0,wedgeCentroid(d),0):new V3(BAR_L/d/2,0,0);
-      grab=c.negate();
+      grab=new V3(0,-wedgeCentroid(d),0);
     }else{
       p=obj.userData.piece;
       grab=new V3(p.mesh.position.x-pt.x,p.mesh.position.y-pt.y,0);
@@ -616,27 +576,16 @@ function moveTo(pt){
   const {p,grab}=drag;
   const pos=new V3(pt.x+grab.x,pt.y+grab.y,LIFT);
   drag.slot=null;
-  if(p.kind==='wedge'){
-    const i=circleAt(pt);
-    if(i>=0){
-      const c=L.circles[i];
-      const s=findSlot(p,i,mod1(Math.atan2(pt.x-c.x,pt.y-c.y)/TAU));
-      if(s!==null)drag.slot={whole:i,s};
-    }
-  }else{
-    const j=barAt(pt);
-    if(j>=0){
-      const s=findSlot(p,j,(pos.x-L.bars[j].x0)/BAR_L);
-      if(s!==null)drag.slot={whole:j,s};
-    }
+  const i=circleAt(pt);
+  if(i>=0){
+    const c=L.circles[i];
+    const s=findSlot(p,i,mod1(Math.atan2(pt.x-c.x,pt.y-c.y)/TAU));
+    if(s!==null)drag.slot={whole:i,s};
   }
   if(drag.slot){
-    p.target.copy(slotPosition(p,drag.slot.whole,drag.slot.s)).setZ(LIFT*.55);
-    p.targetRot=p.kind==='wedge'?slotRotation(drag.slot.s,p.w):0;
-  }else{
-    p.target.copy(pos);
-    if(p.kind==='bar')p.targetRot=0;
-  }
+    p.target.copy(slotPosition(p,drag.slot.whole)).setZ(LIFT*.55);
+    p.targetRot=slotRotation(drag.slot.s,p.w);
+  }else p.target.copy(pos);
   drag.pt=pt;
 }
 // Turning: the wedge pivots on its centre, easing onto 15° steps so pieces line up.
@@ -667,7 +616,7 @@ function release(e){
   else if(!pt||overShelf(pt)||offTable(pt))putAway(p);
   else{
     p.target.z=restingHeight(p);
-    if(p.kind==='wedge')active=p;
+    active=p;
   }
   announce();
 }
@@ -722,10 +671,10 @@ more.addEventListener('click',()=>setWholes(state.wholes+1));
 
 // What the wholes hold altogether, as a mixed number, for screen readers.
 const gcd=(a,b)=>b?gcd(b,a%b):a;
-function total(kind){
+function total(){
   let n=0,d=1;
   for(const p of pieces){
-    if(p.kind!==kind||p.slot===null||p.removing)continue;
+    if(p.slot===null||p.removing)continue;
     n=n*p.d+d;d*=p.d;const g=gcd(n,d);n/=g;d/=g;
   }
   if(n===0)return 'nothing';
@@ -735,7 +684,7 @@ function total(kind){
 const announcer=document.getElementById('announce');
 function announce(){
   const s=state.wholes>1;
-  announcer.textContent=`${s?'The circles hold':'The circle holds'} ${total('wedge')}. ${s?'The bars hold':'The bar holds'} ${total('bar')}.`;
+  announcer.textContent=`${s?'The circles hold':'The circle holds'} ${total()}.`;
 }
 
 // ── CAMERA ──

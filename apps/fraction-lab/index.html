@@ -1559,9 +1559,16 @@
         document.getElementById('fb-preview-val').innerText = clamped;
     }
 
+    // Candy pastel fraction palette, revision 3: the same colours as
+    // math-things-fractions.js (fractionColorAny). Keep the two in step.
+    const FB_COLORS = {1:'#DC143C',2:'#FF94C6',3:'#6EDDA0',4:'#94A8FF',5:'#FFC8A8',6:'#D7B4FF',8:'#8EE8E2',9:'#FF7C86',10:'#64D2FF',12:'#CDEE8A',16:'#FFF0B0',100:'#FF9F0A'};
     function fb_getColors(denom) {
-        const hue = (denom * 137.5) % 360;
-        return { base: `hsl(${hue}, 60%, 65%)`, hl: `hsl(${hue}, 80%, 85%)` };
+        if (FB_COLORS[denom]) return { base: FB_COLORS[denom], hl: `color-mix(in srgb, ${FB_COLORS[denom]} 45%, white)` };
+        let hue = (denom * 137.508) % 360;
+        if (hue >= 28 && hue < 64) hue += 40;
+        if (hue >= 186 && hue < 212) hue += 30;
+        hue %= 360;
+        return { base: `hsl(${hue}, 90%, 80%)`, hl: `hsl(${hue}, 90%, 91%)` };
     }
 
     function fb_addBar(denom) {

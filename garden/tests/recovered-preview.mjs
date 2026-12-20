@@ -82,9 +82,10 @@ try {
   });
   assert.ok(measured.frame.length >= 2 && measured.fraction.length >= 1);
   for (const well of measured.frame) assert.deepEqual(well, measured.fraction[0]);
-  assert.ok(measured.solids.length>=18);
+  assert.ok(measured.solids.length>=10);
+  assert.ok(measured.solids.every(s=>s.kind==='wedge'),'Fraction Pieces is circles only');
   for (const {kind,d,volume} of measured.solids) assert.ok(Math.abs(volume*d-1)<1e-6, kind+' '+d+' solid volume '+volume);
-  console.log('PASS: actual fraction wedge/bar volumes and identical circle/Ten Frame wells');
+  console.log('PASS: actual fraction wedge volumes, circles only, and identical circle/Ten Frame wells');
 
   const home=(await inspect()).camera;
   await summon();
