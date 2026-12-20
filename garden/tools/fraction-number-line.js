@@ -102,7 +102,7 @@ export function mount(ctx) {
   const bundleInput = ui.getElementById('bundle'),
     bundleBox = ui.getElementById('bundleBox');
   const announce = ui.getElementById('announce');
-  function enamelMaterial(color, seamsX = 1) {
+  function enamelMaterial(color) {
     const m = new THREE.MeshPhysicalMaterial({
       color,
       roughness: 0.4,
@@ -120,33 +120,21 @@ export function mount(ctx) {
           '#include <color_fragment>',
           `#include <color_fragment>
                         {
-                            vec3 sp = vSeamP * vec3(${seamsX.toFixed(1)}, 1.0, 1.0);
-                            vec3 seamW = vec3(${(seamsX > 1 ? Math.min(0.2, 0.007 * seamsX) : 0.02).toFixed(4)}, 0.02, 0.02);
-                            vec3 dist = abs(fract(sp + 0.5) - 0.5);
-                            vec3 aa = fwidth(sp) * 1.25;
-                            vec3 groove = 1.0 - smoothstep(seamW - aa, seamW + aa, dist);
+                            vec3 dist = abs(fract(vSeamP + 0.5) - 0.5);
+                            vec3 aa = fwidth(vSeamP) * 1.25;
+                            vec3 groove = 1.0 - smoothstep(vec3(0.02) - aa, vec3(0.02) + aa, dist);
                             vec3 along = 1.0 - step(vec3(0.55), abs(vSeamN));
                             float seam = max(max(groove.x * along.x, groove.y * along.y), groove.z * along.z);
                             diffuseColor.rgb *= 1.0 - 0.42 * seam;
                         }`,
         );
     };
-    m.customProgramCacheKey = () => 'enamel-' + seamsX;
     return m;
   }
 
   const ones = enamelMaterial(PAL.ones);
   const tenth = enamelMaterial(PAL.tenths),
     hundredth = enamelMaterial(PAL.hundredths);
-  // Fusion never erases ancestry: a regrouped whole keeps faint seams where its
-  // parts met (tenths for hundredths), and a bundled tenth keeps its hundredths.
-  const tenthFused = enamelMaterial(PAL.tenths, 100);
-  const wholeMats = new Map();
-  function wholeMaterial(d) {
-    const seams = d === 100 ? 10 : d;
-    if (!wholeMats.has(seams)) wholeMats.set(seams, enamelMaterial(PAL.ones, seams));
-    return wholeMats.get(seams);
-  }
   // A denominator has ONE enamel color everywhere: lines, bars, and circles.
   // Never tint by numerator or draw translucent overlapping faces.
   const fractionMaterials = new Map(FRACTIONS.map((d) => [d, enamelMaterial(fractionColor(d))]));
@@ -414,7 +402,8 @@ export function mount(ctx) {
     // Regroup on: every complete whole becomes one red cube. Off: every part stays a part.
     const wholes = state.bundle ? slot : 0;
     for (let k = 0; k < wholes; k++) {
-      const cube = new THREE.Mesh(unitGeometry, wholeMaterial(d));
+      // A regrouped whole is one solid cube, with no lines across it (Will, Dec 20).
+      const cube = new THREE.Mesh(unitGeometry, ones);
       cube.position.x = k;
       cube.userData.decimalKind = 'one';
       cube.castShadow = cube.receiveShadow = true;
@@ -442,7 +431,7 @@ export function mount(ctx) {
       let i = 0;
       if (state.bundle)
         for (const groups = Math.floor(count / 10); i < groups * 10; i += 10) {
-          addDecimalPiece(tenthGeo, at(tenthPosition(i / 10)), tenthFused, 'tenth');
+          addDecimalPiece(tenthGeo, at(tenthPosition(i / 10)), tenth, 'tenth');
           tenthCount++;
         }
       for (; i < count; i++) {

@@ -165,6 +165,22 @@ await check('regroup on: wholes fuse into unit cubes and the record is a mixed n
   near(rest[0].position.x, 2, 'the fourth starts at 2');
 });
 
+await check('a regrouped whole is one solid cube: the same plain red for every partition', async () => {
+  const t = await load();
+  t.el('extend').click();
+  t.type('numIn', '5');
+  t.done('numIn');
+  const cube = (tt) => tt.group.children.flatMap((c) => c.children || []).find((m) => m.userData?.decimalKind === 'one');
+  const fourths = cube(t).material;
+  t.partition(16);
+  assert.equal(cube(t).material, fourths, 'sixteenths fuse into the same plain whole as fourths');
+  t.el('decimalMode').click();
+  t.partition(100);
+  assert.equal(cube(t).material, fourths, 'hundredths too');
+  const src = String(fourths.onBeforeCompile);
+  assert.ok(!/seamsX|vec3 sp/.test(src), 'no dividing lines across the whole');
+});
+
 await check('regroup off: every part stays a part and the record is improper', async () => {
   const t = await load();
   t.el('extend').click();
