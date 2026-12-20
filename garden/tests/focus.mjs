@@ -172,6 +172,10 @@ async function run(width, height, touch) {
         await hit((await tool(id)).targets.partB);
         assert.deepEqual([(await tool(id)).state.a, (await tool(id)).state.b, (await tool(id)).state.whole], [1, 1, 2]);
         break;
+      case 'hundred-chart':
+        await hit(targets.n34);
+        assert.deepEqual((await tool(id)).state.marks, [[34, ['teal'], false]]);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

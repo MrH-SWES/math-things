@@ -217,6 +217,19 @@ await check('Number Bond is held at its middle: centre over the Ten Frame\'s 0, 
   lined(bond2, dial, 'front', 'bond before the dial');
 });
 
+await check('Hundred Chart is held at its zero: the Number Line in front, 7 under 7, 17, 27 …', async () => {
+  const chart = await seat('hundred-chart', [0, 0], 0.3);
+  const line = await seat('number-line', [0, 0], 0.3);
+  lined(line, chart, 'front', 'line before the chart');
+  // the chart's 7 and the line's seventh cube share one centre along the tools
+  const along = chart.group.worldToLocal(anchorWorld(line)).x;
+  near(along, 0, 1e-9, 'zero meets zero');
+  near(chart.api.targets().n97.x - along, 6.5, 1e-9, 'the seventh column is the seventh cube');
+  const frame = await seat('ten-frame', [0, 0], 0);
+  const chart2 = await seat('hundred-chart', [0, 0], 0);
+  lined(chart2, frame, 'back', 'chart behind the ten frame');
+});
+
 await check('Fraction Pieces is circles only and is held at the middle of its circles (Dec 20)', async () => {
   const line = await seat('number-line', [0, 0], 0);
   const pieces = await seat('fraction-pieces', [0, 0], 0);
@@ -261,7 +274,7 @@ await check('a stack keeps its shape when its dock moves it, and one pad covers 
 });
 
 await check('every zero tool mounts, knows its zero, and lies in front of the number line 0 under 0', async () => {
-  for (const id of ['volume-space', 'exponent-understander', 'multiple-stacks', 'division-architect-3d', 'fraction-tabletop', 'fraction-lab', 'bar-model-3d', 'ten-frame', 'rekenrek']) {
+  for (const id of ['volume-space', 'exponent-understander', 'multiple-stacks', 'division-architect-3d', 'fraction-tabletop', 'fraction-lab', 'bar-model-3d', 'ten-frame', 'rekenrek', 'hundred-chart']) {
     const line = await seat('number-line', [0, 0], 0.2);
     const t = await seat(id, [0, 0], 0.2);
     const a = anchorOf(t);

@@ -7,7 +7,7 @@ export const sections = [
   ['Machines', ['addition-machine', 'subtraction-machine', 'multiplication-machine', 'plates-and-bags', 'fair-share', 'fair-share-estimate', 'partial-quotients']],
   ['Measuring', ['the-dial', 'pan-balance', 'protractor', 'measure-bench', 'bar-model-3d', 'zooming-number-line']],
   ['Number lines', ['number-line', 'fraction-number-line', 'volume-space', 'exponent-understander', 'array-architect-3d', 'division-architect-3d', 'rekenrek', 'ten-frame', 'number-bond', 'multiple-stacks']],
-  ['Base ten', ['place-value-blocks-original']],
+  ['Base ten', ['place-value-blocks-original', 'hundred-chart']],
   ['Fractions', ['fraction-lab', 'fraction-pieces', 'fraction-tabletop']],
   ['Geometry', ['polygon-jig']],
 ];
@@ -41,6 +41,7 @@ export const catalog = [
   ['pan-balance', 'Pan Balance', 0],
   ['measure-bench', 'Measure Bench', 0],
   ['number-bond', 'Number Bond', 0],
+  ['hundred-chart', 'Hundred Chart', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({

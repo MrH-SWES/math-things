@@ -22,6 +22,7 @@ export const ANCHORS = {
   'bar-model-3d': ['zero', 0], // every bar starts against the aluminium stop at x = 0
   'ten-frame': ['zero', 0],
   'rekenrek': ['zero', 0],
+  'hundred-chart': ['zero', 0], // the left edge of the first column: column c spans c − 1 to c, like the Number Line's cubes
   'fraction-lab': ['zero'], // its own zero() export: the left end of the whole bar
   'fraction-pieces': ['pivot'], // its own pivot() export: the middle of its row of circles (circles only, Dec 20)
   'volume-space': ['zero', 0], // the first cube starts at x = 0, where the x line's 0 is
