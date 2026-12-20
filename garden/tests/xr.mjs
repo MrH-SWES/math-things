@@ -100,7 +100,22 @@ const renderer = {
   },
 };
 
-const { createXR, rigQuaternion, toPixel, rollOf, SCALE, POINTER_FOV } = await import('../xr.js');
+const { createXR, rigQuaternion, toPixel, rollOf, handheld, SCALE, POINTER_FOV } = await import('../xr.js');
+
+// 0. VR and AR are offered on a headset or a computer, not on a phone.
+{
+  const quest = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/38.0 Chrome/130.0 VR Safari/537.36';
+  const oldQuest = 'Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/33.0 Chrome/126.0 Mobile VR Safari/537.36';
+  const pixel = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const ipad = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  const desk = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+  assert.equal(handheld(quest), false, 'Quest Browser is a headset');
+  assert.equal(handheld(oldQuest), false, 'older Quest Browser too');
+  assert.equal(handheld(pixel), true, 'an Android phone is handheld');
+  assert.equal(handheld(ipad, 5), true, 'an iPad is handheld');
+  assert.equal(handheld(ipad, 0), false, 'a Mac is not');
+  assert.equal(handheld(desk), false, 'a desktop is not');
+}
 const floor = -0.14;
 
 // 1. The rig: metres to Garden units, Y-up to Z-up.
@@ -335,5 +350,20 @@ const floor = -0.14;
   assert.equal(room.viewer.xr, null);
   near(camera.fov, 35, 1e-9, 'the desktop lens is back');
   nearV(camera.position, desk, 1e-9, 'the desktop view is back');
+
+  // A start that fails partway leaves the room exactly as it was.
+  camera.position.set(3, -50, 40);
+  const desk2 = camera.position.clone();
+  const lensNear = camera.near;
+  const goodUpdate = renderer.xr.updateCamera;
+  room.architecture.group.visible = true;
+  env.docks = { on: true, inspect: () => { throw new Error('boom'); } };
+  xrListeners.sessionstart();
+  assert.equal(xr.presenting, false, 'a failed start does not leave the room presenting');
+  nearV(camera.position, desk2, 1e-9, 'and the view is untouched');
+  near(camera.near, lensNear, 1e-12, 'with its own lens');
+  assert.equal(room.viewer.xr, null);
+  assert.equal(controls.enabled, true);
+  renderer.xr.updateCamera = goodUpdate;
 }
 console.log('xr: all checks pass');

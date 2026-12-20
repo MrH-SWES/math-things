@@ -46,7 +46,17 @@ export function rollOf(matrixWorld) {
   ref.normalize();
   return Math.atan2(ref.clone().cross(up).dot(f), ref.dot(up));
 }
+function endSession(s) {
+  try {
+    Promise.resolve(s?.end()).catch(() => {});
+  } catch {}
+}
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Phones and tablets, but not headsets (whose browsers also say Android).
+export function handheld(ua = '', touchPoints = 0) {
+  if (/OculusBrowser|Quest|Pico|Wolvic|VR\b/i.test(ua)) return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+}
 
 function label(text, w, h, draw) {
   const c = document.createElement('canvas');
@@ -102,7 +112,23 @@ export function createXR(env) {
   arButton.querySelector('span').textContent = 'AR';
   bar.append(vrButton, arButton);
   document.body.append(bar);
+  // A message about the headset, shown under its own buttons.
+  const said = document.createElement('div');
+  said.className = 'xr-said';
+  said.setAttribute('role', 'status');
+  bar.append(said);
+  let saidTimer;
+  function say(text) {
+    said.textContent = text;
+    clearTimeout(saidTimer);
+    saidTimer = setTimeout(() => (said.textContent = ''), 4000);
+  }
+  // Phone browsers also report WebXR (phone-in-a-viewer VR and camera AR),
+  // but these modes are built for a headset. Offer them on a headset, and on
+  // a computer, where a headset emulator can drive them.
+  const onHandheld = handheld(navigator.userAgent, navigator.maxTouchPoints);
   for (const [button, mode] of [[vrButton, 'immersive-vr'], [arButton, 'immersive-ar']]) {
+    if (onHandheld) continue;
     navigator.xr
       .isSessionSupported(mode)
       .then((ok) => {
@@ -115,9 +141,10 @@ export function createXR(env) {
   async function enter(mode) {
     if (state.presenting || state.starting) return;
     state.starting = true;
+    let session;
     try {
       // Requested straight from the click, while the browser still counts it as one.
-      const session = await navigator.xr.requestSession(mode, {
+      session = await navigator.xr.requestSession(mode, {
         requiredFeatures: ['local-floor'],
         optionalFeatures: ['hand-tracking', 'bounded-floor'],
       });
@@ -126,7 +153,10 @@ export function createXR(env) {
       await renderer.xr.setSession(session);
     } catch (err) {
       console.error(err);
-      env.notice?.('This headset could not start VR here.');
+      // Leave nothing half-started: no open session, and the room as it was.
+      endSession(session);
+      leave();
+      say(mode === 'immersive-ar' ? 'AR didn’t start on this device.' : 'VR didn’t start on this device.');
     } finally {
       state.starting = false;
     }
@@ -820,9 +850,20 @@ export function createXR(env) {
 
   // ── Coming and going ──
   renderer.xr.addEventListener('sessionstart', () => {
-    state.presenting = true;
+    try {
+      begin();
+    } catch (err) {
+      // Never leave the room stuck halfway into a headset.
+      console.error(err);
+      endSession(renderer.xr.getSession());
+      leave();
+      say('VR didn’t start on this device.');
+    }
+  });
+  function begin() {
     state.pose = env.takePose();
-    state.lens = { fov: camera.fov, aspect: camera.aspect };
+    state.presenting = true;
+    state.lens = { fov: camera.fov, aspect: camera.aspect, near: camera.near, far: camera.far };
     env.closePicker();
     controls.enabled = false;
     controls.settle?.();
@@ -849,25 +890,33 @@ export function createXR(env) {
     document.body.dataset.xr = state.mode;
     firstFrame = true;
     renderer.setAnimationLoop(frame);
-  });
-  renderer.xr.addEventListener('sessionend', () => {
-    for (const p of pointers) cancel(p);
+  }
+  renderer.xr.addEventListener('sessionend', leave);
+  // Back to the desktop or touchscreen view exactly as it was. Safe to call
+  // more than once, and after a start that failed partway.
+  function leave() {
     renderer.setAnimationLoop(null);
+    const wasIn = state.presenting;
     state.presenting = false;
-    closeShelf();
-    grip.visible = target.visible = false;
-    for (const p of pointers) p.dot.visible = false;
-    scene.remove(rig);
     room.viewer.xr = null;
     room.architecture.group.visible = true;
     delete document.body.dataset.xr;
     camera.scale.set(1, 1, 1);
-    Object.assign(camera, state.lens);
-    env.restorePose(state.pose);
+    if (state.lens) Object.assign(camera, state.lens);
+    if (state.pose) env.restorePose(state.pose);
+    state.pose = state.lens = null;
     controls.enabled = true;
-    room.resize();
+    if (!renderer.xr.isPresenting) room.resize();
+    for (const p of pointers) {
+      if (wasIn) cancel(p);
+      p.press = null;
+      p.dot.visible = false;
+    }
+    closeShelf();
+    grip.visible = target.visible = false;
+    scene.remove(rig);
     env.invalidate();
-  });
+  }
 
   Object.assign(state, {
     enter,
