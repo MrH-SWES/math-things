@@ -15,12 +15,12 @@ python3 -m http.server 4193 --bind 127.0.0.1 --directory garden
 ## In the room
 
 - **Summon** a tool by tapping or clicking the empty floor and choosing a thumbnail. The picker groups thumbnails by kind of object: Machines, Measuring, Number lines, Base ten, Fractions and Geometry. The grouping lives in [catalog.js](catalog.js). **G** opens the same picker from the keyboard.
-- **Hide the controls** with one tap on empty floor. The math stays in place. Tap a loose tool or the exposed edge of an occupied dock to show its controls. Tap empty floor again while the controls are hidden to open the picker. **Esc** closes the picker or hides controls.
+- **Hide the controls** with one tap on empty floor. The math stays in place. Tap a loose tool to show its controls. On an occupied stackable dock, the exposed edge opens the add-tool picker; choose **Show dock controls** for the base tool’s controls. Tap empty floor again while the controls are hidden to open the picker. **Esc** closes the picker or hides controls.
 - **Focus** by tapping a docked tool. The tool fills the available view in its own orientation. The other tools and docks fade out and stop receiving input. Dragging a piece directly in the room still edits it. Press **Done** at the top left or **Esc** to return to the exact previous view and selection. Your edits stay with the tool.
 - **Move a whole tool** by dragging its four-arrow grip. Drag the round arrow to turn it in place. On an upright board, swipe that arrow sideways.
 - **Lay a ruler against a line.** Let go of the Measure Bench near the Number Line, turned the same way, and it slides the last few centimetres so its 0 sits under the line's 0 and its edge rests against the tray, in front or behind. Either tool can be the one you move. Nothing is scaled, so the 10 cm mark meets the end of the first cube and 100 cm meets the end of the tenth: one cube is a decimetre.
 - **Stack tools, anchor to anchor.** Let go of a tool near another, turned the same way, and it slides the last 20 cm so their anchors line up and the two rest edge to edge, one in front of the other. Lines, rulers, bars and grids are held at their zero, front-left (Number Line, Measure Bench, Fraction & Decimal Space, Array Board, Bar Model, Ten Frame, Rekenrek, Fraction Bars). The Dial, the Protractor, the Pan Balance's fulcrum and the Polygon Jig's middle are held at their centre. Zero meets zero, pivot meets pivot, and a pivot meets a zero: a number line on the floor in front of the standing Array Board, the Protractor standing in front of The Dial at the same height, the Protractor's centre over the line's 0. Machines never stack (put a reference tool on the next dock), and the Zooming Number Line and Place Value Blocks stay loose. The table is `anchors.js`.
-- **Several tools on one dock.** Lay a tool against one that sits in a dock and it joins that dock: the pad grows to hold both, and when the dock turns or re-centres, the stack moves as one. Move a tool off the stack and the others stay put; if the first tool leaves, the next one keeps the dock.
+- **Several tools on one dock.** Tap the exposed edge of a stackable tool’s dock and choose **Add a tool to this dock**. The picker offers only compatible tools that aren’t already out, and puts the new tool in front of the group at its shared zero or pivot. **Show dock controls** still opens the base tool’s controls. You can also lay a loose tool against a docked one to join it: the pad grows to hold both, and when the dock turns or re-centres, the stack moves as one. Move a tool off the stack and the others stay put; if the first tool leaves, the next one keeps the dock.
 - **Change the math** by dragging a bead, rail or piece. With controls visible, you can tap a printed Array Board cell directly, even when another tool is selected.
 - **Put a tool away** with its **×** or choose its thumbnail marked **−**. Bring it back from the picker. It keeps its work and heading, and returns to its spot if clear.
 - **Move around like a map.** Drag empty floor with one finger or the left mouse button: the spot under your finger stays under it, and a quick flick glides. **Zoom** with a pinch or the wheel; the floor between your fingers stays put. **Turn** the room by twisting two fingers. **Tilt** by sliding two fingers up or down together. With a mouse, right-drag (or hold Shift or Ctrl while left-dragging) to orbit. Two fingers always move the room, even if the first one landed on a tool.
@@ -142,7 +142,7 @@ Press **Docks** at the bottom of the screen to show eight optional floor docks. 
 - **Seat** a tool with the dock button in its toolbar (the first button in its strip, visible only while docks are on). It goes to the nearest free dock by translation and yaw. Press it again to leave. Dragging the move grip, turning, or putting a tool away also frees its seat. Hiding docks leaves seated and unseated tools where they are. Showing the docks again restores the same ring and seat assignments.
 - **Width sets spacing.** The ring widens until neighbouring pads clear each other. One Garden unit is one. Spacing only grows while tools stay seated and resets once no tool is seated. A tool enlarged in Focus can extend past its old pad on return. The room keeps its layout until another size or seating change.
 - **Turn the shared camera** with the **‹** and **›** buttons beside **Docks**. They go around the full circle in either direction, skipping empty docks. The camera keeps its distance and elevation. No tool moves and no math changes. Pan, pinch, twist, tilt, orbit, wheel and tool motion work as before.
-- The Zooming Number Line keeps its own wall and **Find bead** and is not offered a dock. Free-play Place Value Blocks is also undocked so loose blocks can sit anywhere.
+- The Zooming Number Line keeps its own wall and **Find bead** and is not offered a dock. Free-play Place Value Blocks is also undocked so loose blocks can sit anywhere. With a block size selected, tap bare floor to place one; drag bare floor to pan, or grab a placed block to move it.
 
 [`docks.js`](docks.js) uses the room's `controls.frame` command to turn between stations. [`focus.js`](focus.js) frames each tool in the same camera, leaving room for Done, the controls and the written record. It accounts for the separate pieces of an open tray or ruler. Reduced motion skips the fade.
 
@@ -167,7 +167,7 @@ Summon **Array Board** beside the bars and open the grid-shaped filters control.
 
 ## Structure and scope
 
-[room.js](room.js) owns the scene, 35° perspective camera, OrbitControls, lighting, floor and renderer. It hands the floor, walls and contact shadows to [architecture.js](architecture.js). The Z-up orientation, home direction, neutral backdrop, shadow-only floor at −0.14 and materials come from Volume Space. The starting distance leaves space for the full-size prism and array. The first launch of either machine into an empty room with docks off frames the largest problem, including space for a final carry. Changing problems then leaves the room camera still. Ordinary launches, seating, moving, parking and recall preserve the view.
+[room.js](room.js) owns the scene, 35° perspective camera, OrbitControls, lighting, floor and renderer. It hands the floor, walls and contact shadows to [architecture.js](architecture.js). The Z-up orientation, home direction, neutral backdrop, shadow-only floor at −0.14 and materials come from Volume Space. The starting distance leaves space for the full-size prism and array. Summoning frames the tool at its full physical scale, including the other tools on that dock, without entering Focus. The machines reserve space for a final carry and the Zooming Number Line opens near its bead. Changing problems, seating an already-open tool, moving it or putting it away does not auto-frame.
 
 [units.js](units.js) defines the shared cube. One grid interval measures one world unit. Each enamel face sits 0.05 units inside its cell, giving the prism and array identical 0.90-unit edges and 1-unit center spacing. The same spacing applies to the cube grids in Division Architect and the sharing tools. Viewing angle and distance affect apparent size. Part-whole diagrams and proportional bar scales retain their own mathematical meaning.
 
@@ -199,6 +199,10 @@ node garden/tests/altar.mjs
 node garden/tests/proofs.mjs test=line,wall
 node garden/tests/focus.mjs
 node garden/tests/docks.mjs
+node garden/tests/dock-picker-floor.mjs
+node garden/tests/summon-view.mjs
+MOTION=1 node garden/tests/summon-view.mjs
+TOUCH=1 node garden/tests/dock-picker-floor.mjs
 TOUCH=1 node garden/tests/docks.mjs
 TOUCH=1 WIDTH=844 HEIGHT=390 node garden/tests/docks.mjs
 node garden/tests/acceptance.mjs

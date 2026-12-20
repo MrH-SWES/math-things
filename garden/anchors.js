@@ -29,10 +29,12 @@ export const ANCHORS = {
   'polygon-jig': ['pivot', 0], // the middle of the board, where the grid crosses
 };
 
+export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
+
 // { kind: 'zero' | 'pivot', point: V3 } in the tool's group-local units, or null.
 export function anchorOf(t) {
   const entry = ANCHORS[t.id];
-  if (!entry || t.dockable === false || t.section === 'Machines') return null;
+  if (!canStack(t)) return null;
   const [kind, x] = entry;
   const own = kind === 'pivot' ? t.api?.pivot : t.api?.zero;
   if (own) return { kind, point: own() };

@@ -352,7 +352,7 @@ export function mount(ctx) {
     hideGhost();
     if (d.kind === 'place') {
       const at = floorAt(e);
-      if (at && state.selected !== null) place(state.selected, at.x, at.y);
+      if (!d.moved && at && state.selected !== null) place(state.selected, at.x, at.y);
     } else if (d.kind === 'lift' && d.moved) {
       endTip(d, true);
       lastTap = null; // a lift is never half of a double tap

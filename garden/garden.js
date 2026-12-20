@@ -6,8 +6,8 @@ import { catalog, sections } from './catalog.js';
 import { createDocks } from './docks.js';
 import { focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
 import { snapYaw, startSnap, stepYaw, wrapPi } from './yaw-snap.js';
-import { layAgainst } from './zero-snap.js';
-import { anchorOf, shapeOf } from './anchors.js';
+import { inFrontOf, layAgainst } from './zero-snap.js';
+import { anchorOf, canStack, shapeOf } from './anchors.js';
 
 const V3 = THREE.Vector3,
   clamp = THREE.MathUtils.clamp;
@@ -576,6 +576,28 @@ function boardSpace(a, w, h, others, above, preferred) {
   for (const x of xs) for (const y of ys) tryAt(x, y);
   return best;
 }
+function acceptsDock(dock, spec) {
+  if (!docks.on || spec.dockable === false) return false;
+  const base = docks.occupant(dock);
+  return base ? canStack(spec) && !!anchorOf(base) : docks.available(dock);
+}
+
+function frameSummon(t, dock) {
+  // The wall opens where you can use it, not zoomed out to the roof.
+  if (t.api.wall && t.api.find) return t.api.find();
+  const { above, below } = clearances(t);
+  const width = innerWidth, height = innerHeight;
+  const pad = clamp(Math.min(width, height) * 0.09, 20, 72);
+  const top = Math.min(height * 0.26, Math.max(pad, above + 14));
+  const bottom = height - Math.min(height * 0.29, Math.max(pad, below + 22));
+  const record = t.record?.offsetWidth || 0;
+  const widthReserve = width > height && record ? Math.min(width * 0.24, record + 16) : 0;
+  const group = dock === undefined ? [] : docks.toolsAt(dock).filter((o) => o !== t);
+  frameTool(camera, controls, t, {
+    left: pad, right: width - pad - widthReserve, top, bottom,
+  }, t.api.launchBounds?.(), { companions: group, fly: !reduced.matches, docked: dock !== undefined });
+}
+
 async function summon(spec, dock) {
   if (focus || loading || owner) return;
   loading = true;
@@ -585,29 +607,28 @@ async function summon(spec, dock) {
       if (dock === undefined) dismiss(t);
       return;
     }
-    if (dock !== undefined && (!docks.available(dock) || t.dockable === false || t.api.wall || t.api.find)) return;
+    if (dock !== undefined && (!acceptsDock(dock, t) || t.api.wall || t.api.find)) return;
     groundTool(t, t.api.bounds());
     if (dock === undefined) {
       const others = live().filter((o) => o !== t && o.out);
       const space = clearances(t);
       place(t, others, { camera, controls, rect, visible, atFloor, space });
-      // A three-digit machine can exceed the whole initial field of view.
-      // Only on first launch into an empty room, allow space for a full
-      // carry. The room never zooms again as the numbers change.
-      if (t.api.launchBounds && !t.pose && !others.length && !docks.on) {
-        const slate = innerWidth > innerHeight ? Math.min(208, innerWidth * 0.24) : 16;
-        frameTool(camera, controls, t, {
-          left: 16, right: innerWidth - slate, top: Math.min(space.above + 10, innerHeight * 0.32),
-          bottom: innerHeight - Math.min(100, innerHeight * 0.24),
-        }, t.api.launchBounds());
-      }
       t.out = true;
     } else {
       // Seat before the first visible rise; never flash the tool at a
-      // separate default position, and don't move the camera.
+      // separate default position.
       t.root.position.z = floor;
       t.out = true;
-      if (!docks.seat(t, dock)) {
+      const base = docks.occupant(dock);
+      let seated;
+      if (base) {
+        const mine = shapeOf(t);
+        if (mine) {
+          applyStackPose(t, base, inFrontOf(mine, shapeOf(base), docks.toolsAt(dock).map(shapeOf)));
+          seated = docks.stack(t, base);
+        }
+      } else seated = docks.seat(t, dock);
+      if (!seated) {
         t.out = false;
         return;
       }
@@ -617,6 +638,9 @@ async function summon(spec, dock) {
     t.host.hidden = true;
     scene.add(t.root);
     select(t);
+    // Solve from the final tool pose, not from partway through the rise.
+    t.root.position.z = floor;
+    frameSummon(t, dock);
     animate(t);
   } finally {
     loading = false;
@@ -794,6 +818,15 @@ function draw(all) {
 // a finger after touchend. A floor tap must never select a new thumbnail.
 let pressedChoice, pickerDock;
 const pickerTitle = document.createElement('div');
+const dockControls = document.createElement('button');
+dockControls.id = 'dockControls';
+dockControls.hidden = true;
+dockControls.textContent = 'Show dock controls';
+dockControls.onclick = () => {
+  const base = docks.occupant(pickerDock);
+  closePicker();
+  if (base) select(base);
+};
 pickerTitle.className = 'picker-title';
 pickerTitle.hidden = true;
 picker.addEventListener('pointerdown', (e) => {
@@ -807,7 +840,9 @@ function closePicker() {
   canvas.focus({ preventScroll: true });
 }
 function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
-  if (focus || owner || loading || (dock !== undefined && !docks.available(dock))) return;
+  const base = docks.occupant(dock);
+  if (focus || owner || loading || (dock !== undefined && !docks.available(dock) && !(base && anchorOf(base)))) return;
+  dockControls.hidden = !base;
   pickerDock = dock;
   controls.settle();
   leaveHover();
@@ -816,7 +851,7 @@ function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
   let choices = 0;
   for (const button of picker.querySelectorAll('button[data-id]')) {
     const out = !!store.get(button.dataset.id)?.out;
-    button.hidden = dock !== undefined && (out || button.dataset.dockable === 'false');
+    button.hidden = dock !== undefined && (out || !acceptsDock(dock, catalogById.get(button.dataset.id)));
     if (!button.hidden) choices++;
     button.setAttribute('aria-pressed', out);
     button.title = (out ? 'Put away ' : '') + button.textContent;
@@ -825,8 +860,8 @@ function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
   for (const h of picker.querySelectorAll('.picker-section'))
     h.hidden = ![...picker.querySelectorAll(`button[data-section="${h.dataset.section}"]`)].some((b) => !b.hidden);
   pickerTitle.hidden = dock === undefined;
-  pickerTitle.textContent = choices ? 'Choose a tool for this dock' : 'No more tools available for this dock';
-  picker.setAttribute('aria-label', dock === undefined ? 'Math Things' : 'Choose a tool for this dock');
+  pickerTitle.textContent = choices ? (base ? 'Add a tool to this dock' : 'Choose a tool for this dock') : 'No more tools available for this dock';
+  picker.setAttribute('aria-label', dock === undefined ? 'Math Things' : base ? 'Add a tool to this dock' : 'Choose a tool for this dock');
   locate.hidden = dock !== undefined || !live().some((t) => t.out && t.api.find);
   picker.hidden = false;
   picker.scrollTop = 0;
@@ -836,6 +871,7 @@ function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
   picker.style.top = clamp(y - h / 2, 6, innerHeight - h - 6) + 'px';
 }
 // Group the thumbnails under their section names, in the catalog's section order.
+const catalogById = new Map(catalog.map((spec) => [spec.id, spec]));
 const order = sections.map(([name]) => name);
 const grouped = [...catalog].sort((a, b) => (order.indexOf(a.section) + 1 || 99) - (order.indexOf(b.section) + 1 || 99));
 let heading;
@@ -882,7 +918,7 @@ locate.onclick = () => {
     t.api.find();
   }
 };
-picker.prepend(pickerTitle, locate);
+picker.prepend(pickerTitle, dockControls, locate);
 
 // Capture phase runs before OrbitControls. Ownership lasts through pointerup,
 // even if a finger leaves a rail, passes over a different tool or is cancelled.
@@ -1005,7 +1041,7 @@ function leaveHover() {
   hover = null;
   canvas.style.cursor = '';
 }
-function hit(e) {
+function hit(e, floorHover = false) {
   const x = e.clientX,
     y = e.clientY;
   const r = ray(x, y);
@@ -1016,7 +1052,7 @@ function hit(e) {
     const local = r.clone().applyMatrix4(t.group.matrixWorld.clone().invert());
     if (t.api.includes && !t.api.includes(local, x, y)) {
       // Armed free-play blocks can claim bare floor, but actual tool geometry wins.
-      if (t.api.floorClaim?.(local)) candidates.push({ t, local, dist: Infinity });
+      if (floorHover && t.api.floorClaim?.(local)) candidates.push({ t, local, dist: Infinity });
       continue;
     }
     const p = local.intersectBox(t.api.bounds(), new V3());
@@ -1100,7 +1136,9 @@ function down(e) {
       if (e.pointerType !== 'touch' && !docked && !owner.reveal) startMath(owner);
       return stop(e);
     }
-    tap = { x: e.clientX, y: e.clientY, id: e.pointerId, dock: docks.at(e.clientX, e.clientY) };
+    const dock = docks.at(e.clientX, e.clientY);
+    const floorTool = !focus && dock === undefined ? hit(e, true) : undefined;
+    tap = { x: e.clientX, y: e.clientY, id: e.pointerId, dock, floorTool };
   } else tap = null;
   navigation.add(e.pointerId);
 }
@@ -1156,9 +1194,10 @@ function move(e) {
     // Small finger wobble on a floor tap cannot start a tiny orbit.
     if (Math.hypot(tap.x - e.clientX, tap.y - e.clientY) <= 5) return stop(e);
     tap = null;
+    leaveHover();
   }
   if (!navigation.size && e.pointerType === 'mouse') {
-    const t = hit(e);
+    const t = hit(e, docks.at(e.clientX, e.clientY) === undefined);
     if (t !== hover) {
       leaveHover();
       hover = t;
@@ -1174,11 +1213,15 @@ function settleAgainst(t) {
   const others = live().filter((o) => o !== t && o.out && anchorOf(o));
   const fit = layAgainst(mine, others.map(shapeOf));
   if (!fit) return;
+  applyStackPose(t, others[fit.index], fit);
+  const other = others[fit.index];
+  if (other.seat !== undefined) docks.stack(t, other);
+}
+function applyStackPose(t, o, fit) {
   t.root.position.set(fit.x, fit.y, floor);
   t.root.rotation.z = fit.yaw;
   t.root.updateMatrixWorld(true);
   t.changed = true;
-  const o = others[fit.index];
   // Two standing pivots, the Protractor in front of The Dial, also meet at the same height.
   if (t.board && o.board && anchorOf(t).kind === 'pivot' && anchorOf(o).kind === 'pivot') {
     const at = (x) => anchorOf(x).point.clone().applyMatrix4(x.group.matrixWorld).z;
@@ -1189,7 +1232,6 @@ function settleAgainst(t) {
     t.group.updateMatrix();
     t.root.updateMatrixWorld(true);
   }
-  if (o.seat !== undefined) docks.stack(t, o);
 }
 function up(e) {
   if (blocked.delete(e.pointerId)) return stop(e);
@@ -1231,12 +1273,21 @@ function up(e) {
     if (focus.exiting) exitFocus();
     return;
   }
-  if (e.type === 'pointerup' && tap?.id === e.pointerId && !navigation.size) {
-    if (tap.dock !== undefined && docks.available(tap.dock)) {
+  if (e.type === 'pointerup' && tap?.id === e.pointerId && !navigation.size &&
+      Math.hypot(tap.x - e.clientX, tap.y - e.clientY) <= 5) {
+    const base = docks.occupant(tap.dock);
+    if (tap.dock !== undefined && (docks.available(tap.dock) || (base && anchorOf(base)))) {
       openPicker(e.clientX, e.clientY, tap.dock);
-    } else if (docks.occupant(tap.dock)) {
-      // The exposed rim selects a seated tool's move, turn and release controls.
-      select(docks.occupant(tap.dock));
+    } else if (base) {
+      select(base);
+    } else if (tap.floorTool?.out && hit(e, true) === tap.floorTool) {
+      // Bare floor already belongs to the room during the gesture. A genuine
+      // tap can still place a block without sending drag/pinch events to it.
+      const t = tap.floorTool;
+      controls.settle();
+      select(t);
+      t.fire('pointerdown', e);
+      t.fire('pointerup', e);
     } else if (active) {
       controls.settle();
       select(null);

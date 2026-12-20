@@ -22,7 +22,7 @@ export async function resolve(spec, context, next) {
 );
 const THREE = await import('three');
 const V3 = THREE.Vector3;
-const { layAgainst, REACH } = await import(pathToFileURL(root + 'zero-snap.js').href);
+const { inFrontOf, layAgainst, REACH } = await import(pathToFileURL(root + 'zero-snap.js').href);
 const { CM } = await import(pathToFileURL(root + 'tools/measure-bench.js').href);
 const { shapeOf } = await import(pathToFileURL(root + 'anchors.js').href);
 
@@ -217,6 +217,19 @@ await check('the line laid against a resting bench lines up the same way', async
   assert.ok(fit);
   assert.equal(fit.side, 'front');
   near(world(line, new V3(1, 0, 0)).x, world(bench, new V3(10 * CM, 0, 0)).x, 1e-9, 'one cube is 10 cm');
+});
+
+await check('direct additions align to the base and clear the whole group on a rotated dock', () => {
+  const yaw = Math.PI / 3, c = Math.cos(yaw), s = Math.sin(yaw);
+  const box = (min, max) => ({ min: {x: -4, y: min}, max: {x: 4, y: max} });
+  const base = { pos: {x: 8, y: 12}, yaw, box: box(-2, 2), anchor: -3 };
+  const member = { ...base, pos: {x: 8 + s*4, y: 12 - c*4} };
+  const newTool = { ...base, anchor: 1, box: box(-1, 1) };
+  const fit = inFrontOf(newTool, base, [base, member]);
+  near(fit.yaw, yaw, 1e-9, 'heading');
+  const dx = fit.x - base.pos.x, dy = fit.y - base.pos.y;
+  near(c * dx + s * dy + newTool.anchor, base.anchor, 1e-9, 'same zero');
+  near(-s * dx + c * dy + newTool.box.max.y, -6, 1e-9, 'touches only the leading edge');
 });
 
 console.log(failures ? `${failures} failed` : 'all passed');

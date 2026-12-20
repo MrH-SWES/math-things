@@ -143,7 +143,7 @@ try {
   await tap(point);
   await summon(VOL);
   assert.equal((await dockOf(VOL)).k, 0);
-  assert.deepEqual((await inspect()).camera, initial);
+  assert.notDeepEqual((await inspect()).camera, initial);
   await checkPads('direct launch');
   ok('tapping the pad opens its own picker and Volume Space launches directly into that dock');
 

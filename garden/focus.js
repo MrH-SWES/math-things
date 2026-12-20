@@ -61,20 +61,24 @@ export function focusBoxes(tool) {
 
 // Leave the tool in its seat. Look squarely at a board, down at a tray,
 // or obliquely across a solid so its depth and handles remain visible.
-export function frameTool(camera, controls, tool, area, launchBox) {
+export function frameTool(camera, controls, tool, area, launchBox, { companions = [], fly, docked = false } = {}) {
   const solid = ['volume-space', 'exponent-understander'].includes(tool.id);
-  const az = tool.root.rotation.z + (tool.api.focusHeading ?? (solid ? -Math.PI / 7 : 0));
+  const az = tool.root.rotation.z + (tool.api.focusHeading ?? (solid ? -Math.PI / (docked ? 10 : 7) : 0));
   const el = tool.api.focusElevation ?? (tool.board ? 0.02 : solid ? 0.66 : Math.PI / 2 - tool.tilt - 0.19);
   const eye = new Vector3(Math.sin(az) * Math.cos(el), -Math.cos(az) * Math.cos(el), Math.sin(el));
   const right = new Vector3(Math.cos(az), Math.sin(az), 0);
   const up = new Vector3().crossVectors(eye, right);
   const center = tool.group.localToWorld((launchBox ?? tool.api.bounds()).getCenter(new Vector3()));
   const corners = [];
-  for (const box of launchBox ? [launchBox] : focusBoxes(tool)) {
-    for (let i = 0; i < 8; i++) {
-      const p = new Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
-      p.applyMatrix4(tool.group.matrixWorld).sub(center);
-      corners.push({ x: p.dot(right), y: p.dot(up), z: p.dot(eye) });
+  for (const subject of [tool, ...companions]) {
+    subject.group.updateWorldMatrix(true, false);
+    const boxes = subject === tool && launchBox ? [launchBox] : focusBoxes(subject);
+    for (const box of boxes) {
+      for (let i = 0; i < 8; i++) {
+        const p = new Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+        p.applyMatrix4(subject.group.matrixWorld).sub(center);
+        corners.push({ x: p.dot(right), y: p.dot(up), z: p.dot(eye) });
+      }
     }
   }
 
@@ -104,8 +108,13 @@ export function frameTool(camera, controls, tool, area, launchBox) {
   const x = axis('x', area.left - innerWidth / 2, area.right - innerWidth / 2);
   const y = axis('y', innerHeight / 2 - area.bottom, innerHeight / 2 - area.top);
   const d = Math.max(x.distance, y.distance, controls.minDistance);
+  const target = center.addScaledVector(right, x.offset(d)).addScaledVector(up, y.offset(d));
+  if (fly !== undefined) {
+    controls.frame(target, az, el, d, !fly);
+    return;
+  }
   controls.settle();
-  controls.target.copy(center).addScaledVector(right, x.offset(d)).addScaledVector(up, y.offset(d));
+  controls.target.copy(target);
   camera.position.copy(controls.target).addScaledVector(eye, d);
   camera.lookAt(controls.target);
   camera.updateMatrixWorld();

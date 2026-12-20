@@ -187,7 +187,8 @@ canvas {
 #picker button:hover img {
   transform: translateY(-3px);
 }
-#picker #findInRoom {
+#picker #findInRoom,
+#picker #dockControls {
   grid-column: 1 / -1;
   justify-content: center;
   flex-direction: row;

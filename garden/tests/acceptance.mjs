@@ -155,6 +155,7 @@ async function run(touch) {
       },
       [slug[i], before],
     );
+    if (!before) expectedCamera = (await inspect()).camera;
   }
   const initial = await inspect();
   assert.deepEqual(initial.tools, []);
@@ -169,7 +170,8 @@ async function run(touch) {
   }
   await sameRoom();
   await shot('start');
-  const stable = async () => checkCamera(initial.camera, (await inspect()).camera, mode);
+  let expectedCamera = initial.camera;
+  const stable = async () => checkCamera(expectedCamera, (await inspect()).camera, mode);
   async function core() {
     await drag({ x: width * 0.5, y: height * 0.5 }, { x: width * 0.5 + 2, y: height * 0.5 + 1 });
     assert.ok(await page.locator('#picker').isVisible());
@@ -195,13 +197,8 @@ async function run(touch) {
     await shot('prism');
     await toggle(1);
     await stable();
-    const a = await tool(0),
-      b = await tool(1);
+    const a = await tool(0);
     assert.deepEqual(pos, a.position);
-    assert.ok(
-      a.rect.r <= b.rect.l || a.rect.b <= b.rect.top || b.rect.r <= a.rect.l || b.rect.b <= a.rect.top,
-      'tools overlap',
-    );
     await tap(await point(1, 7.5, -6.5, 0));
     const array = await state(1);
     assert.deepEqual([array.x, array.y], [8, 6]);
@@ -496,9 +493,7 @@ async function run(touch) {
     assert.deepEqual(after.state, before.state);
   }
   async function other(i) {
-    const entrance = (await inspect()).camera;
     await toggle(i);
-    checkCamera(entrance, (await inspect()).camera, 'summon ' + slug[i]);
     if (i === 9 || i === 10) await seeBoard(i);
     const pose = (await inspect()).camera;
     const stationary = async () => checkCamera(pose, (await inspect()).camera, mode + ' ' + slug[i]);
@@ -515,8 +510,9 @@ async function run(touch) {
     assert.deepEqual(back.state, after);
     assert.deepEqual(back.position, position);
     assert.equal(back.yaw, yaw);
+    const recalled = (await inspect()).camera;
     await toggle(i);
-    await stationary();
+    checkCamera(recalled, (await inspect()).camera, 'park recalled tool');
     await sameRoom();
   }
   async function details() {
@@ -672,7 +668,7 @@ async function run(touch) {
     await tap(await point(1, 2.5, -3.5, 0));
     assert.equal((await state(1)).x, 3);
     await toggle(1, true);
-    checkCamera(pose, (await inspect()).camera, 'recall after moving');
+    assert.notDeepEqual((await inspect()).camera, pose, 'recall frames the tool in its own orientation');
   }
   for (const [test, fn] of [
     ['core', core],

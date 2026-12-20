@@ -113,12 +113,13 @@ const start = await cam();
 // ── summon ──
 await toggle(ID);
 await wait(300);
-sameCamera(start, await cam(), 'summon');
+const lineCam = await cam();
+assert.notDeepEqual(start, lineCam, 'summoning sets a working view');
 assert.equal((await tool(ID)).out, true);
 assert.equal(await page.locator('iframe').count(), 0);
 assert.equal(await page.locator('canvas').count(), 1);
 assert.deepEqual(await state(), { n: 3, rows: 1, pv: false });
-ok('summoned natively into the shared canvas, camera untouched');
+ok('summoned natively into the shared canvas, framed by the room camera');
 
 // ── geometry: unit edge and pitch come from the shared units ──
 let u = await unit();
@@ -151,7 +152,7 @@ await drag(await target('x'), await at(3));
 await wait(300);
 assert.equal((await state()).n, 3);
 assert.equal(await unitCount(), 3);
-sameCamera(start, await cam(), 'bead drags');
+sameCamera(lineCam, await cam(), 'bead drags');
 ok('dragging the bead one notch adds / removes exactly one cube');
 
 // ── a small slip does not move it; half-way rounds ──
@@ -261,7 +262,7 @@ await toggle(ID);
 await wait(500);
 const volAfter = await tool(VOL),
   both = await inspect();
-sameCamera(volCam, await cam(), 'summon beside Volume Space');
+assert.notDeepEqual(volCam, await cam(), 'summoning frames the new Number Line');
 assert.deepEqual(volAfter.state, volBefore.state);
 assert.deepEqual(volAfter.position, volBefore.position);
 assert.deepEqual(volAfter.scale, volBefore.scale);

@@ -507,5 +507,5 @@ export function createDocks(env) {
     bar.inert = focused;
   }
   return { enable, disable, seat, release, stack, toggleSeat, go, sync, inspect, available, at,
-    occupant: (k) => state.seats.get(k), setFocused, setFinish, get on() { return state.on; }, eligible, bar };
+    occupant: (k) => state.seats.get(k), toolsAt: (k) => state.seats.has(k) ? members(state.seats.get(k)) : [], setFocused, setFinish, get on() { return state.on; }, eligible, bar };
 }

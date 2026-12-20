@@ -12,6 +12,17 @@
 import { wrapPi } from './yaw-snap.js';
 
 export const REACH = 2; // Garden units (20 cm): how close the anchors, and the facing edges, must be
+// Put a picker-launched tool in front of the entire group, not on top of
+// whichever tool happened to take the seat first. The base sets the anchor.
+export function inFrontOf(moving, base, group) {
+  const c = Math.cos(base.yaw), s = Math.sin(base.yaw);
+  const left = base.anchor - moving.anchor;
+  const front = Math.min(...group.map((o) =>
+    -s * (o.pos.x - base.pos.x) + c * (o.pos.y - base.pos.y) + o.box.min.y,
+  )) - moving.box.max.y;
+  return { x: base.pos.x + c * left - s * front, y: base.pos.y + s * left + c * front, yaw: base.yaw };
+}
+
 export const TURN = (8 * Math.PI) / 180; // headings this close count as the same way
 
 // Each tool: { pos: {x, y} root position on the floor, yaw, box: {min:{x,y}, max:{x,y}} the tool's
