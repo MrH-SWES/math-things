@@ -284,6 +284,12 @@ async function run(width, height, touch) {
         await page.waitForTimeout(400);
         assert.equal((await tool(id)).state.text, '−x');
         break;
+      case 'inequalities':
+        await hit(targets.bead);
+        assert.equal((await tool(id)).state.text, 'x ≥ 3');
+        await drag((await tool(id)).targets.bead, targets.v7);
+        assert.equal((await tool(id)).state.text, 'x ≥ 7');
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 53 Math Things. Fifty-one can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 54 Math Things. Fifty-two can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -87,6 +87,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Graph Builder | [apps/graph-builder/index.html](../apps/graph-builder/index.html) | Drag the red bar's white cap from 6 up to 14: it snaps to steps of 2; switch to the picture graph and the same counts stand as stamped pictures, a half picture for half of one |
 | Line Plot | [apps/line-plot/index.html](../apps/line-plot/index.html) | Tap above 3/4 three times: three ✕ tiles stack there; turn on the box plot and the balance point and the record reads the median, IQR, mean and MAD |
 | Algebra Tiles (Upper Garden) | [apps/algebra-tiles/index.html](../apps/algebra-tiles/index.html) | Tap the x well, then tap the green tile: it turns over to a red −x; lay a red unit on a yellow one and the zero pair leaves the mat |
+| Inequalities (Upper Garden) | [apps/inequalities/index.html](../apps/inequalities/index.html) | Tap the open bead at 3 to fill it (x ≥ 3), tap the blue ray to turn it (x ≤ 3), drag the bead to −6 |
 
 ### Measuring angles and mass
 
@@ -230,6 +231,8 @@ The **Pair Sorter** is a porcelain mat with a dish of crimson beads in the middl
 **The Upper Garden.** The grade 6 and 7 tools, Euclid's Playground and the Puzzle Cube run on the same engine but stay off the main menu (Will, Dec 22). Add `?upper` to the Garden's address (app.maththingsedtech.com/?upper, or Tool-Garden.html?upper) and their sections come first in the picker, ahead of everything in the main Garden, and the wordmark reads "Math Things. Upper Garden". Without it they don't show. They're listed in `upperSections` in catalog.js.
 
 **Algebra Tiles** (Upper Garden) lays a porcelain mat with three wells in front of it. The yellow unit tile is 1 by 1 (5 cm, half a Garden unit); the green x tile is 1 by x, with x = 3.4 units so it can't be counted out in ones; the blue x² tile is x by x. Every tile is red underneath. Tap a well and its tile comes out onto the mat in rows (x² on the left, x in the middle, units on the right), or pull one out to where you want it; pull a tile back to the wells to put it away. Tap a tile and it turns over to its opposite. Lay a tile across its opposite (the same kind, the other colour) and the zero pair leaves the mat; laid on a twin, it just rests on top. The equation-mat button sets a steel equals bar down the middle and reads the two sides as an equation. The eye writes the record above the mat as the tiles lie, largest first, nothing combined (x² − 2x + 3 − 1). **←** **→** **↑** **↓** move the chosen tile (Shift for bigger steps), **Space** turns it over, **Delete** puts it away, **Tab** chooses the next one, and **1**, **X** and **S** set out a unit, an x and an x². Its zero is the mat's front-left corner. `node garden/tests/algebra-tiles.mjs` checks the tiles, zero pairs and the record without a browser. The original app stays at `apps/algebra-tiles/`.
+
+**Inequalities** (Upper Garden) lays a steel number line on a ceramic strip from −10 to 10, one Garden unit (10 cm) to a whole number, with one crimson bead on it and a blue ray running from the bead to one end, its arrowhead past the end for "and on forever". A filled bead includes its number; an open ring leaves it out. Drag the bead along the line (it snaps to whole numbers), tap it to fill or empty it, and tap the ray to turn it around. The ruler button switches to a 0 to 20 line, moving the bead to the nearer end if it doesn't fit. The eye writes the inequality above the line (x > 3, x ≥ 3, x < 3, x ≤ 3). **←** and **→** move the bead, **Space** fills or empties it, and **D** turns the ray. Its zero is 0 on the line. `node garden/tests/inequalities.mjs` checks the bead, the ray, the ranges and the record without a browser. The original app stays at `apps/inequalities/`.
 
 ### Working with groups
 
