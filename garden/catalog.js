@@ -8,7 +8,7 @@ export const sections = [
   ['Measuring', ['the-dial', 'pan-balance', 'balance-scale', 'liquid-volume', 'money', 'protractor', 'measure-bench', 'bar-model-3d', 'zooming-number-line']],
   ['Number lines', ['number-line', 'fraction-number-line', 'volume-space', 'exponent-understander', 'array-architect-3d', 'division-architect-3d', 'rekenrek', 'ten-frame', 'number-bond', 'multiple-stacks']],
   ['Base ten', ['place-value-blocks-original', 'hundred-chart', 'facts-table', 'place-value-cards', 'rounding-blocks', 'rounding-waves', 'line-up-the-ones', 'decimal-order']],
-  ['Fractions', ['fraction-lab', 'fraction-pieces', 'fraction-tabletop']],
+  ['Fractions', ['fraction-lab', 'fraction-pieces', 'fraction-tabletop', 'area-model']],
   ['Geometry', ['polygon-jig']],
 ];
 const sectionOf = Object.fromEntries(sections.flatMap(([name, ids]) => ids.map((id) => [id, name])));
@@ -52,6 +52,7 @@ export const catalog = [
   ['decimal-order', 'Decimal Order', 0],
   ['facts-table', 'Facts Table', 0],
   ['division-machine', 'Division Machine', 0],
+  ['area-model', 'Area Model', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({

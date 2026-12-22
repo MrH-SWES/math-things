@@ -44,6 +44,7 @@ export const ANCHORS = {
   'line-up-the-ones': ['zero', 0], // column c spans c to c + 1; the rail is at 6
   'decimal-order': ['zero', 0], // column c spans c to c + 1
   'facts-table': ['zero', 0], // the left edge of the 0 column; the metal edge numbers sit outside it
+  'area-model': ['zero', 0], // the unit square's corner, where both factors start
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
