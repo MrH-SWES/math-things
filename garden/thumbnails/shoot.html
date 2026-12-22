@@ -1,0 +1,96 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../vendor/build/three.module.min.js","three/addons/":"../vendor/examples/jsm/"}}</script>
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+</head><body>
+<script type="module">
+// Picker thumbnails for the native tools: the real tool module, alone on a transparent canvas, seen
+// from the room's raised oblique angle. Driven by shoot.mjs (?id=<tool>&yaw=<radians>&pad=<scale>).
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const id = q.get('id');
+const W = 1440, H = 880;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setClearColor(0x000000, 0);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun, sun.target);
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.05, 2000);
+camera.up.set(0, 0, 1);
+const group = new THREE.Group();
+const holder = document.createElement('div');
+document.body.append(holder);
+const events = {};
+const ctx = {
+  group, camera, canvas: renderer.domElement, MAX_ANISO: 8,
+  on(type, fn) { (events[type] ??= []).push(fn); }, requestRender() {}, syncBounds() {}, frame() {}, focus() {}, resetCamera() {},
+  unitsPerPixel: () => 0.01, sizeHandle() {}, project: (p) => p.clone().project(camera),
+  controls(html, css) {
+    const host = document.createElement('div');
+    holder.append(host);
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<style>' + (css || '') + '</style>' + html;
+    host.style.display = 'none';
+    return root;
+  },
+  localRay(c, ndc) { c.setFromCamera(ndc, camera); c.ray.applyMatrix4(group.matrixWorld.clone().invert()); },
+  hits(c, o, r) { const k = new THREE.Raycaster(); k.ray.copy(c.ray).applyMatrix4(group.matrixWorld); return k.intersectObjects(o, r); },
+  nearest() { return null; },
+};
+const { mount } = await import('../tools/' + id + '.js');
+const api = mount(ctx);
+const root = new THREE.Group();
+root.add(group);
+const entry = (await import('../catalog.js')).catalog.find((c) => c.id === id);
+group.rotation.x = entry?.tilt ?? 0;
+root.rotation.z = +(q.get('yaw') ?? 0);
+scene.add(root);
+root.updateMatrixWorld(true);
+const dir = new THREE.Vector3(-0.4045, -0.7006, 0.5878).normalize();
+if (q.get('el')) { const el = +q.get('el'); dir.set(-0.5 * Math.cos(el), -0.866 * Math.cos(el), Math.sin(el)).normalize(); }
+{
+  // a first framing so scripted taps land where they would in the room
+  const b = api.bounds().clone().applyMatrix4(group.matrixWorld);
+  const c0 = b.getCenter(new THREE.Vector3()), r0 = b.getSize(new THREE.Vector3()).length() / 2;
+  camera.position.copy(c0).addScaledVector(dir, r0 * 2.4);
+  camera.lookAt(c0);
+  camera.updateMatrixWorld(true);
+}
+const fire = (type, e) => (root.updateMatrixWorld(true), events[type] || []).forEach((fn) => fn({ pointerId: 1, pointerType: 'mouse', preventDefault() {}, clientX: 0, clientY: 0, ...e }));
+const scr = (p) => { const v = p.clone().applyMatrix4(group.matrixWorld).project(camera); return { clientX: ((v.x + 1) / 2) * W, clientY: ((1 - v.y) / 2) * H }; };
+const tg = (k) => (typeof k === 'string' ? api.targets()[k] : k);
+const tap = (k) => { const p = scr(tg(k)); fire('pointerdown', p); fire('pointerup', p); };
+const drag = (a, b, n = 8) => { const A = scr(tg(a)), B = scr(tg(b)); fire('pointerdown', A); for (let i = 1; i <= n; i++) fire('pointermove', { clientX: A.clientX + ((B.clientX - A.clientX) * i) / n, clientY: A.clientY + ((B.clientY - A.clientY) * i) / n }); fire('pointerup', B); };
+const press = (bid) => { for (const h of holder.children) { const b = h.shadowRoot.getElementById(bid); if (b) return b.click(); } };
+const key = (k) => fire('keydown', { key: k });
+if (q.get('script')) await (new Function('api', 'ctx', 'THREE', 'tap', 'drag', 'press', 'key', 'return (async () => {' + q.get('script') + '})()'))(api, ctx, THREE, tap, drag, press, key);
+for (let i = 0; i < 400; i++) if (!api.tick?.(performance.now() + i * 1000, 0.03)) break;
+root.updateMatrixWorld(true);
+const box = new THREE.Box3().setFromObject(root, true);
+const ab = api.bounds().clone().applyMatrix4(group.matrixWorld);
+box.intersect(ab.expandByScalar(0.3));
+const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+camera.position.copy(c).addScaledVector(dir, (r / Math.sin((camera.fov * Math.PI) / 360)) * +(q.get('pad') ?? 0.95));
+camera.lookAt(c);
+sun.position.copy(c).add(new THREE.Vector3(-r * 1.2, -r * 0.6, r * 2.4));
+sun.target.position.copy(c);
+const s = sun.shadow.camera; s.left = s.bottom = -r * 1.5; s.right = s.top = r * 1.5; s.near = 0.1; s.far = r * 8; s.updateProjectionMatrix();
+// a shadow catcher under the tool
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(r * 6, r * 6), new THREE.ShadowMaterial({ opacity: 0.18 }));
+floor.position.set(c.x, c.y, box.min.z - 0.001);
+floor.receiveShadow = true;
+scene.add(floor);
+renderer.render(scene, camera);
+window.shot = renderer.domElement.toDataURL('image/png');
+</script></body></html>

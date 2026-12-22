@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 31 Math Things. Twenty-nine can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 32 Math Things. Thirty can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -65,6 +65,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Measure Bench | [apps/measure-bench/index.html](../apps/measure-bench/index.html), with real instruments | Stretch bar A to 6 in on the ruler, turn the ruler to read it in centimetres, put the meter stick behind a yardstick, pull the tape out past a metre, measure bar A in paper clips |
 | Liquid Volume | [apps/liquid-volume/index.html](../apps/liquid-volume/index.html), with real-size glass for i-Ready grade 3 | Fill the liter measure at the faucet and pour it into the fish tank eight times (8 × 1 L = 8 L); fill the vase, jar and bowl and empty them into the 6-liter jug (2 L + 2 L + 2 L = 6 L) |
 | Money | [apps/money/index.html](../apps/money/index.html), at real size for i-Ready grade 2 | Count 3 dimes, 3 nickels and 2 pennies to 47¢ and read 30¢ + 15¢ + 2¢ = 47¢; lay 20 nickels in one tray and a one-dollar bill in the other: $1 = $1; trade four quarters for a one; the shop button opens [Market Day](../apps/market-day/README.md), a two-player game with the same pieces |
+| Balance Scale | [apps/balance-scale/index.html](../apps/balance-scale/index.html), as an equal-arm balance that weighs values | Put 5 + 2 on the left and 7 on the right and see the beam level and the pivot light turn green; ½ + ¼ + ¼ balances 1; set x = 3 so 2x + 1 balances 7; solve a Mystery x by building a guess |
 
 ### Measuring angles and mass
 
@@ -73,6 +74,19 @@ The **Protractor** is bead metal: a scale band one sixth of its radius wide, a b
 The **Pan Balance** keeps the standalone app's brass set (1 g to 1 kg, sheet weights below 10 g, knobbed cylinders above) and its five things to weigh, whose masses are never shown. Every piece is real size at one unit = 10 cm: the brass is solid brass, and the water bottle holds exactly one liter (one unit cube) of water, so it weighs exactly 1 kg. Each piece has an invisible pad a fingertip wide, so the smallest sheets are still easy to pick up. Drag a piece from the tray onto a pan, between pans, or back to the tray. A tap puts a thing to weigh on the left and brass on the right. The record reads only the brass on each pan. Pieces fill a pan's floor in rows, then a layer on top; a pan is full at 14 pieces or when a pile would reach its hangers.
 
 `node garden/tests/protractor-balance.mjs` checks both models and their direct manipulation without a browser.
+
+### Weighing equality
+
+The **Balance Scale** is an equal-arm balance that weighs values, not grams: the beam leans toward the side worth more, 12° at most, and levels only when both pans hold the same amount, when the light at the pivot turns green. It teaches the equal sign as "the same amount as". Six sets of pieces, as in the original app:
+
+- **Numbers**: tiles of 1, 2, 5 and 10.
+- **Money**: pennies to quarters and $1 to $20 bills, at their real size.
+- **x**: the same tiles and x tiles. The teacher sets x with − and +; the tiles never show it.
+- **Fractions**: circle pieces from a whole down to twelfths, in the Garden's fraction colours. Sums are exact, so ½ + ⅓ + ⅙ balances 1.
+- **Decimals**: a whole cube, tenth flats and hundredth rods in place-value colours.
+- **Mystery x**: a balanced equation is set on locked pans (x + 3 = 7, 2x = 12, 2x + 1 = 9 at level 3). Build a guess for x on the guess plate from 1, 2, 5 and 10. x is worth the guess, so the beam levels only at the answer, and the record writes the check (4 + 3 = 7). The level button cycles 1 to 3.
+
+Tap a pan to choose where pieces go (it glows blue), then tap pieces in the tray, or drag a piece onto either pan. Tap a piece on a pan to take it off; drag it to move it to the other pan. The eye writes each side's total and the comparison (7 < 10, 3/4 = 3/4). **←** and **→** choose the pan; **1**, **2**, **5**, **0** (for 10) and **X** add a piece; **Backspace** takes the last one off; **Enter** deals a new mystery. It stacks at its knife edge, like the Pan Balance. `node garden/tests/balance-scale.mjs` checks the exact sums, every mystery puzzle and the direct manipulation without a browser. The original app stays at `apps/balance-scale/`.
 
 ### Measuring liquid volume
 

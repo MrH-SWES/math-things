@@ -37,6 +37,7 @@ export const ANCHORS = {
   'number-bond': ['pivot', 0], // the bond's line of symmetry, through the middle of the whole
   'liquid-volume': ['pivot', 0], // the middle of the counter, like the Pan Balance's fulcrum
   'money': ['pivot', 0], // the middle of the drawer, between its two mirrored trays
+  'balance-scale': ['pivot', 0], // the knife edge, at the middle of the beam
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
