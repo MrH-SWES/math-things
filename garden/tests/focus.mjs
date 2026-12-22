@@ -316,6 +316,13 @@ async function run(width, height, touch) {
         await hit(targets.maker0);
         assert.equal((await tool(id)).state.trials, 1);
         break;
+      case 'euclids-playground':
+        await hit(targets.g1_0);
+        assert.equal((await tool(id)).state.points, 1);
+        await press('[focused] #tool_segment');
+        await drag((await tool(id)).targets.p0, targets.g3_2);
+        assert.equal((await tool(id)).state.segments, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

@@ -16,7 +16,7 @@ export const sections = [
 // but stay off the main menu. They show only at the Garden's address with ?upper on the end.
 export const upperSections = [
   ['Tiles and lines', ['algebra-tiles', 'inequalities', 'double-number-line']],
-  ['Shapes and solids', ['nets', 'circles', 'crossing-lines', 'slicing-solids']],
+  ['Shapes and solids', ['nets', 'circles', 'crossing-lines', 'slicing-solids', 'euclids-playground']],
   ['Chance and puzzles', ['chance-lab']],
 ];
 export const upperIds = new Set(upperSections.flatMap(([, ids]) => ids));
@@ -82,6 +82,7 @@ export const catalog = [
   ['crossing-lines', 'Crossing Lines', 0],
   ['slicing-solids', 'Slicing Solids', 0],
   ['chance-lab', 'Chance Lab', 0],
+  ['euclids-playground', 'Euclid’s Playground', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({

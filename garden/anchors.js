@@ -65,6 +65,7 @@ export const ANCHORS = {
   'crossing-lines': ['pivot', 0], // the middle, where the lines turn
   'slicing-solids': ['pivot', 0], // the middle of the turntable
   'chance-lab': ['pivot', 0], // the middle of the tray
+  'euclids-playground': ['pivot', 0], // the middle of the board
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
