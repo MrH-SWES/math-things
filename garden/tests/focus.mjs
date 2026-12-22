@@ -306,6 +306,12 @@ async function run(width, height, touch) {
         await drag(targets.b, targets.deg120);
         assert.ok(Math.abs((await tool(id)).state.b - 120) <= 2);
         break;
+      case 'slicing-solids': {
+        const y0 = (await tool(id)).state.yaw;
+        await drag(targets.table, { x: targets.table.x + 120, y: targets.table.y });
+        assert.ok(Math.abs((await tool(id)).state.yaw - y0) > 0.3);
+        break;
+      }
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
