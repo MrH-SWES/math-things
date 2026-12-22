@@ -172,7 +172,7 @@ await check('every stacking tool has an anchor of the right kind; machines and l
       const t = { ...entry(id), api: {} };
       const a = ['fraction-lab', 'fraction-pieces'].includes(id) ? ANCHORS[id] : anchorOf(t);
       if (name === 'Machines' || id === 'zooming-number-line' || id === 'place-value-blocks-original') assert.equal(anchorOf(t), null, id + ' never stacks');
-      else if (['the-dial', 'protractor', 'pan-balance', 'polygon-jig', 'fraction-pieces', 'number-bond', 'liquid-volume', 'money', 'balance-scale', 'place-value-cards', 'rounding-waves', 'pattern-blocks', 'symmetry-fold', 'solids', 'cardinality-table'].includes(id)) assert.equal(a.kind ?? a[0], 'pivot', id + ' is held at its centre');
+      else if (['the-dial', 'protractor', 'pan-balance', 'polygon-jig', 'fraction-pieces', 'number-bond', 'liquid-volume', 'money', 'balance-scale', 'place-value-cards', 'rounding-waves', 'pattern-blocks', 'symmetry-fold', 'solids', 'cardinality-table', 'spinner-dice'].includes(id)) assert.equal(a.kind ?? a[0], 'pivot', id + ' is held at its centre');
       else assert.equal(a.kind ?? a[0], 'zero', id + ' is held at its zero, front-left ("zero is zero")');
     }
   }

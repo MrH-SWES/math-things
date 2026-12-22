@@ -250,6 +250,10 @@ async function run(width, height, touch) {
         await hit(targets.seat0);
         await page.waitForFunction((id) => garden.inspect().tools.find((t) => t.id === id).state.total === 1, id);
         break;
+      case 'spinner-dice':
+        await hit(targets.d1x);
+        assert.equal((await tool(id)).state.devices.length, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

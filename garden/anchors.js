@@ -52,6 +52,7 @@ export const ANCHORS = {
   'coordinate-grid': ['zero', 0], // the origin, where the axes meet
   'solids': ['pivot', 0], // the middle of the mat
   'cardinality-table': ['pivot', 0], // the middle of the table, where the total rests
+  'spinner-dice': ['pivot', 0], // the middle of the tray
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
