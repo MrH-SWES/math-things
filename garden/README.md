@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 38 Math Things. Thirty-six can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 39 Math Things. Thirty-seven can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -72,6 +72,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Line Up the Ones | [apps/line-up-the-ones/index.html](../apps/line-up-the-ones/index.html) | Slide 6, 193, 82 and 5 under 47 until every ones tile (with its stud) rests against the brass rail; load 23.4, 6.08, 105 and line up the decimal points |
 | Decimal Order | [apps/decimal-order/index.html](../apps/decimal-order/index.html) | Deal five decimals, drag each into a row with its point in the same column, and order them; turn on ghost zeros to read 0.4 as 0.400 |
 | Facts Table | [apps/facts-table/index.html](../apps/facts-table/index.html), on the Hundred Chart's tray | Lay teal chips on the doubles (0, 2, 4 … 20); tap the 5 on the edge to chip the whole 5s column; switch to × and see where the same facts land; cover 7 × 8 |
+| Division Machine | [apps/division-machine/index.html](../apps/division-machine/index.html) | Pull the lever for 5 ÷ 2: five slabs go through the cutter and each tray gets 5/2; tap a tray and two halves fuse into each whole, 2 1/2; pour 3 litres among 5 tanks |
 
 ### Measuring angles and mass
 
@@ -181,6 +182,10 @@ The place buttons choose which nine cards wait in the drawer in front of the des
 ### Facts to 10 + 10 and 10 × 10
 
 The **Facts Table** is the Hundred Chart's sibling: 0 to 10 each way on an aluminium tray, one porcelain tile a Garden unit, so column *c* spans *c* to *c* + 1. Each tile holds *r* + *c*, or *r* × *c* when the sign button switches to ×; the chips stay put, so a pattern can be seen in both tables. The numbers being added or multiplied sit on a brushed-metal edge a step out, 0–10 along the back and down the left, with the sign in the corner, and a dark groove runs after the 5s. Choose teal, plum or gold and tap or drag across facts (a stroke that starts on a fact without that chip lays it, one that starts on it lifts), or lay brushed-metal covers to hide a fact and recall it; a covered fact takes no chips. Tap an edge number to lay the chip along its whole row or column, and again to lift it. The eye counts each colour. Arrow keys move a blue ring, **Space** lays or lifts, **1**–**4** choose, **X** switches the table. It stacks at its zero, the left edge of the 0 column. `node garden/tests/facts-table.mjs` checks the tool without a browser. The original app stays at `apps/facts-table/`.
+
+### A fraction is a division
+
+The **Division Machine** shares *a* wholes among *b* people (*a* from 1 to 12, *b* from 1 to 9). The wholes wait on a shelf behind an enamel housing; pull the lever (or the play button, or **Enter**) and they go through one at a time: each slides to the hopper and drops in, the cutter flashes across the window, and *b* equal pieces ride the glass chutes, one to each person's tray. The big ledger on the front counts the wholes as they go (1/2, 2/2 … 5/2), and each tray is labelled with what it holds. After all *a* wholes every tray holds *a* pieces of 1/*b*: *a*/*b* each, and the record writes 5 ÷ 2 = 5/2. When a tray holds *b* pieces or more, tap it (or press **R**) and every tray fuses *b* pieces back into a whole: 5/2 = 2 1/2. Four kinds of whole, as in the original: slabs, pucks (whose pieces are wedges), rods and water, a litre poured out evenly into glass tanks with litre lines (3 ÷ 9 = 3/9 = 1/3; the original's cup-by-cup simplifying animation is left to the app). It is a machine, so it never stacks. `node garden/tests/division-machine.mjs` checks the sharing and the regrouping without a browser. The original app stays at `apps/division-machine/`.
 
 ### Working with groups
 
