@@ -261,6 +261,10 @@ async function run(width, height, touch) {
         }
         assert.equal((await tool(id)).state.sorted, 1);
         break;
+      case 'pair-sorter':
+        await drag(targets.loose0, targets.pill0);
+        assert.equal((await tool(id)).state.pills[0], 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

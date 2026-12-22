@@ -10,7 +10,7 @@ export const sections = [
   ['Base ten', ['place-value-blocks-original', 'hundred-chart', 'facts-table', 'place-value-cards', 'rounding-blocks', 'rounding-waves', 'line-up-the-ones', 'decimal-order']],
   ['Fractions', ['fraction-lab', 'fraction-pieces', 'fraction-tabletop', 'area-model']],
   ['Geometry', ['polygon-jig', 'geoboard', 'pattern-blocks', 'geo-lab', 'symmetry-fold', 'solids']],
-  ['Data and chance', ['spinner-dice', 'color-sorter']],
+  ['Data and chance', ['spinner-dice', 'color-sorter', 'pair-sorter']],
 ];
 const sectionOf = Object.fromEntries(sections.flatMap(([name, ids]) => ids.map((id) => [id, name])));
 export const catalog = [
@@ -63,6 +63,7 @@ export const catalog = [
   ['cardinality-table', 'Cardinality Table', 0],
   ['spinner-dice', 'Spinner & Dice', 0],
   ['color-sorter', 'Color Sorter', 0],
+  ['pair-sorter', 'Pair Sorter', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({
