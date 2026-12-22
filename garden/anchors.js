@@ -45,6 +45,7 @@ export const ANCHORS = {
   'decimal-order': ['zero', 0], // column c spans c to c + 1
   'facts-table': ['zero', 0], // the left edge of the 0 column; the metal edge numbers sit outside it
   'area-model': ['zero', 0], // the unit square's corner, where both factors start
+  'geoboard': ['zero', 0], // the front-left peg
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';

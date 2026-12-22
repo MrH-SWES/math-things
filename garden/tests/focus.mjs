@@ -222,6 +222,10 @@ async function run(width, height, touch) {
         await drag(targets.beadA, targets.a4);
         assert.deepEqual((await tool(id)).state.a, { n: 4, d: 3 });
         break;
+      case 'geoboard':
+        await hit(targets.bin);
+        assert.equal((await tool(id)).state.bands.length, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
