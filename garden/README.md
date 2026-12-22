@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 34 Math Things. Thirty-two can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 35 Math Things. Thirty-three can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -68,6 +68,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Balance Scale | [apps/balance-scale/index.html](../apps/balance-scale/index.html), as an equal-arm balance that weighs values | Put 5 + 2 on the left and 7 on the right and see the beam level and the pivot light turn green; ½ + ¼ + ¼ balances 1; set x = 3 so 2x + 1 balances 7; solve a Mystery x by building a guess |
 | Place Value Cards | [apps/place-value-cards/index.html](../apps/place-value-cards/index.html) | Lay the 300, 40 and 2 cards and read 342 as the small cards cover the zeros; expand to 300 + 40 + 2; type 507.03 |
 | Rounding Blocks | [apps/rounding-blocks/index.html](../apps/rounding-blocks/index.html), with true-size Place Value Blocks | Round 245 to the nearest hundred: the 2 flats stay, move 4 rods and 5 ones into the empty glass hundred and see 45 stop short of the dashed halfway line |
+| Rounding Waves | [apps/rounding-waves/index.html](../apps/rounding-waves/index.html) | Type 245, round to tens and drop the ball: it lands balanced on the peak and the breeze pushes it into 250; 3.27 to tenths rolls into 3.3 |
 
 ### Measuring angles and mass
 
@@ -161,6 +162,10 @@ The place buttons choose which nine cards wait in the drawer in front of the des
 ### Rounding
 
 **Rounding Blocks** asks whether a number is more than half of the next place up. The number waits on a mat as the Garden's own Place Value Blocks at their true size, highest place on the left; each smaller place's column sits a step nearer the viewer, so a standing flat never hides the rods and ones. Choose the place to round to (10 to 100,000; places above the number are off) and the frame at the end of the mat is that place, empty: a glass rod, flat, cube, big rod or big flat, scored into its ten sections, with a dashed halfway line all the way round. Tap or drag the smaller blocks into it. Larger blocks pack first and each fills exactly its own share, so nothing straddles a section. Blocks at or above the rounding place stay on the mat and shake. The halfway line never says which way the number goes; the student decides. The eye writes how much is in the frame (45 of 100, half is 50). Type a number up to 999,999. **Enter** moves the next block in, **Backspace** takes the last one out, and the reset button puts every block back on the mat. It stacks at its zero, the mat's front-left. `node garden/tests/rounding-blocks.mjs` checks the packing for every frame and the direct manipulation without a browser. The original app stays at `apps/rounding-blocks/`.
+
+### Rounding as rolling downhill
+
+**Rounding Waves** is a brushed-metal track shaped like a wave. Its valleys sit on the multiples of the place you round to (thousands down to hundredths) and its peaks halfway between, and it always shows one whole interval, from the valley below the number to the one above, with half a wave on each side; a stripe down the track takes the place's colour. Type a number and a bead carrying it hovers over its spot. Drop it (the button, **Enter**, or a tap on the bead) and it lands on the slope and rolls into the nearest valley, which is the rounded number: 245 → 240 or 250. A number exactly halfway lands balanced on the peak, and a breeze pushes it forward, as in the original: halfway rounds up. A multiple is already resting in its valley. The record writes 245 → 250 and why. **←** and **→** change the place. The track is symmetric, so it stacks at its middle peak. `node garden/tests/rounding-waves.mjs` checks the track and the rounding without a browser. The original app stays at `apps/rounding-waves/`.
 
 ### Working with groups
 

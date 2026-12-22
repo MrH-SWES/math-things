@@ -40,6 +40,7 @@ export const ANCHORS = {
   'balance-scale': ['pivot', 0], // the knife edge, at the middle of the beam
   'place-value-cards': ['pivot', 0], // the decimal point: whole places left, tenths right
   'rounding-blocks': ['zero', 0], // the mat's first block, front-left
+  'rounding-waves': ['pivot', 0], // its own pivot(): the halfway peak, the track's middle
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';

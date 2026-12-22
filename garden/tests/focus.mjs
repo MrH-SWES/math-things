@@ -198,6 +198,9 @@ async function run(width, height, touch) {
         await hit(targets.m1_0);
         assert.equal((await tool(id)).state.inFrame, 1);
         break;
+      case 'rounding-waves':
+        assert.equal((await tool(id)).state.phase, 'none');
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
