@@ -226,6 +226,10 @@ async function run(width, height, touch) {
         await hit(targets.bin);
         assert.equal((await tool(id)).state.bands.length, 1);
         break;
+      case 'pattern-blocks':
+        await hit(targets.w_square);
+        assert.equal((await tool(id)).state.pieces.length, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
