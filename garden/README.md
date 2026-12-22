@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 57 Math Things. Fifty-five can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 58 Math Things. Fifty-six can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -94,6 +94,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Double Number Line (Upper Garden) | [apps/double-number-line/index.html](../apps/double-number-line/index.html) | Add two cuts in each space, then drag the glass reader to the first cut: the record reads 1 and 1 2/3, the unit rate for 3 to 5 |
 | Nets (Upper Garden) | [apps/nets/index.html](../apps/nets/index.html) | Tap the 4 by 2 by 3 box and it opens flat into its net; the record adds the six faces: 8 + 8 + 12 + 12 + 6 + 6 = 52 |
 | Circles (Upper Garden) | [apps/circles/index.html](../apps/circles/index.html) | Drag the wheel along its track: the red rim lays down a little past the third blue diameter; switch to wedges and tap them into a row |
+| Crossing Lines (Upper Garden) | [apps/crossing-lines/index.html](../apps/crossing-lines/index.html) | Drag the crossing line's knob to 120°: the red and blue angles swap sizes, and opposite angles stay equal; turn on parallels and both crossings match |
 
 ### Measuring angles and mass
 
@@ -245,6 +246,8 @@ The **Pair Sorter** is a porcelain mat with a dish of crimson beads in the middl
 **Nets** (Upper Garden) stands a rectangular prism, a triangular prism (a tent) or a square pyramid on a porcelain mat, its faces hinged at their edges like a card net. Rectangles are ruled into unit squares, and a unit here is 5 cm, so the 4 by 2 by 3 box is shoebox sized. Tap the solid and it opens out flat; tap it again and it folds back up. Drag it down to open it and up to close it, part of the way if you like, and left or right to turn it; the net settles square to you as it opens. The buttons above choose the solid, change its measurements (a slant always stays longer than half the base, so the faces can meet), and step the fold in sixths. The eye writes the faces' areas and their total, the surface area, with ≈ when an end triangle's area isn't whole. **←** and **→** turn it, **↑** and **↓** open and close it a step, and **Space** opens or folds it all the way. Its pivot is the middle of the solid's base. `node garden/tests/nets.mjs` checks the solids, measurements, folding and areas without a browser. The original app stays at `apps/nets/`.
 
 **Circles** (Upper Garden) shows where π comes from, two ways. **Roll:** a porcelain wheel with a red rim and a blue diameter rod stands on a track marked off in diameters; drag it to the right and it rolls, laying its rim down as a red ribbon, and one turn comes to a little more than three diameters (C = π × d). **Wedges:** the circle lies flat, cut into 4, 8, 16 or 32 wedges; drag them sideways and they slide into a row, tips down and up, closing in on a rectangle half the circle around long (π × r, in red) and one radius tall (r, in blue). Here a unit is 5 cm, and the radius runs 1 to 5. Tap the wheel or the wedges to go all the way and back. The buttons above choose the way, the radius and the number of wedges, and step the move in eighths; the eye writes C = π × 4 ≈ 12.57 or A ≈ π × 2 × 2 ≈ 12.57. **←** and **→** step it, and **Space** goes all the way. Its pivot is the circle's middle at the start. `node garden/tests/circles.mjs` checks the rolling, the wedges and the record without a browser. The original app stays at `apps/circles/`.
+
+**Crossing Lines** (Upper Garden) lays two steel rods across a round porcelain board, 80 cm long, crossing in the middle. The four angles at the crossing come in two sizes that add to 180°, and equal angles share a colour, red or blue. Drag the crimson knob at the end of either rod round the board to turn it, in whole degrees; the rods never lie closer than 5° to each other. The parallels button swaps the first rod for a pair of parallel rods, marked with arrowheads, cut by the crossing rod, and both crossings show the same two sizes; the pair's knob sits on the end of the upper rod. The eye writes each angle's size. **Tab** chooses a rod, **←** and **↑** turn it counterclockwise and **→** and **↓** clockwise, and Shift turns it 10° at a time. Its pivot is the middle of the board. `node garden/tests/crossing-lines.mjs` checks the turning, the angle sizes and the parallels without a browser. The original app stays at `apps/crossing-lines/`.
 
 ### Working with groups
 

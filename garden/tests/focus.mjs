@@ -302,6 +302,10 @@ async function run(width, height, touch) {
         await drag(targets.wheel, targets.at4);
         assert.ok(Math.abs((await tool(id)).state.t - 0.5) < 0.08);
         break;
+      case 'crossing-lines':
+        await drag(targets.b, targets.deg120);
+        assert.ok(Math.abs((await tool(id)).state.b - 120) <= 2);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

@@ -62,6 +62,7 @@ export const ANCHORS = {
   'double-number-line': ['zero', 0], // 0 on the near line
   'nets': ['pivot', 0], // the middle of the solid's base
   'circles': ['pivot', 0], // the circle's middle at the start
+  'crossing-lines': ['pivot', 0], // the middle, where the lines turn
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
