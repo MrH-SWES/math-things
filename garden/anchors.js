@@ -49,6 +49,7 @@ export const ANCHORS = {
   'pattern-blocks': ['pivot', 0], // the middle of the mat, where every outline is centred
   'geo-lab': ['zero', 0], // the front-left grid point
   'symmetry-fold': ['pivot', 0], // the middle of the sheet, where the crease turns
+  'coordinate-grid': ['zero', 0], // the origin, where the axes meet
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';

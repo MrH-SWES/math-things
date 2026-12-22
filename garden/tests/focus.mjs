@@ -238,6 +238,10 @@ async function run(width, height, touch) {
         await hit(targets.tabPlus);
         await page.waitForFunction((id) => garden.inspect().tools.find((t) => t.id === id).state.folded, id);
         break;
+      case 'coordinate-grid':
+        await hit(targets.c3_4);
+        assert.deepEqual((await tool(id)).state.points, [[3, 4]]);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
