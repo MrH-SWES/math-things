@@ -60,6 +60,7 @@ export const ANCHORS = {
   'algebra-tiles': ['zero', 0], // the mat's front-left corner
   'inequalities': ['zero', 0], // 0 on the line
   'double-number-line': ['zero', 0], // 0 on the near line
+  'nets': ['pivot', 0], // the middle of the solid's base
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';

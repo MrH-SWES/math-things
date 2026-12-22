@@ -294,6 +294,10 @@ async function run(width, height, touch) {
         await drag(targets.reader, targets.m4);
         assert.deepEqual((await tool(id)).state.reading, ['12', '20']);
         break;
+      case 'nets':
+        await hit(targets.solid);
+        await page.waitForFunction(() => garden.inspect().tools.find((t) => t.id === 'nets').state.t === 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
