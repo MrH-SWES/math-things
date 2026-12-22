@@ -194,6 +194,10 @@ async function run(width, height, touch) {
         await hit(targets.d4);
         assert.deepEqual((await tool(id)).state.rail, ['4']);
         break;
+      case 'rounding-blocks':
+        await hit(targets.m1_0);
+        assert.equal((await tool(id)).state.inFrame, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

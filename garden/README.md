@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 33 Math Things. Thirty-one can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 34 Math Things. Thirty-two can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -67,6 +67,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Money | [apps/money/index.html](../apps/money/index.html), at real size for i-Ready grade 2 | Count 3 dimes, 3 nickels and 2 pennies to 47¢ and read 30¢ + 15¢ + 2¢ = 47¢; lay 20 nickels in one tray and a one-dollar bill in the other: $1 = $1; trade four quarters for a one; the shop button opens [Market Day](../apps/market-day/README.md), a two-player game with the same pieces |
 | Balance Scale | [apps/balance-scale/index.html](../apps/balance-scale/index.html), as an equal-arm balance that weighs values | Put 5 + 2 on the left and 7 on the right and see the beam level and the pivot light turn green; ½ + ¼ + ¼ balances 1; set x = 3 so 2x + 1 balances 7; solve a Mystery x by building a guess |
 | Place Value Cards | [apps/place-value-cards/index.html](../apps/place-value-cards/index.html) | Lay the 300, 40 and 2 cards and read 342 as the small cards cover the zeros; expand to 300 + 40 + 2; type 507.03 |
+| Rounding Blocks | [apps/rounding-blocks/index.html](../apps/rounding-blocks/index.html), with true-size Place Value Blocks | Round 245 to the nearest hundred: the 2 flats stay, move 4 rods and 5 ones into the empty glass hundred and see 45 stop short of the dashed halfway line |
 
 ### Measuring angles and mass
 
@@ -156,6 +157,10 @@ Arrow keys move a blue ring, **Space** lays or lifts there, **1**–**4** choose
 **Place Value Cards** are Montessori cards on a desk with a rail and a brass decimal point. Each card is one digit and its zeros in its place's colour, millions to thousandths (300 is a gold card reading 3 0 0). On the rail every whole card's right end meets the decimal point, so a smaller card lies on a bigger one and covers its zeros: 300, 40 and 2 read 342. Tenths to thousandths start at the point (a hundredths card reads 02 there). **Expand** pulls the cards apart into rows that keep their places, the way the expanded form is written, with + beside each row: 300 + 40 + 2, and 0.3 and 0.02 show their leading 0 and point.
 
 The place buttons choose which nine cards wait in the drawer in front of the desk, as the original's tabs did. Tap a card to lay it on the rail, or drag it there; a card already in that place goes back. Drag a card off the rail to leave it loose on the desk; drag it back, or tap it, to snap it into its place. Tap a laid card to put it away. Type a number (up to 9,999,999.999) and press Enter to lay its cards. **Aa** names each place on the desk, and the eye writes 300 + 40 + 2 = 342. Digits **1**–**9** lay that card, **←** and **→** choose the place, **E** expands and **Backspace** takes the smallest card off. It stacks at its decimal point. `node garden/tests/place-value-cards.mjs` checks the cards and the overlay without a browser. The original app stays at `apps/place-value-cards/`.
+
+### Rounding
+
+**Rounding Blocks** asks whether a number is more than half of the next place up. The number waits on a mat as the Garden's own Place Value Blocks at their true size, highest place on the left; each smaller place's column sits a step nearer the viewer, so a standing flat never hides the rods and ones. Choose the place to round to (10 to 100,000; places above the number are off) and the frame at the end of the mat is that place, empty: a glass rod, flat, cube, big rod or big flat, scored into its ten sections, with a dashed halfway line all the way round. Tap or drag the smaller blocks into it. Larger blocks pack first and each fills exactly its own share, so nothing straddles a section. Blocks at or above the rounding place stay on the mat and shake. The halfway line never says which way the number goes; the student decides. The eye writes how much is in the frame (45 of 100, half is 50). Type a number up to 999,999. **Enter** moves the next block in, **Backspace** takes the last one out, and the reset button puts every block back on the mat. It stacks at its zero, the mat's front-left. `node garden/tests/rounding-blocks.mjs` checks the packing for every frame and the direct manipulation without a browser. The original app stays at `apps/rounding-blocks/`.
 
 ### Working with groups
 
