@@ -276,6 +276,14 @@ async function run(width, height, touch) {
         await hit((await tool(id)).targets.top3);
         assert.equal((await tool(id)).state.marks['3/4'], 1);
         break;
+      case 'algebra-tiles':
+        await hit(targets.well1);
+        await page.waitForTimeout(400);
+        assert.equal((await tool(id)).state.text, 'x');
+        await hit((await tool(id)).targets.t1);
+        await page.waitForTimeout(400);
+        assert.equal((await tool(id)).state.text, '−x');
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
@@ -305,7 +313,9 @@ async function run(width, height, touch) {
     await shot(id + '-edited');
   }
   try {
-    await page.goto((process.env.GARDEN_URL || 'http://garden.test/') + '?test');
+    // Upper Garden tools show only with ?upper.
+    const upper = catalog.some((t) => t.upper && filter.includes(t.id));
+    await page.goto((process.env.GARDEN_URL || 'http://garden.test/') + '?test' + (upper ? '&upper' : ''));
     await page.waitForFunction(() => !!window.garden);
     await press('#dockToggle');
     if (filter.length) {

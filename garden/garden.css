@@ -400,3 +400,9 @@ body[data-focus] [data-tool]:not([focused]) { display: none; }
   mix-blend-mode: normal;
 }
 @keyframes leave-room { to { opacity: 0; } }
+/* The Upper Garden names itself beside the wordmark. */
+html[data-space='upper'] .garden-brand::after {
+  content: ' Upper Garden';
+  font-weight: 600;
+  opacity: 0.62;
+}

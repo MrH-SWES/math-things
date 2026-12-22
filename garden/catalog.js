@@ -12,7 +12,13 @@ export const sections = [
   ['Geometry', ['polygon-jig', 'geoboard', 'pattern-blocks', 'geo-lab', 'symmetry-fold', 'solids']],
   ['Data and chance', ['spinner-dice', 'color-sorter', 'pair-sorter', 'graph-builder', 'line-plot']],
 ];
-const sectionOf = Object.fromEntries(sections.flatMap(([name, ids]) => ids.map((id) => [id, name])));
+// The Upper Garden (Will, Dec 22): grade 6 and 7 tools, Euclid and the Puzzle Cube run on the same engine
+// but stay off the main menu. They show only at the Garden's address with ?upper on the end.
+export const upperSections = [
+  ['Tiles and lines', ['algebra-tiles']],
+];
+export const upperIds = new Set(upperSections.flatMap(([, ids]) => ids));
+const sectionOf = Object.fromEntries([...sections, ...upperSections].flatMap(([name, ids]) => ids.map((id) => [id, name])));
 export const catalog = [
   ['volume-space', 'Volume Space', 0],
   ['array-architect-3d', 'Array Board', upright, true],
@@ -66,11 +72,13 @@ export const catalog = [
   ['pair-sorter', 'Pair Sorter', 0],
   ['graph-builder', 'Graph Builder', 0],
   ['line-plot', 'Line Plot', 0],
+  ['algebra-tiles', 'Algebra Tiles', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({
   id, name, tilt, board,
   section: sectionOf[id],
+  upper: upperIds.has(id),
   // A room-scale wall and loose blocks already use the whole room.
   dockable: !['zooming-number-line', 'place-value-blocks-original'].includes(id),
 }));

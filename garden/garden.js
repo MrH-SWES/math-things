@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createRoom, floor } from './room.js';
 import { support } from './support.js';
 import { place, footprint } from './placement.js';
-import { catalog, sections } from './catalog.js';
+import { catalog, sections, upperSections } from './catalog.js';
 import { createDocks } from './docks.js';
 import { focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
 import { snapYaw, startSnap, stepYaw, wrapPi } from './yaw-snap.js';
@@ -965,8 +965,11 @@ function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
 }
 // Group the thumbnails under their section names, in the catalog's section order.
 const catalogById = new Map(catalog.map((spec) => [spec.id, spec]));
-const order = sections.map(([name]) => name);
-const grouped = [...catalog].sort((a, b) => (order.indexOf(a.section) + 1 || 99) - (order.indexOf(b.section) + 1 || 99));
+// ?upper opens the Upper Garden: its own sections first, then the main Garden's. Without it they stay hidden.
+const upper = new URLSearchParams(location.search).has('upper');
+if (upper) document.documentElement.dataset.space = 'upper';
+const order = [...(upper ? upperSections : []), ...sections].map(([name]) => name);
+const grouped = catalog.filter((e) => upper || !e.upper).sort((a, b) => (order.indexOf(a.section) + 1 || 99) - (order.indexOf(b.section) + 1 || 99));
 let heading;
 for (const entry of grouped) {
   if (entry.section && entry.section !== heading) {
