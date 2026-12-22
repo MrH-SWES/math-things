@@ -269,6 +269,13 @@ async function run(width, height, touch) {
         await drag(targets.c0_3, targets.c0_7);
         assert.ok((await tool(id)).state.vals[0] > 6);
         break;
+      case 'line-plot':
+        await hit(targets.k3);
+        await hit((await tool(id)).targets.k3);
+        assert.equal((await tool(id)).state.marks['3/4'], 2);
+        await hit((await tool(id)).targets.top3);
+        assert.equal((await tool(id)).state.marks['3/4'], 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

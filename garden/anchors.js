@@ -56,6 +56,7 @@ export const ANCHORS = {
   'color-sorter': ['pivot', 0], // the middle of the dish
   'pair-sorter': ['pivot', 0], // the middle of the dish
   'graph-builder': ['zero', 0], // the axes' corner, where the count starts at 0
+  'line-plot': ['zero', 0], // 0 on the line
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
