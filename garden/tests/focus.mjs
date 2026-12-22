@@ -231,8 +231,8 @@ async function run(width, height, touch) {
         assert.equal((await tool(id)).state.pieces.length, 1);
         break;
       case 'geo-lab':
-        await hit(targets.g2_2);
-        assert.equal((await tool(id)).state.t1.pts.length, 1);
+        await hit(targets.d2_2);
+        assert.deepEqual((await tool(id)).state.points, ['2_2']);
         break;
       case 'symmetry-fold':
         await hit(targets.tabPlus);
