@@ -110,27 +110,15 @@ async function session(name, [W, H, touch]) {
     throw new Error('room never settled');
   }
   async function shoot(scene) {
-    let before = await settled();
+    const before = await settled();
     for (const f of FINISHES) {
       await page.evaluate((f) => window.garden.finish(f), f);
       await frames(4);
       assert.deepEqual(await snapshot(), before, scene + ': switching to ' + f + ' changed the room state');
       if (out) await page.screenshot({ path: resolve(out, `${name}-${scene}-${f}.png`) });
     }
-    // And back, through the visible control. A wide tool toolbar may sit over
-    // it (the Zooming Number Line on a phone); then hide the controls first, as
-    // a person would, and compare against the room with controls hidden.
-    const swatch = page.locator('#finish [data-finish="ivory"]');
-    const covered = await swatch.evaluate((b) => {
-      const r = b.getBoundingClientRect();
-      return !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-    });
-    if (covered) {
-      await page.keyboard.press('Escape');
-      await frames(4);
-      before = { ...before, active: null };
-    }
-    await press(swatch);
+    // And back.
+    await page.evaluate(() => window.garden.finish('ivory'));
     await frames(4);
     assert.equal(await page.evaluate(() => window.garden.finish()), 'ivory');
     assert.deepEqual(await snapshot(), before);
@@ -140,9 +128,10 @@ async function session(name, [W, H, touch]) {
     const id = 'place-value-blocks-original';
     await summon(id);
     const n = (await tool(id)).state.blocks.length;
-    await press(control(id, '[data-p="' + power + '"]'));
+    // The blocks open with a one already in hand.
+    if ((await tool(id)).state.selected !== power) await press(control(id, '[data-p="' + power + '"]'));
     const floor = await page.evaluate(() => {
-      const rects = window.garden.inspect().tools.map((t) => t.rect);
+      const rects = window.garden.inspect().tools.filter((t) => t.state.blocks?.length !== 0).map((t) => t.rect);
       for (const v of [0.62, 0.7, 0.55, 0.78])
         for (const u of [0.5, 0.4, 0.6, 0.3, 0.7]) {
           const x = innerWidth * u, y = innerHeight * v;
@@ -166,7 +155,8 @@ async function session(name, [W, H, touch]) {
       if (scene === 'docks') await press(page.locator('#dockToggle'));
       const seat = async (id) => {
         if (scene !== 'docks') return;
-        await press(control(id, '.seat-dock'));
+        // With the docks out, a tool from the menu is already on one.
+        if ((await tool(id)).seat === null) await press(control(id, '.seat-dock'));
         await wait(250);
       };
       await summon('array-architect-3d');

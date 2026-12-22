@@ -302,7 +302,7 @@ This is a workflow proof. A numeric target and a paged rack replace the standalo
 
 ## The control panel
 
-The selected tool's buttons sit in one panel, pinned at the top left under the wordmark. The top row holds the room buttons: move, turn, dock and put away. The tool's own buttons fill the rows below, then any button tray such as The Dial's wedges or a number line's steppers. On a phone the panel takes the full width under the room finish and wraps into short rows. On a wider screen it sits beside the finish, usually in one row. Records and typed work stay beside the tool and are placed clear of the panel, Docks and the finish. A newly placed tool lands clear of the panel. Focus keeps its own layout, with the buttons beside Done.
+The selected tool's buttons sit in one panel, pinned at the top left under the wordmark. The top row holds the room buttons: move, turn, dock and put away. The tool's own buttons fill the rows below, then any button tray such as The Dial's wedges or a number line's steppers. On a phone the panel takes the full width and wraps into short rows. On a wider screen it usually fits one row. Records and typed work stay beside the tool and are placed clear of the panel and Docks. A newly placed tool lands clear of the panel. Focus keeps its own layout, with the buttons beside Done.
 
 - **Move**: drag the square grip. The tool follows your finger by the same distance, from wherever the grip sits.
 - **Turn**: swipe the round grip left or right. A swipe across three quarters of a phone's width makes a half turn. Arrow keys still turn it in steps.
@@ -321,7 +321,7 @@ Eight floor docks are out when the Garden opens. Press **Docks** at the bottom o
 
 ## Architecture and finishes
 
-The switch at top right changes the room between **polished dark terrazzo** (the default) and **satin ivory stone**. `?finish=ivory` opens on the light floor. Switching changes only materials. The camera, every tool's position, yaw and dock seat, and all in-progress math stay as they were.
+The Garden has one floor, **satin ivory stone**, with pale brushed-aluminum dock plates. The dark terrazzo was more trouble than it was worth (Will, Dec 22), so its switch is gone; its recipe still opens at `?finish=terrazzo`.
 
 [architecture.js](architecture.js) builds the room around the shared camera.
 

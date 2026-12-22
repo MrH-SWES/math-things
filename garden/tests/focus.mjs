@@ -357,6 +357,8 @@ async function run(width, height, touch) {
       assert.equal((await view()).focused, null);
       assert.deepEqual((await view()).camera, stable);
       await choose(FRAME);
+      // A narrow screen turned to the new tool. The menu turns it back.
+      if (width < height) await choose(VOLUME);
       const other = await tool(FRAME);
       await shot('before');
       const close = await open(VOLUME, (await tool(VOLUME)).targets.x);

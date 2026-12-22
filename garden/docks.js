@@ -266,8 +266,13 @@ export function createDocks(env) {
     g.userData.dims = [w, d];
   }
   function setFinish(name) {
-    seamMat.color.set(name === 'terrazzo' ? 0x08080a : 0x3e3830);
-    groove.color.set(name === 'terrazzo' ? 0x3a3b40 : 0x55575c);
+    const dark = name === 'terrazzo';
+    seamMat.color.set(dark ? 0x08080a : 0x8d877c);
+    groove.color.set(dark ? 0x3a3b40 : 0x7d7f84);
+    // Mostly diffuse on the pale stone, or the plate reads as a black mat lying on it.
+    plate.metalness = dark ? 0.35 : 0.08;
+    if (dark) plate.color.set(0xd9dce0);
+    else plate.color.setRGB(1.42, 1.45, 1.5);
     invalidate();
   }
   function paint() {

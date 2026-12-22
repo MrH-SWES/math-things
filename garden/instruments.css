@@ -217,8 +217,8 @@ button[aria-pressed='true'] {
 .rec-expr .f {
   width: 1.4em;
 }
-/* Every written record sits on the same frosted plate. Straight on the dark floor its
-   numbers were near-black on near-black. A tool's own rule still wins over this one. */
+/* Every written record sits on the same frosted plate. Straight on the floor, a board
+   or a dock plate its numbers were hard to read. A tool's own rule still wins over this one. */
 :where(.record:not(.slate, .dial)) {
   padding: 4px 14px;
   border: 1px solid #fff9;

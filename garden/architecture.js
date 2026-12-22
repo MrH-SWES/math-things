@@ -122,6 +122,8 @@ void main(){
   // Smooth everywhere: no threshold, so the blur never jumps between zones.
   vec4 c = textureLod(uCS, uv, 6.0);
   float g = c.g / max(c.r, 1e-3);
+  // Where the coarse look finds almost nothing, that size is a guess, so the shade fades out there.
+  inside *= smoothstep(0.0, 0.015, c.r);
   // Two lobes at the object's own scale: a crisp line where it meets the floor,
   // and a wide soft occlusion around it.
   float size = g * 16.0;
@@ -552,7 +554,7 @@ float wallLine(float u, float M, float w){
   }
 
   // ── Per frame ──
-  let finish = 'terrazzo',
+  let finish = 'ivory',
     stale = true; // the baked stone, not the math
   let last = performance.now();
   const bufSize = new THREE.Vector2();
@@ -667,7 +669,7 @@ float wallLine(float u, float M, float w){
     for (const fn of listeners) fn(name, f);
     return finish;
   }
-  setFinish('terrazzo');
+  setFinish('ivory');
 
   return {
     group,

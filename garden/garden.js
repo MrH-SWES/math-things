@@ -398,18 +398,11 @@ function pinControls(t, on) {
 function placePanel(t) {
   const el = t.panel;
   if (!el.childElementCount) return;
-  const mark = brand.getBoundingClientRect(),
-    fin = finishBar.getBoundingClientRect();
+  const mark = brand.getBoundingClientRect();
   const left = Math.max(6, mark.left - 6);
-  // Beside the room finish on wide screens; under it on phones, where the
-  // full width gives the buttons fewer rows.
-  let top = mark.bottom + 8,
-    max = fin.left - 12 - left;
+  const top = mark.bottom + 8,
+    max = innerWidth - 2 * left;
   const stacked = max < 520;
-  if (stacked) {
-    top = Math.max(top, fin.bottom + 8);
-    max = fin.right - left;
-  }
   // Narrow: room buttons on the first row, the tool's own on full rows below.
   el.toggleAttribute('stacked', stacked);
   el.style.maxWidth = max + 'px';
@@ -837,8 +830,8 @@ function project(t) {
   // that do the math wait in Focus, one tap away, and the neighbouring docks stay clear.
   t.host.toggleAttribute('compact', t.seat !== undefined);
   if (active === t) placePanel(t);
-  // Nothing the tool writes may cover the panel, Docks, the finish or the wordmark.
-  const fixed = [obstacle(docks.bar), obstacle(finishBar), obstacle(t.panel), { ...obstacle(brand), blocksInput: false }]
+  // Nothing the tool writes may cover the panel, Docks or the wordmark.
+  const fixed = [obstacle(docks.bar), obstacle(t.panel), { ...obstacle(brand), blocksInput: false }]
     .filter((b) => b.b > b.top);
   for (const el of [t.accessory, t.under]) {
     const w = el.offsetWidth,
@@ -885,7 +878,7 @@ function project(t) {
     el.style.maxHeight = (side ? innerHeight * 0.62 : Math.max(innerHeight * 0.2, innerHeight - below - 12)) + 'px';
     const h = el.offsetHeight;
     const recordX = side ? x : below > innerHeight ? innerWidth - w - 10 : a.x - w / 2;
-    const used = [docks.bar, finishBar, t.panel, t.accessory, t.under].map(obstacle).filter((b) => b.b > b.top);
+    const used = [docks.bar, t.panel, t.accessory, t.under].map(obstacle).filter((b) => b.b > b.top);
     const pos = boardSpace(a, w, h, used, false, {
       l: clamp(recordX, 8, innerWidth - w - 8), top: clamp(side ? a.y - h / 2 : below, 8, innerHeight - h - 8),
     });
@@ -1140,7 +1133,7 @@ const standing = createStanding({
   face,
   // Clear of the wordmark and the small panel above, and of the bar below.
   clear: () => ({
-    top: finishBar.getBoundingClientRect().bottom + (innerWidth < 520 ? 76 : 12),
+    top: brand.getBoundingClientRect().bottom + (innerWidth < 520 ? 78 : 30),
     bottom: docks.bar.getBoundingClientRect().top - 12,
   }),
 });
@@ -1196,36 +1189,22 @@ function stepBack() {
     controls.frame(homePose.target.clone(), Math.atan2(home.x, -home.y), STANDING, home.length(), reduced.matches);
     return face(Math.atan2(home.x, -home.y), reduced.matches);
   }
-  const top = finishBar.getBoundingClientRect().bottom + 16,
+  const top = brand.getBoundingClientRect().bottom + 34,
     bottom = docks.bar.getBoundingClientRect().top - 16;
   const high = (40 * Math.PI) / 180; // steep enough to see over the near docks to the far ones
   const v = fit(camera, points, heading, high, { left: 16, right: innerWidth - 16, top, bottom }, { least: 12 });
   controls.frame(v.target, heading, high, v.distance, reduced.matches);
   face(heading, reduced.matches);
 }
-// Two finishes for the room. Only materials change: the camera, every tool,
-// its dock and its math stay exactly as they are.
-const finishBar = document.createElement('div');
-finishBar.id = 'finish';
-finishBar.setAttribute('role', 'group');
-finishBar.setAttribute('aria-label', 'Room finish');
-finishBar.innerHTML = Object.entries({ ivory: 'Satin ivory stone', terrazzo: 'Polished dark terrazzo' })
-  .map(([id, label]) => `<button type="button" data-finish="${id}" title="${label}" aria-label="${label}" aria-pressed="false"><i></i></button>`)
-  .join('');
-// Right after the canvas, so every tool host added later paints over it.
-canvas.after(finishBar);
+// The Garden has one floor, the satin ivory stone. The dark terrazzo was more trouble than it was
+// worth (Will, Dec 22), so its switch is gone. Its recipe still opens at ?finish=terrazzo.
 function setFinish(name) {
   const now = room.architecture.setFinish(name);
   docks.setFinish?.(now);
-  for (const b of finishBar.children) b.setAttribute('aria-pressed', String(b.dataset.finish === now));
   invalidate();
   return now;
 }
-finishBar.addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-finish]');
-  if (b) setFinish(b.dataset.finish);
-});
-setFinish(new URLSearchParams(location.search).get('finish') || 'terrazzo');
+setFinish(new URLSearchParams(location.search).get('finish') || 'ivory');
 // ?gpu shows what the browser's graphics report, and how the room is keeping up, for
 // diagnosing a slow or odd display.
 if (new URLSearchParams(location.search).has('gpu')) {
