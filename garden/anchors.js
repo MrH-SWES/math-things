@@ -51,6 +51,7 @@ export const ANCHORS = {
   'symmetry-fold': ['pivot', 0], // the middle of the sheet, where the crease turns
   'coordinate-grid': ['zero', 0], // the origin, where the axes meet
   'solids': ['pivot', 0], // the middle of the mat
+  'cardinality-table': ['pivot', 0], // the middle of the table, where the total rests
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
