@@ -14,7 +14,7 @@ Each app lives as a self-contained single-file HTML prototype at `apps/<slug>/in
 
 ```
 math-things/
-├── index.html                    # Front door: the Tool Garden (written by garden/pack.py)
+├── index.html                    # Front door: loads the Tool Garden from garden/ (written by garden/pack.py)
 ├── apps/                         # One directory per app
 │   ├── index.html                # App list — links to all apps (Teaching Table reads it)
 │   ├── ten-frame/index.html

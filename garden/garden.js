@@ -34,13 +34,16 @@ const store = new Map();
 const live = () => [...store.values()].filter((t) => t.root.parent);
 let active, focus,
   dirty = true,
+  changed = true, // more than the camera: shadows have to be drawn again
   loading = false;
 const invalidate = () => {
-  dirty = true;
+  dirty = changed = true;
 };
 const sizes = new ResizeObserver(invalidate);
 canvas.addEventListener('webglcontextrestored', invalidate);
-controls.addEventListener('change', invalidate);
+controls.addEventListener('change', () => {
+  dirty = true;
+});
 // Once the viewer turns or zooms a focused tool, that view is theirs. Edits to
 // the tool's controls must not snap it back to the opening frame.
 controls.addEventListener('start', () => {
@@ -138,6 +141,7 @@ function changeView(change) {
       changingView = null;
       if (pending.cancelled) return;
       change();
+      changed = true;
       draw(live());
     });
   }
@@ -666,6 +670,15 @@ async function summon(spec, dock) {
     }
     if (dock !== undefined && (!acceptsDock(dock, t) || t.api.wall || t.api.find)) return;
     groundTool(t, t.api.bounds());
+    if (!t.warm) {
+      // A slow machine can take a moment over a tool's first appearance. Say so.
+      const notice = document.querySelector('#notice');
+      const wait = setTimeout(() => (notice.textContent = t.name + ' …'), 500);
+      await room.warm(t.root);
+      clearTimeout(wait);
+      if (notice.textContent === t.name + ' …') notice.textContent = '';
+      t.warm = true;
+    }
     if (dock === undefined) {
       const others = live().filter((o) => o !== t && o.out);
       const space = clearances(t);
@@ -814,10 +827,18 @@ function project(t) {
   }
 }
 
-let last = 0;
+let last = 0,
+  drawnAt = 0,
+  run = 0, // drawn frames since the room was last at rest
+  busy = 0; // script time of the last drawn frame, or 0 if the last frame drew nothing
+const REST = 150;
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.033, Math.max(0, (now - last) / 1000));
+  const gap = now - last,
+    began = performance.now();
+  const dt = Math.min(0.033, Math.max(0, gap / 1000));
+  if (busy && run > 3) room.pace.sample(gap, busy, now);
+  busy = 0;
   last = now;
   if (!owner && controls.advance(now)) dirty = true;
   const all = live();
@@ -825,17 +846,29 @@ function loop(now) {
     if (focus && t !== focus.tool) continue;
     if (t.animating) {
       stepReveal(t, now);
-      dirty = true;
+      invalidate();
     }
     const change = t.changed;
     t.changed = false;
-    if (t.api.tick?.(now, dt, change) || change) dirty = true;
+    if (t.api.tick?.(now, dt, change) || change) invalidate();
     if (change) groundTool(t, t.api.bounds());
   }
-  if (dirty) draw(all);
+  if (dirty) {
+    // A single change is drawn sharp. A run of frames trades sharpness for speed.
+    draw(all, ++run > 1 || room.pace.heavy);
+    drawnAt = now;
+    busy = Math.max(0.1, performance.now() - began);
+  } else if (run && now - drawnAt > REST) {
+    run = 0;
+    if (room.loose()) {
+      changed = true;
+      draw(all);
+    }
+  }
 }
-function draw(all) {
-  dirty = false;
+function draw(all, moving = false) {
+  const fresh = changed;
+  dirty = changed = false;
   if (focus) {
     const { tool } = focus;
     const area = focusLayout(tool, focusFrame);
@@ -868,7 +901,7 @@ function draw(all) {
     bounds.union(local.clone().applyMatrix4(t.group.matrixWorld));
     parts.push([local, t.group.matrixWorld]);
   }
-  room.render(bounds, reach, parts);
+  room.render(bounds, reach, parts, { moving, changed: fresh });
   // A court rising or sinking keeps drawing until it settles.
   if (room.settling()) dirty = true;
   for (const t of all) if (t.out && !t.animating) project(t);
@@ -952,7 +985,7 @@ for (const entry of grouped) {
   const img = new Image();
   img.alt = '';
   img.draggable = false;
-  img.src = './thumbnails/' + entry.id + '.webp';
+  img.src = new URL('./thumbnails/' + entry.id + '.webp', import.meta.url);
   button.prepend(img);
   button.onclick = (event) => {
     if (event.detail && pressedChoice !== button) return;
@@ -1028,20 +1061,31 @@ finishBar.addEventListener('click', (e) => {
   if (b) setFinish(b.dataset.finish);
 });
 setFinish(new URLSearchParams(location.search).get('finish') || 'terrazzo');
-// ?gpu shows what the browser's graphics report, for diagnosing a display.
+// ?gpu shows what the browser's graphics report, and how the room is keeping up, for
+// diagnosing a slow or odd display.
 if (new URLSearchParams(location.search).has('gpu')) {
   const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
   const info = gl?.getExtension('WEBGL_debug_renderer_info');
   const hi = gl?.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
   const label = document.createElement('div');
   label.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;max-width:70vw;padding:6px 9px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font:12px/1.35 system-ui,sans-serif;pointer-events:none;white-space:pre-wrap';
-  label.textContent = gl
+  const about = gl
     ? [
         (info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER),
-        `fragment highp: ${hi?.precision ? hi.precision + ' bits' : 'none'} · depth ${gl.getParameter(gl.DEPTH_BITS)} bits · ${gl.drawingBufferWidth}×${gl.drawingBufferHeight} @${devicePixelRatio}x`,
+        `fragment highp: ${hi?.precision ? hi.precision + ' bits' : 'none'} · depth ${gl.getParameter(gl.DEPTH_BITS)} bits · memory ${navigator.deviceMemory ?? '?'} GB`,
         navigator.userAgent,
-      ].join('\n')
-    : 'No WebGL';
+      ]
+    : ['No WebGL'];
+  const report = () => {
+    const { moving, still, frame } = room.pace;
+    label.textContent = [
+      ...about,
+      `${gl.drawingBufferWidth}×${gl.drawingBufferHeight} now · sharpness ${still.toFixed(2)} still, ${moving.toFixed(2)} moving, of ${(devicePixelRatio || 1).toFixed(2)} · ` +
+        (frame ? `${frame.toFixed(0)} ms a frame while moving` : 'move the room for a second to time it'),
+    ].join('\n');
+  };
+  if (gl) setInterval(report, 500);
+  else label.textContent = about[0];
   document.body.append(label);
 }
 // A browser can drop the click of a quick tap following a drag, or send it
@@ -1392,9 +1436,10 @@ document.addEventListener('keydown', (e) => {
 
 await Promise.all([
   document.fonts.load('600 32px Lexend'),
-  fetch('./instruments.css')
+  fetch(new URL('./instruments.css', import.meta.url))
     .then((r) => r.text())
     .then((s) => styles.replace(s)),
+  room.ready,
 ]);
 hint.hidden = false;
 setTimeout(() => {
@@ -1440,7 +1485,7 @@ if (location.search.includes('test')) {
     room: () => {
       const sun = scene.children.find((o) => o.isDirectionalLight);
       const { left, right, top, bottom, near, far } = sun.shadow.camera;
-      const ground = scene.children.find((o) => o.material?.isShadowMaterial);
+      const ground = scene.getObjectByName('Shadows');
       return {
         camera: camera.uuid,
         shadow: [...sun.target.position, left, right, top, bottom, near, far, sun.shadow.normalBias],
@@ -1487,6 +1532,7 @@ if (location.search.includes('test')) {
     world: (x, y, z) => screen(new V3(x, y, z).project(camera)),
     floorAt: (x, y) => controls.floorAt(x, y)?.toArray() ?? null,
     redraw: invalidate,
+    pace: () => ({ moving: room.pace.moving, still: room.pace.still, frame: room.pace.frame, ratio: room.renderer.getPixelRatio(), loose: room.loose() }),
     point: (id, ...p) => store.get(id).ctx.screen(new V3(...p)),
   };
 }

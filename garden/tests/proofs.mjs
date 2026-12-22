@@ -416,7 +416,7 @@ async function run(browser, name, which) {
       const canvas = await page.locator('canvas').elementHandle();
       assert.equal(local.camera, home.camera);
       assert.ok(local.shadow[4] < 100, 'unexpectedly wide shadow frustum');
-      assert.deepEqual(local.floor, [1, 1, 1]);
+      assert.ok(local.floor[0] < 400, 'the sheet that catches shadows stays by the work');
       same((await get()).camera, initial.camera);
       near(nearView.extent[5] - nearView.extent[2], 10.55);
       checkLengths(nearView.geometry);

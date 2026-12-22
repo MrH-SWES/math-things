@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createArchitecture } from './architecture.js';
+import { createPace } from './pace.js';
 
 const V3 = THREE.Vector3;
 const normalReach = 1800;
@@ -296,18 +297,25 @@ export function createRoom(canvas) {
     powerPreference: 'high-performance',
   });
   renderer.setClearColor(0, 0);
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Shadows fall where the pieces are. Moving the camera doesn't move them.
+  renderer.shadowMap.autoUpdate = false;
   renderer.clippingPlanes = [new THREE.Plane(new V3(0, 0, 1), -floor + 0.001)];
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const studio = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(studio, 0.04).texture;
-  pmrem.dispose();
-  studio.dispose();
+  let studioLight;
+  function lightStudio() {
+    studioLight?.dispose();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const studio = new RoomEnvironment();
+    studioLight = pmrem.fromScene(studio, 0.04);
+    scene.environment = studioLight.texture;
+    pmrem.dispose();
+    studio.dispose();
+  }
+  lightStudio();
   scene.environmentIntensity = 0.36;
   scene.environmentRotation.set(Math.PI / 2, 0, 0);
   const hemi = new THREE.HemisphereLight(0xffffff, 0xd6cfc4, 0.38);
@@ -316,13 +324,13 @@ export function createRoom(canvas) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004;
-  const floorWidth = 8000;
-  const floorGeo = new THREE.PlaneGeometry(floorWidth, floorWidth);
-  // The sun's shadow, unchanged: a shadow-only sheet over the stone floor.
+  // The sun's shadow: a shadow-only sheet over the stone floor, just large enough to
+  // catch every shadow. It is read pixel by pixel, so it covers no bare floor.
   const ground = new THREE.Mesh(
-    floorGeo,
+    new THREE.PlaneGeometry(1, 1),
     new THREE.ShadowMaterial({ color: 0x2b2116, opacity: 0.16 }),
   );
+  ground.name = 'Shadows';
   ground.position.z = floor;
   ground.receiveShadow = true;
   ground.material.polygonOffset = true;
@@ -331,7 +339,7 @@ export function createRoom(canvas) {
   scene.add(hemi, sun, sun.target, ground);
   // The room itself: world-fixed floor, luminous courts and contact shadows.
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
-  const architecture = createArchitecture({ renderer, scene, floor, sunDir, reduced: reducedMotion });
+  const architecture = createArchitecture({ renderer, scene, floor, hemi, sun, sunDir, reduced: reducedMotion });
   architecture.onFinish((name, f) => {
     ground.material.opacity = f.shadow;
     document.documentElement.dataset.finish = name;
@@ -357,7 +365,11 @@ export function createRoom(canvas) {
     mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
     touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN },
   });
+  const display = () => ({ width: innerWidth, height: innerHeight, density: devicePixelRatio || 1, memory: navigator.deviceMemory });
+  const pace = createPace(display());
+  renderer.setPixelRatio(pace.still);
   function resize() {
+    pace.resize(display());
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -367,30 +379,41 @@ export function createRoom(canvas) {
   // frustum, including the first frame after a reduced-motion jump.
   function updateProjection() {
     const d = camera.position.distanceTo(controls.target);
+    // Rounding grows with distance. Past the trillion cube a fixed hair's breadth would let
+    // the clip bite into whatever lies on the floor. The floor hides anything below it.
+    renderer.clippingPlanes[0].constant = -floor + Math.max(0.001, d * 1e-5);
     camera.near = Math.max(0.01, Math.min(d / 300, 2), d / 3000);
     camera.far = Math.max(300, d * 30);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
-  function render(box, reach, parts = []) {
+  // `moving`: part of a run of frames, drawn at whatever sharpness keeps up.
+  // `changed`: something in the room moved or changed, not only the camera.
+  let loose = true; // the last picture was a moving one, or its shadows are waiting
+  function render(box, reach, parts = [], { moving = false, changed = true } = {}) {
+    const ratio = moving ? pace.moving : pace.still;
+    if (!renderer.xr.isPresenting && Math.abs(renderer.getPixelRatio() - ratio) > 0.001) renderer.setPixelRatio(ratio);
     const d = camera.position.distanceTo(controls.target);
     const { radius, center } = box.getBoundingSphere(new THREE.Sphere());
     const r = Math.max(1, radius + 1);
     // High powers can span thousands of cells. Extend the wheel/pinch
     // range without fitting the view, even when the last large tool leaves.
     controls.maxDistance = Math.max(normalReach, reach, d, (4 * r) / Math.min(1, camera.aspect));
-    const extent = Math.max(Math.abs(center.x), Math.abs(center.y)) + 2 * r;
-    const span = Math.max(1, (2 * extent) / floorWidth);
-    ground.scale.set(span, span, 1);
     sun.target.position.copy(center);
     sun.position.copy(center).addScaledVector(sunDir, r * 2);
     Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: r * 4 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = THREE.MathUtils.clamp((0.012 * r) / 12, 0.008, 0.15);
     sun.target.updateMatrixWorld();
+    // Where the sun's square beam meets the floor.
+    ground.visible = !box.isEmpty();
+    ground.position.copy(center).addScaledVector(sunDir, (floor - center.z) / sunDir.z);
+    ground.scale.set((2.9 * r) / sunDir.z, (2.9 * r) / sunDir.z, 1);
     settling = architecture.update({ camera, target: controls.target, box, parts: withDocks(parts) });
-    architecture.renderContact(architecture.contactRegion(box, controls.target, d));
+    architecture.renderContact(architecture.contactRegion(box, controls.target, d), changed);
+    if (changed) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
+    loose = moving || !changed;
   }
   // Visible dock pads count as furniture: a court stays clear of them too.
   function withDocks(parts) {
@@ -400,13 +423,32 @@ export function createRoom(canvas) {
     for (const pad of pads.children) {
       const seam = pad.children[0];
       if (!seam) continue;
-      seam.geometry.computeBoundingBox();
+      if (!seam.geometry.boundingBox) seam.geometry.computeBoundingBox();
       pad.updateMatrixWorld(true);
       all.push([seam.geometry.boundingBox, seam.matrixWorld]);
     }
     return all;
   }
+  // Let the driver build shaders in the background, so opening the page or a tool never
+  // freezes the browser. If a driver is very slow, carry on and let it finish on first use.
+  const soon = (work, ms) => Promise.race([work, new Promise((ok) => setTimeout(ok, ms))]).catch(() => {});
+  const ready = (() => {
+    // One empty picture first. Three keys its shaders on state that only drawing sets.
+    renderer.render(new THREE.Scene(), camera);
+    return soon(Promise.all([architecture.compile(), renderer.compileAsync(scene, camera)]), 8000);
+  })();
+  const warm = (object) => soon(renderer.compileAsync(object, camera, scene), 4000);
+  canvas.addEventListener('webglcontextrestored', () => {
+    lightStudio();
+    architecture.restore();
+  });
   return {
+    renderer,
+    pace,
+    ready,
+    warm,
+    // A run of moving frames has ended and owes one sharp picture with fresh shadows.
+    loose: () => loose,
     camera,
     controls,
     scene,

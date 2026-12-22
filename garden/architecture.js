@@ -19,7 +19,14 @@
 // close each surface is to the floor and how big its object is. The floor reads
 // that record through a mip chain at a blur matched to each object's size, so a
 // one-cube and a trillion cube both get a contact shadow at their own scale.
+//
+// Cost. The floor fills the screen, so its shader only looks things up: chips and light
+// from stone.js, contact shade from a map worked out when something on the floor changes,
+// joints for the two slab sizes that can show at this distance, and only the courts that
+// are standing. Keep it that way. Work added per pixel here is paid by every school laptop
+// on every frame.
 import * as THREE from 'three';
+import { createStone, HASH, SLABS, STONE } from './stone.js';
 
 const V3 = THREE.Vector3;
 export const COURTS = [60, 180, 600, 1800, 6000, 18000, 60000, 180000, 600000, 1.8e6, 6e6, 1.8e7];
@@ -29,7 +36,8 @@ const FWD = new V3(-Math.sin(YAW), Math.cos(YAW), 0), RIGHT = new V3(Math.cos(YA
 const SETBACK = 1 / 4; // court centre sits this share of its half-width behind the origin
 const RISE = 1.5; // wall height over half-width
 const FINE = 500, COARSE = 5e6; // pattern origins, multiples of every joint module they serve
-const CS_SIZE = 1024;
+const CS_SIZE = 1024, SHADE_SIZE = 512;
+const STANDING = 3; // courts drawn into the floor at once: one up, and any still rising or sinking
 
 // Two finishes. Linear colours unless named sRGB. Only the room changes.
 export const FINISHES = {
@@ -39,7 +47,7 @@ export const FINISHES = {
     base: 0xf0ebe2, base2: 0xe8e1d5, fleck: [0xebe5da, 0xe4ddd0, 0xf8f6f1, 0xddd5c7],
     chipAmount: 0.025, chipScale: [0.16, 0.055], mottle: 0.04, slabTone: 0.02,
     joint: 0xb8ae9f, jointMix: 0.6, jointWidth: 0.007,
-    rough: 0.5, polish: 0.14, envIntensity: 0.5, lift: 0.4,
+    rough: 0.5, polish: 0.14, lift: 0.4,
     wallLow: 0xefebe4, wallHigh: 0xfffefb, wallGlow: 1, reveal: 0.07, cap: 0xd8d2c6,
     slot: 0x8f8779, spill: 0.05,
     shadow: 0.17, contact: 0.72,
@@ -50,7 +58,7 @@ export const FINISHES = {
     base: 0x232427, base2: 0x1c1d20, fleck: [0x99948b, 0x5f5d58, 0x746d63, 0x111113],
     chipAmount: 0.24, chipScale: [0.07, 0.026], mottle: 0.03, slabTone: 0.008,
     joint: 0x8f9196, jointMix: 0.6, jointWidth: 0.004,
-    rough: 0.24, polish: 0.24, envIntensity: 0.3, lift: 0.02,
+    rough: 0.24, polish: 0.24, lift: 0.02,
     wallLow: 0xe2e1de, wallHigh: 0xffffff, wallGlow: 0.98, reveal: 0.09, cap: 0x4c4d52,
     slot: 0x050506, spill: 0.035,
     shadow: 0.34, contact: 0.8,
@@ -63,8 +71,6 @@ const srgb = (css) => new THREE.Color(css).convertLinearToSRGB();
 const COMMON = /* glsl */ `
 uniform float uFloorZ, uCamD, uFogK;
 uniform vec3 uSky;
-uniform float uCourtW[${COURTS.length}];
-uniform float uCourtRise[${COURTS.length}];
 uniform vec3 uWallLow, uWallHigh;
 uniform float uWallGlow;
 uniform vec2 uFwd, uRight;
@@ -72,10 +78,6 @@ uniform float uSetback;
 // World xy into the courts' frame, then into court k's own centred frame.
 vec2 archQ(vec2 w){ return vec2(dot(w, uRight), dot(w, uFwd)); }
 vec2 archLocal(vec2 w, float W){ vec2 q = archQ(w); return vec2(q.x, q.y + uSetback * W); }
-float archHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-vec2 archHash2(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
-float archNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
-  return mix(mix(archHash(i), archHash(i + vec2(1, 0)), u.x), mix(archHash(i + vec2(0, 1)), archHash(i + vec2(1, 1)), u.x), u.y); }
 // Luminance of a wall at height share t (0 floor … 1 top): grounded at the base,
 // lifting into light, so the top meets the sky and no ceiling appears.
 vec3 wallLight(float t){ return mix(uWallLow, uWallHigh, smoothstep(0.0, 0.85, t)) * uWallGlow; }
@@ -83,10 +85,23 @@ vec3 wallLight(float t){ return mix(uWallLow, uWallHigh, smoothstep(0.0, 0.85, t
 float archFog(float dist){ float x = dist / (uFogK * uCamD); return 1.0 - exp(-x * x); }
 `;
 
+// Reading the finished shade: one lookup, for the floor and the dock plates.
 const CONTACT = /* glsl */ `
-uniform sampler2D uCS;
+uniform sampler2D uShade;
 uniform mat4 uCSMatrix;
 uniform float uCSOn, uCSStrength;
+float contactShade(vec3 w){
+  vec4 p = uCSMatrix * vec4(w.xy, uFloorZ, 1.0);
+  vec2 uv = p.xy * 0.5 + 0.5;
+  vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+  return textureLod(uShade, uv, 0.0).r * inside.x * inside.y * uCSStrength * uCSOn;
+}
+`;
+
+// Working the shade out from the height record, once per change.
+const RESOLVE = /* glsl */ `
+uniform sampler2D uCS;
+varying vec2 vUv;
 // Five taps around a mip level: smooth, without the mip's blocky footprint.
 float csTap(vec2 uv, float lod){
   // A 3 x 3 tent one level finer, spread over the coarser level's footprint.
@@ -99,13 +114,10 @@ float csTap(vec2 uv, float lod){
   }
   return s / 16.0;
 }
-float contactShade(vec3 w){
-  if (uCSOn < 0.5) return 0.0;
-  vec4 p = uCSMatrix * vec4(w.xy, uFloorZ, 1.0);
-  vec2 uv = p.xy * 0.5 + 0.5;
+void main(){
+  vec2 uv = vUv;
   vec2 edge = min(uv, 1.0 - uv);
   float inside = smoothstep(0.0, 0.12, min(edge.x, edge.y));
-  if (inside <= 0.0) return 0.0;
   // A coarse look tells how big the nearby objects are, in texels (log2 / 16).
   // Smooth everywhere: no threshold, so the blur never jumps between zones.
   vec4 c = textureLod(uCS, uv, 6.0);
@@ -115,8 +127,7 @@ float contactShade(vec3 w){
   float size = g * 16.0;
   float tight = csTap(uv, clamp(size - 3.2, 0.0, 9.0));
   float wide = csTap(uv, clamp(size - 0.5, 0.0, 9.0));
-  float a = tight * 0.8 + wide * 1.5;
-  return clamp(a, 0.0, 1.0) * uCSStrength * inside;
+  gl_FragColor = vec4(clamp(tight * 0.8 + wide * 1.5, 0.0, 1.0) * inside, 0.0, 0.0, 1.0);
 }
 `;
 
@@ -145,7 +156,7 @@ function courtGeometry(W, H) {
   return g;
 }
 
-export function createArchitecture({ renderer, scene, floor, sunDir, reduced }) {
+export function createArchitecture({ renderer, scene, floor, hemi, sun, sunDir, reduced }) {
   const group = new THREE.Group();
   group.name = 'Architecture';
   group.userData.roomFixture = true;
@@ -157,8 +168,6 @@ export function createArchitecture({ renderer, scene, floor, sunDir, reduced }) 
     uCamD: { value: 60 },
     uFogK: { value: 7 },
     uSky: { value: new THREE.Color() },
-    uCourtW: { value: COURTS.slice() },
-    uCourtRise: { value: COURTS.map(() => 1) },
     uWallLow: { value: new THREE.Color() },
     uWallHigh: { value: new THREE.Color() },
     uWallGlow: { value: 1 },
@@ -166,17 +175,16 @@ export function createArchitecture({ renderer, scene, floor, sunDir, reduced }) 
     uFwd: { value: new THREE.Vector2(FWD.x, FWD.y) },
     uRight: { value: new THREE.Vector2(RIGHT.x, RIGHT.y) },
     uSetback: { value: SETBACK },
-    uCS: { value: null },
+    uShade: { value: null },
     uCSMatrix: { value: new THREE.Matrix4() },
     uCSOn: { value: 0 },
     uCSStrength: { value: 0.5 },
   };
+  const stone = createStone({ renderer, scene, hemi, sun, sunDir });
   const F = {
+    ...stone.uniforms,
     uBase: { value: new THREE.Color() },
     uBase2: { value: new THREE.Color() },
-    uFleck: { value: [0, 1, 2, 3].map(() => new THREE.Color()) },
-    uChipAmount: { value: 0 },
-    uChipScale: { value: new THREE.Vector2() },
     uMottle: { value: 0 },
     uSlabTone: { value: 0 },
     uJoint: { value: new THREE.Color() },
@@ -185,13 +193,13 @@ export function createArchitecture({ renderer, scene, floor, sunDir, reduced }) 
     uPolish: { value: 0 },
     uSlot: { value: new THREE.Color() },
     uSpill: { value: 0 },
-    uRough: { value: 0.5 },
     uPix: { value: 0.001 },
     uLift: { value: 0 },
     uFine: { value: new THREE.Vector2() },
     uCoarse: { value: new THREE.Vector2() },
     uSpan: { value: 1 },
-    uEye: { value: new V3() },
+    // The standing courts, smallest first: half-width and how far each has risen.
+    uStanding: { value: Array.from({ length: STANDING }, () => new THREE.Vector2()) },
   };
   const W_ = {
     uReveal: { value: 0.2 },
@@ -199,199 +207,123 @@ export function createArchitecture({ renderer, scene, floor, sunDir, reduced }) 
   };
 
   // ── Floor ── a quad that stays under the camera; its pattern is fixed to the world.
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0 });
-  floorMat.polygonOffset = true;
-  floorMat.polygonOffsetFactor = 1;
-  floorMat.polygonOffsetUnits = 1;
-  floorMat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, U, F);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
+  const floorMat = new THREE.ShaderMaterial({
+    uniforms: { ...U, ...F },
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+    vertexShader: /* glsl */ `
 uniform vec2 uFine, uCoarse, uFwd, uRight; uniform float uSpan;
-varying vec3 vArchWorld; varying vec2 vFineP, vCoarseP;`,
-      )
-      .replace(
-        '#include <project_vertex>',
-        `#include <project_vertex>
-vArchWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
-vec2 archLp = position.xy * uSpan;
-vec2 archRq = vec2(dot(archLp, uRight), dot(archLp, uFwd));
-vFineP = uFine + archRq;
-vCoarseP = uCoarse + archRq;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-${COMMON}
-${CONTACT}
-uniform vec3 uBase, uBase2, uFleck[4], uJoint, uSlot, uEye;
-uniform vec2 uChipScale;
-uniform float uPix;
-uniform float uChipAmount, uMottle, uSlabTone, uJointMix, uJointWidth, uPolish, uSpill, uRough, uLift;
 varying vec3 vArchWorld; varying vec2 vFineP, vCoarseP;
-float archCS;
-// How much floor one pixel covers here, from the eye's distance and angle.
-// Screen-space derivatives of the pattern coordinates break down once the room
-// is pulled out to the wall's scale (float precision), which turned the stone
-// into static; this stays exact at every scale.
-float archLen(vec3 v){
-  float m = max(max(abs(v.x), abs(v.y)), max(abs(v.z), 1e-6));
-  return m * length(v / m);
-}
-float archFoot(){
-  // Scale before squaring: at the wall's scale the raw squares overflow a
-  // GPU's medium-precision floats and the whole floor turns to static.
-  vec3 v = uEye - vArchWorld;
-  float m = max(max(abs(v.x), abs(v.y)), max(abs(v.z), 1e-6));
-  vec3 u = v / m;
-  float L = length(u);
-  return m * L * uPix / max(abs(u.z) / L, 0.03);
-}
-vec3 archChips(vec2 p, float scale, float amount, inout float coverage){
-  vec2 q = p / scale;
-  vec2 i = floor(q), f = fract(q);
-  float F1 = 9.0, F2 = 9.0; vec2 id = vec2(0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 g = vec2(x, y); vec2 r = g + archHash2(i + g) * 0.9 - f; float d = dot(r, r);
-    if (d < F1) { F2 = F1; F1 = d; id = i + g; } else if (d < F2) F2 = d;
-  }
-  float edge = sqrt(F2) - sqrt(F1);
-  float aa = 2.0 * archFoot() / scale;
-  float on = step(archHash(id + 7.3), amount);
-  float chip = smoothstep(0.16 - aa, 0.16 + aa, edge) * on;
-  float pick = archHash(id + 19.1);
-  vec3 col = pick < 0.5 ? uFleck[0] : pick < 0.78 ? uFleck[1] : pick < 0.93 ? uFleck[2] : uFleck[3];
-  col *= 0.9 + 0.2 * archHash(id + 3.7);
-  // Once a chip is smaller than a pixel, show the stone's average instead.
-  float vis = 1.0 - smoothstep(0.1, 0.32, aa);
-  vec3 mean = uFleck[0] * 0.5 + uFleck[1] * 0.28 + uFleck[2] * 0.15 + uFleck[3] * 0.07;
-  coverage = mix(amount * 0.42, chip, vis);
-  return mix(mean, col, vis);
-}
+void main(){
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vArchWorld = w.xyz;
+  vec2 lp = position.xy * uSpan;
+  vec2 rq = vec2(dot(lp, uRight), dot(lp, uFwd));
+  vFineP = uFine + rq;
+  vCoarseP = uCoarse + rq;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`,
+    fragmentShader: /* glsl */ `
+${COMMON}
+${HASH}
+${STONE}
+${CONTACT}
+uniform vec3 uBase, uBase2, uJoint, uSlot;
+uniform vec2 uStanding[${STANDING}];
+uniform float uPix, uMottle, uSlabTone, uJointMix, uJointWidth, uPolish, uSpill, uLift;
+varying vec3 vArchWorld; varying vec2 vFineP, vCoarseP;
 // Joints at module M. Every level has the same physical width as a slab joint
 // up close; a level that spans the view may widen to about a pixel so it stays.
-float archGrid(vec2 p, float M, float jw){
-  float pm = archFoot();
-  vec2 px = vec2(pm);
-  float w = min(M * jw, max(5.0 * jw, 0.9 * pm));
+float archGrid(vec2 p, float M, float foot){
+  float w = min(M * uJointWidth, max(5.0 * uJointWidth, 0.9 * foot));
   // Exact near the origin even for a five-million-unit module.
   vec2 q = abs(p - M * floor(p / M + 0.5));
-  vec2 wd = max(vec2(w), px);
-  vec2 l = (1.0 - smoothstep(wd * 0.5 - px * 0.5, wd * 0.5 + px * 0.5, q)) * (w / wd);
+  float wd = max(w, foot);
+  vec2 l = (1.0 - smoothstep(vec2(wd - foot) * 0.5, vec2(wd + foot) * 0.5, q)) * (w / wd);
   // A line widened only to stay visible is drawn lighter than a true joint.
-  float strength = clamp(5.0 * jw / w, 0.35, 1.0);
-  return max(l.x, l.y) * smoothstep(7.0, 26.0, M / pm) * strength;
+  return max(l.x, l.y) * smoothstep(7.0, 26.0, M / foot) * clamp(5.0 * uJointWidth / w, 0.35, 1.0);
 }
-vec3 archAlbedo(){
+float archJoints(float foot){
+  // Slabs every 5 units, then every 50, 500 … 5,000,000. Each size is drawn only while it
+  // spans enough pixels, and the larger ones lie on the smaller, so the finest that shows
+  // and the next one up are the whole pattern. Fine sizes read the fine origin.
+  float n = foot * 1.4;
+  float M = n < 1.0 ? 5.0 : n < 10.0 ? 50.0 : n < 100.0 ? 500.0 : n < 1000.0 ? 5000.0 : n < 10000.0 ? 50000.0 : n < 100000.0 ? 500000.0 : 5000000.0;
+  float j = archGrid(M < 1000.0 ? vFineP : vCoarseP, M, foot);
+  if (M < 5000000.0) { M *= 10.0; j = max(j, archGrid(M < 1000.0 ? vFineP : vCoarseP, M, foot)); }
+  return j;
+}
+void main(){
+  // Scale before squaring: at the wall's scale the raw squares overflow a
+  // GPU's medium-precision floats and the whole floor turns to static.
+  vec3 toEye = cameraPosition - vArchWorld;
+  float big = max(max(abs(toEye.x), abs(toEye.y)), max(abs(toEye.z), 1e-6));
+  vec3 v = toEye / big;
+  float len = length(v), dist = big * len;
+  v /= len;
+  // How much floor one pixel covers here, from the eye's distance and angle.
+  // Screen-space derivatives of the pattern coordinates break down once the room
+  // is pulled out to the wall's scale; this stays exact at every scale.
+  float across = dist * uPix, foot = across / max(abs(v.z), 0.03);
+
+  // ── Stone ──
   vec2 p = vFineP;
-  float lum = 1.0;
-  vec2 slab = floor(p / 5.0);
-  lum += (archHash(slab + 0.37) - 0.5) * 2.0 * uSlabTone * smoothstep(5.0, 20.0, 5.0 / max(archFoot(), 1e-6));
-  float m = archNoise(p * 0.45) * 0.6 + archNoise(p * 1.9 + 4.1) * 0.4;
-  lum += (m - 0.5) * 2.0 * uMottle * (1.0 - smoothstep(0.3, 1.2, archFoot() * 1.9));
+  vec2 slab = mod(floor(p / 5.0), ${SLABS.toFixed(1)});
+  float lum = 1.0 + (archHash(slab + 0.37) - 0.5) * 2.0 * uSlabTone * smoothstep(5.0, 20.0, 5.0 / foot);
+  // Each pattern below meets itself where the fine origin steps, 500 units on.
+  float m = stoneNoise(p * 0.512) * 0.6 + stoneNoise(p * 1.92 + 4.1) * 0.4;
+  lum += (m - 0.5) * 2.0 * uMottle * (1.0 - smoothstep(0.3, 1.2, foot * 1.9));
   // The broad clouding, smoothed away once it is only a few pixels across.
-  float cloud = mix(0.5, archNoise(p * 0.11 + 9.0), 1.0 - smoothstep(1.2, 3.0, archFoot()));
+  float cloud = mix(0.5, stoneNoise(p * 0.128 + 9.0), 1.0 - smoothstep(1.2, 3.0, foot));
   vec3 col = mix(uBase2, uBase, smoothstep(0.25, 0.75, cloud)) * lum;
-  float cov;
-  vec3 c1 = archChips(p, uChipScale.x, uChipAmount * 0.75, cov);
-  col = mix(col, c1, cov);
-  vec3 c2 = archChips(p + 31.7, uChipScale.y, uChipAmount, cov);
-  col = mix(col, c2, cov);
-  // Joints: slabs every 5 units, then every 50, 500 … each drawn only while it
-  // spans enough pixels. Fine modules read the fine origin, coarse the coarse one.
-  float j = 0.0;
-  j = max(j, archGrid(vFineP, 5.0, uJointWidth));
-  j = max(j, archGrid(vFineP, 50.0, uJointWidth));
-  j = max(j, archGrid(vFineP, 500.0, uJointWidth));
-  j = max(j, archGrid(vCoarseP, 5000.0, uJointWidth));
-  j = max(j, archGrid(vCoarseP, 50000.0, uJointWidth));
-  j = max(j, archGrid(vCoarseP, 500000.0, uJointWidth));
-  j = max(j, archGrid(vCoarseP, 5000000.0, uJointWidth));
-  col = mix(col, uJoint, j * uJointMix);
-  // The slot the standing court's walls rise from; it closes as a court sinks.
-  for (int k = 0; k < ${COURTS.length}; k++) {
-    float W = uCourtW[k];
-    vec2 L = archLocal(vArchWorld.xy, W);
+  // A pixel's own footprint on the floor: narrow across the view, long away from it.
+  vec2 away = archQ(toEye.xy);
+  float al = length(away / big);
+  away = al > 1e-4 ? away / (big * al) : vec2(0.0, 1.0);
+  col = stoneChips(col, p, slab, vec2(-away.y, away.x) * across, away * foot, foot);
+  col = mix(col, uJoint, archJoints(foot) * uJointMix);
+
+  // ── Courts ── the slot each stands in, the light it spills, its mirror in the polish.
+  vec2 q = archQ(vArchWorld.xy);
+  vec2 dir = archQ(-v.xy);
+  float rl = length(dir);
+  vec3 refl = uSky;
+  float spill = 0.0;
+  bool open = rl > 1e-5;
+  dir = open ? dir / rl : vec2(1.0, 0.0);
+  dir = vec2(abs(dir.x) < 1e-6 ? 1e-6 : dir.x, abs(dir.y) < 1e-6 ? 1e-6 : dir.y);
+  for (int k = 0; k < ${STANDING}; k++) {
+    float W = uStanding[k].x, rise = uStanding[k].y;
+    if (rise <= 0.0) continue;
+    vec2 L = vec2(q.x, q.y + uSetback * W);
     float r = max(abs(L.x), abs(L.y));
-    float pxw = archFoot();
-    float w = W * 0.004;
-    float d = abs(r - W - w * 0.5);
-    float wd = max(w, pxw);
-    float s = (1.0 - smoothstep(wd * 0.5 - pxw * 0.5, wd * 0.5 + pxw * 0.5, d)) * (w / wd);
-    s *= smoothstep(4.0, 16.0, W / pxw * 0.05);
-    col = mix(col, uSlot, s * 0.85 * uCourtRise[k]);
+    // The slot closes as a court sinks.
+    float w = W * 0.004, wd = max(w, foot);
+    float s = (1.0 - smoothstep((wd - foot) * 0.5, (wd + foot) * 0.5, abs(r - W - w * 0.5))) * (w / wd);
+    col = mix(col, uSlot, s * smoothstep(4.0, 16.0, W / foot * 0.05) * 0.85 * rise);
+    if (r >= W) continue;
+    spill += rise * exp((r - W) / (0.07 * W));
+    if (!open) continue;
+    // Exact for the walls, softened by height.
+    vec2 t2 = (sign(dir) * W - L) / dir;
+    float h = min(t2.x, t2.y) * v.z / rl, H = W * ${RISE.toFixed(2)};
+    if (h < H * rise) { refl = wallLight(h / H); open = false; }
   }
-  return col;
-}
-// Light from the standing walls, spilled on the floor near their base.
-vec3 archSpill(){
-  float s = 0.0;
-  for (int k = 0; k < ${COURTS.length}; k++) {
-    float W = uCourtW[k];
-    vec2 L = archLocal(vArchWorld.xy, W);
-    float d = W - max(abs(L.x), abs(L.y));
-    if (d < 0.0) continue;
-    s += uCourtRise[k] * exp(-d / (0.07 * W));
-  }
-  return uWallHigh * s * uSpill;
-}
-// The courts mirrored in the floor: exact for the walls, softened by height.
-vec3 archReflect(vec3 P, vec3 v, out float hit){
-  vec3 r = vec3(-v.x, -v.y, v.z);
-  float rl = length(r.xy);
-  hit = 0.0;
-  if (rl < 1e-5) return uSky;
-  vec2 dir = archQ(r.xy / rl);
-  for (int k = 0; k < ${COURTS.length}; k++) {
-    float W = uCourtW[k];
-    vec2 L = archLocal(P.xy, W);
-    if (uCourtRise[k] <= 0.001 || max(abs(L.x), abs(L.y)) >= W) continue;
-    vec2 sd = vec2(abs(dir.x) < 1e-6 ? 1e-6 : dir.x, abs(dir.y) < 1e-6 ? 1e-6 : dir.y);
-    vec2 t2 = (sign(sd) * W - L) / sd;
-    float t = min(t2.x, t2.y);
-    float h = t * r.z / rl;
-    float H = W * ${RISE.toFixed(2)} * uCourtRise[k];
-    if (h < H) { hit = 1.0 - smoothstep(0.0, 1.0, h / (W * ${RISE.toFixed(2)}) ) * 0.25; return wallLight(h / (W * ${RISE.toFixed(2)})); }
-  }
-  return uSky;
-}`,
-      )
-      .replace('#include <map_fragment>', `#include <map_fragment>
-archCS = contactShade(vArchWorld);
-diffuseColor.rgb *= archAlbedo();`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = uRough;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += (archSpill() + diffuseColor.rgb * uLift) * (1.0 - archCS);`)
-      .replace(
-        '#include <aomap_fragment>',
-        `reflectedLight.directDiffuse *= 1.0 - archCS;
-reflectedLight.indirectDiffuse *= 1.0 - archCS * 0.92;
-reflectedLight.directSpecular *= 1.0 - archCS;
-reflectedLight.indirectSpecular *= 1.0 - archCS;
-#include <aomap_fragment>`,
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `{
-  vec3 v = normalize(uEye - vArchWorld);
-  float hit;
-  vec3 refl = archReflect(vArchWorld, v, hit);
+
+  // ── Light ──
+  vec3 sheen, lit;
+  stoneLight(v, sheen, lit);
+  float shade = contactShade(vArchWorld);
   float fres = 0.04 + 0.96 * pow(1.0 - clamp(v.z, 0.0, 1.0), 5.0);
-  outgoingLight += refl * fres * uPolish * (1.0 - archCS) * 0.85;
-}
-#include <opaque_fragment>`,
-      )
-      .replace(
-        '#include <colorspace_fragment>',
-        `#include <colorspace_fragment>
-gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, archFog(archLen(uEye - vArchWorld)));`,
-      );
-  };
-  floorMat.customProgramCacheKey = () => 'garden-floor-v3';
+  vec3 light = col * lit * (1.0 - shade * 0.95);
+  light += (sheen + uWallHigh * spill * uSpill + col * uLift + refl * fres * uPolish * 0.85) * (1.0 - shade);
+  gl_FragColor = vec4(light, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, archFog(dist));
+}`,
+  });
   const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), floorMat);
   floorMesh.position.z = floor;
   floorMesh.renderOrder = -2;
@@ -486,7 +418,21 @@ float wallLine(float u, float M, float w){
     magFilter: THREE.LinearFilter,
     depthBuffer: true,
   });
-  U.uCS.value = rt.texture;
+  // The finished shade. Half the record's size: everything in it is already soft.
+  const shade = new THREE.WebGLRenderTarget(SHADE_SIZE, SHADE_SIZE, { depthBuffer: false });
+  U.uShade.value = shade.texture;
+  const resolveMat = new THREE.ShaderMaterial({
+    uniforms: { uCS: { value: rt.texture } },
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
+    fragmentShader: RESOLVE,
+  });
+  const resolveScene = new THREE.Scene();
+  const resolveMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), resolveMat);
+  resolveMesh.frustumCulled = false;
+  resolveScene.add(resolveMesh);
   const csCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   csCam.up.set(0, 1, 0);
   const csFade = { value: 1 };
@@ -533,7 +479,16 @@ float wallLine(float u, float M, float w){
     const ms = Array.isArray(o.material) ? o.material : [o.material];
     return ms.some((m) => !m || m.transparent || m.depthWrite === false || m.opacity < 1 || m.colorWrite === false || m.visible === false);
   }
-  function renderContact(region) {
+  // The record goes stale when something on the floor changes, or when the view has moved
+  // far enough that a big object's region no longer matches. Turning the camera is neither.
+  let held = null;
+  function holds(region) {
+    if (!region || !held) return region === held;
+    return Math.abs(region.half / held.half - 1) < 0.12 && Math.hypot(region.cx - held.cx, region.cy - held.cy) < held.half * 0.06;
+  }
+  function renderContact(region, changed = true) {
+    if (!changed && holds(region)) return;
+    held = region;
     if (!region) {
       U.uCSOn.value = 0;
       return;
@@ -581,6 +536,9 @@ float wallLine(float u, float M, float w){
     renderer.setClearColor(0x000000, 1);
     renderer.clear(true, true, false);
     renderer.render(scene, csCam);
+    scene.overrideMaterial = null;
+    renderer.setRenderTarget(shade);
+    renderer.render(resolveScene, csCam);
     renderer.setRenderTarget(prevTarget);
     renderer.setClearColor(prevClear, prevAlpha);
     renderer.shadowMap.autoUpdate = prevAuto;
@@ -594,6 +552,8 @@ float wallLine(float u, float M, float w){
   }
 
   // ── Per frame ──
+  let finish = 'terrazzo',
+    stale = true; // the baked stone, not the math
   let last = performance.now();
   const bufSize = new THREE.Vector2();
   // Court k's own frame: x across, y forward, centred on the court.
@@ -620,7 +580,10 @@ float wallLine(float u, float M, float w){
   function update({ camera, target, parts = [], now = performance.now() }) {
     const d = camera.position.distanceTo(target);
     U.uCamD.value = d;
-    F.uEye.value.copy(camera.position);
+    if (stale) {
+      stone.refresh(FINISHES[finish]);
+      stale = false;
+    }
     // Floor quad under the eye, out to the far plane. Pattern origins in doubles.
     const span = Math.max(600, camera.far * 2.2);
     floorMesh.position.set(camera.position.x, camera.position.y, floor);
@@ -656,8 +619,10 @@ float wallLine(float u, float M, float w){
       const e = (c.e = c.rise * c.rise * (3 - 2 * c.rise));
       c.mesh.position.z = floor - c.H * (1 - e);
       c.mesh.visible = c.rise > 0;
-      U.uCourtRise.value[c.k] = e;
     }
+    // Never more than a few at once. Past that, the least risen are all but gone.
+    const up = courts.filter((c) => c.e > 0.001).sort((a, b) => b.e - a.e).slice(0, STANDING).sort((a, b) => a.W - b.W);
+    F.uStanding.value.forEach((v, i) => v.set(up[i]?.W ?? 1, up[i]?.e ?? 0));
     return moving;
   }
 
@@ -676,11 +641,11 @@ float wallLine(float u, float M, float w){
 
   // ── Finishes ──
   const listeners = new Set();
-  let finish = 'terrazzo';
   function setFinish(name) {
     const f = FINISHES[name];
     if (!f) return finish;
     finish = name;
+    stale = true;
     U.uSky.value.copy(srgb(f.sky));
     U.uWallLow.value.copy(lin(f.wallLow));
     U.uWallHigh.value.copy(lin(f.wallHigh));
@@ -688,9 +653,6 @@ float wallLine(float u, float M, float w){
     U.uCSStrength.value = f.contact;
     F.uBase.value.copy(lin(f.base));
     F.uBase2.value.copy(lin(f.base2));
-    f.fleck.forEach((c, i) => F.uFleck.value[i].copy(lin(c)));
-    F.uChipAmount.value = f.chipAmount;
-    F.uChipScale.value.set(...f.chipScale);
     F.uMottle.value = f.mottle;
     F.uSlabTone.value = f.slabTone;
     F.uJoint.value.copy(lin(f.joint));
@@ -700,8 +662,6 @@ float wallLine(float u, float M, float w){
     F.uPolish.value = f.polish;
     F.uSlot.value.copy(lin(f.slot));
     F.uSpill.value = f.spill;
-    F.uRough.value = f.rough;
-    floorMat.envMapIntensity = f.envIntensity;
     W_.uReveal.value = f.reveal;
     W_.uCap.value.copy(lin(f.cap));
     for (const fn of listeners) fn(name, f);
@@ -716,6 +676,12 @@ float wallLine(float u, float M, float w){
     renderContact,
     contactRegion,
     setFinish,
+    compile: () => stone.compile(),
+    // The browser took the graphics away and gave them back empty.
+    restore() {
+      stale = true;
+      held = null;
+    },
     get finish() { return finish; },
     onFinish: (fn) => listeners.add(fn),
     uniforms: U,

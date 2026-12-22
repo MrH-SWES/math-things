@@ -4,7 +4,7 @@ The Garden has 31 Math Things. Twenty-nine can sit in the eight floor docks. Zoo
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
-The Garden is also the site's front door. `python3 pack.py` writes the same page twice: `Tool-Garden.html` here and `../index.html` at the site root, whose footer links to the app list at `apps/`. Repack after every Garden change so both stay in step.
+The Garden is also the site's front door. `python3 pack.py` writes two pages. `Tool-Garden.html` here holds everything in one file, for opening from a desktop or a USB stick. `../index.html` at the site root is a 2 KB page that loads the source files in this folder: the room first, then each tool when it is chosen. Its footer links to the app list at `apps/`. It needs a web server, so double-click the packed file instead. Repack after every Garden change so the packed file stays in step.
 
 For the editable version, run this from the worktree root and visit [the local Garden](http://127.0.0.1:4193/).
 
@@ -220,10 +220,27 @@ The switch at top right changes the room between **polished dark terrazzo** (the
 
 - **Floor.** The floor is fixed to the world. Its slabs are 5 units, and joints at 50, 500 and on up to 5,000,000 units fade in as you pull back. Stone flecks fade to their average color once they are smaller than a pixel. Pattern origins are snapped in double precision, so the floor stays sharp at a trillion-cube distance.
 - **Walls.** Nested luminous courts have half-widths from 60 to 18,000,000 units. Their walls are 1.5 times the half-width tall, with no ceiling. Each court faces the home heading and is set back so its walls flank the work. Only one court stands at a time: the smallest that holds every tool's footprint, the camera target and the camera itself. The others sink into their floor slots, instantly under reduced motion, so no court's walls ever stand inside another as partitions. Walls are one-sided. The trillion cube stands inside the 18,000-unit court. At 1,000,000 the Zooming Number Line stands in front of a court that is taller than the wall.
-- **Light.** The sun and shadow map are unchanged. Contact shadows come from an orthographic height pass under the content. Its blur widens with each object's size, so a single one-cube and the trillion cube both sit down convincingly. The floor reflects only the court walls, scaled by Fresnel and the finish's polish. Aerial fog carries distant architecture into the sky color.
+- **Light.** The sun and shadow map are unchanged. Contact shadows come from an orthographic height pass under the content, redrawn when the content changes. Its blur widens with each object's size, so a single one-cube and the trillion cube both sit down convincingly. The floor reflects only the court walls, scaled by Fresnel and the finish's polish. Aerial fog carries distant architecture into the sky color.
 - **Color.** All saturated color stays in the mathematics. The room is neutral.
 
 `node garden/tests/finishes.mjs` renders both finishes from matching viewpoints at 1920 × 1080 and 390 × 844. The scenes are an empty Garden, a 4 × 6 array beside a Number Line at 24, both tools seated in docks, the trillion cube, a single one-cube and the Zooming Number Line at 1,000,000. For each scene it asserts that switching finishes leaves the camera, tools, docks and math unchanged. Set `OUTPUT` for the screenshots, `ONLY=desktop|phone`, `SCENES=` to select scenes, and `GARDEN_URL` to test the packed file.
+
+## Keeping it quick
+
+The floor fills the screen, so anything its shader works out is worked out for every pixel of every frame. Until Dec 21 that included scattering the stone chips, a full physical material, twelve courts and a nineteen-sample contact shadow. Three draw calls were enough to stall a laptop. The room, its zoom range and its look are the same now. The work moved.
+
+- **Stone and light are baked** by [stone.js](stone.js) when the Garden opens and when the finish changes: two tiles of chips, and the room's light on flat stone for every viewing direction. The floor looks them up.
+- **Shadows are redrawn when something changes**, not when the camera moves. That covers the sun's shadow map and the contact shadows. `invalidate()` in [garden.js](garden.js) means something in the room changed. A camera move only sets `dirty`.
+- **Sharpness follows the machine.** [pace.js](pace.js) times real frames while the room moves and gives up pixels, down to half sharpness, until it keeps up. When motion stops, one sharp picture follows, never softer than the page around it unless that one picture would take most of a second. Nothing is removed and nothing changes size.
+- **Pixels are capped** at 4.6 million, or 2.4 million on a machine with 4 GB of memory or less. Classroom 4K panels were asking for 8 million, each with four samples.
+- **Shaders build in the background** before the room or a new tool appears, so the page doesn't freeze.
+- **Losing the graphics is survivable.** A browser can take them away under memory pressure or when a laptop sleeps. The room relights and redraws when they return.
+
+When adding to the floor, bake it or do it in one lookup. When adding a tool, call `ctx.requestRender()` for changes and let the camera look after itself.
+
+On a slow or odd display, open the Garden with `?gpu` at the end of the address and move the room for a few seconds. The label shows the graphics chip, the current sharpness and the time per frame.
+
+`node garden/tests/pace.mjs` checks the pacing without a browser. `node garden/tests/speed.mjs` checks that a still room draws nothing, that turning the camera redraws no shadows, that motion ends sharp, and that the room comes back after losing its graphics.
 
 ## Finding equivalent fractions
 
@@ -273,6 +290,8 @@ TOUCH=1 node garden/tests/docks.mjs
 TOUCH=1 WIDTH=844 HEIGHT=390 node garden/tests/docks.mjs
 node garden/tests/acceptance.mjs
 node garden/tests/finishes.mjs
+node garden/tests/pace.mjs
+node garden/tests/speed.mjs
 ONLY=touch WIDTH=390 HEIGHT=844 node garden/tests/acceptance.mjs
 ONLY=touch WIDTH=844 HEIGHT=390 node garden/tests/acceptance.mjs
 python3 garden/pack.py
