@@ -298,6 +298,10 @@ async function run(width, height, touch) {
         await hit(targets.solid);
         await page.waitForFunction(() => garden.inspect().tools.find((t) => t.id === 'nets').state.t === 1);
         break;
+      case 'circles':
+        await drag(targets.wheel, targets.at4);
+        assert.ok(Math.abs((await tool(id)).state.t - 0.5) < 0.08);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

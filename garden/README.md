@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 56 Math Things. Fifty-four can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 57 Math Things. Fifty-five can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -93,6 +93,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Inequalities (Upper Garden) | [apps/inequalities/index.html](../apps/inequalities/index.html) | Tap the open bead at 3 to fill it (x ≥ 3), tap the blue ray to turn it (x ≤ 3), drag the bead to −6 |
 | Double Number Line (Upper Garden) | [apps/double-number-line/index.html](../apps/double-number-line/index.html) | Add two cuts in each space, then drag the glass reader to the first cut: the record reads 1 and 1 2/3, the unit rate for 3 to 5 |
 | Nets (Upper Garden) | [apps/nets/index.html](../apps/nets/index.html) | Tap the 4 by 2 by 3 box and it opens flat into its net; the record adds the six faces: 8 + 8 + 12 + 12 + 6 + 6 = 52 |
+| Circles (Upper Garden) | [apps/circles/index.html](../apps/circles/index.html) | Drag the wheel along its track: the red rim lays down a little past the third blue diameter; switch to wedges and tap them into a row |
 
 ### Measuring angles and mass
 
@@ -242,6 +243,8 @@ The **Pair Sorter** is a porcelain mat with a dish of crimson beads in the middl
 **Double Number Line** (Upper Garden) lays two steel number lines on a porcelain board, 1.2 m long, sharing their tick marks: the far blue line counts by 3 and the near red line by 5 to start, in six spaces, so every pair of ticks is the same ratio. The buttons above change what each line counts by (1 to 50), how many spaces there are (2 to 12), and how many equal parts each space is cut into (up to 10), which is how a unit rate is found. A glass reader stands across both lines; drag it and it snaps to the ticks and the cuts. Only 0 and the first pair of numbers are printed; the eye prints the rest, and the reader's two values at its ends (1 and 1 2/3). **←** and **→** move the reader a mark at a time. Its zero is 0 on the near line. `node garden/tests/double-number-line.mjs` checks the ticks, counts, cuts and reader without a browser. The original app stays at `apps/double-number-line/`.
 
 **Nets** (Upper Garden) stands a rectangular prism, a triangular prism (a tent) or a square pyramid on a porcelain mat, its faces hinged at their edges like a card net. Rectangles are ruled into unit squares, and a unit here is 5 cm, so the 4 by 2 by 3 box is shoebox sized. Tap the solid and it opens out flat; tap it again and it folds back up. Drag it down to open it and up to close it, part of the way if you like, and left or right to turn it; the net settles square to you as it opens. The buttons above choose the solid, change its measurements (a slant always stays longer than half the base, so the faces can meet), and step the fold in sixths. The eye writes the faces' areas and their total, the surface area, with ≈ when an end triangle's area isn't whole. **←** and **→** turn it, **↑** and **↓** open and close it a step, and **Space** opens or folds it all the way. Its pivot is the middle of the solid's base. `node garden/tests/nets.mjs` checks the solids, measurements, folding and areas without a browser. The original app stays at `apps/nets/`.
+
+**Circles** (Upper Garden) shows where π comes from, two ways. **Roll:** a porcelain wheel with a red rim and a blue diameter rod stands on a track marked off in diameters; drag it to the right and it rolls, laying its rim down as a red ribbon, and one turn comes to a little more than three diameters (C = π × d). **Wedges:** the circle lies flat, cut into 4, 8, 16 or 32 wedges; drag them sideways and they slide into a row, tips down and up, closing in on a rectangle half the circle around long (π × r, in red) and one radius tall (r, in blue). Here a unit is 5 cm, and the radius runs 1 to 5. Tap the wheel or the wedges to go all the way and back. The buttons above choose the way, the radius and the number of wedges, and step the move in eighths; the eye writes C = π × 4 ≈ 12.57 or A ≈ π × 2 × 2 ≈ 12.57. **←** and **→** step it, and **Space** goes all the way. Its pivot is the circle's middle at the start. `node garden/tests/circles.mjs` checks the rolling, the wedges and the record without a browser. The original app stays at `apps/circles/`.
 
 ### Working with groups
 
