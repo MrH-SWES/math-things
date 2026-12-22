@@ -47,6 +47,7 @@ export const ANCHORS = {
   'area-model': ['zero', 0], // the unit square's corner, where both factors start
   'geoboard': ['zero', 0], // the front-left peg
   'pattern-blocks': ['pivot', 0], // the middle of the mat, where every outline is centred
+  'geo-lab': ['zero', 0], // the front-left grid point
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';

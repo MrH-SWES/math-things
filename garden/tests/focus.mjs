@@ -230,6 +230,10 @@ async function run(width, height, touch) {
         await hit(targets.w_square);
         assert.equal((await tool(id)).state.pieces.length, 1);
         break;
+      case 'geo-lab':
+        await hit(targets.g2_2);
+        assert.equal((await tool(id)).state.t1.pts.length, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

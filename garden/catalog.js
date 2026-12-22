@@ -9,7 +9,7 @@ export const sections = [
   ['Number lines', ['number-line', 'fraction-number-line', 'volume-space', 'exponent-understander', 'array-architect-3d', 'division-architect-3d', 'rekenrek', 'ten-frame', 'number-bond', 'multiple-stacks']],
   ['Base ten', ['place-value-blocks-original', 'hundred-chart', 'facts-table', 'place-value-cards', 'rounding-blocks', 'rounding-waves', 'line-up-the-ones', 'decimal-order']],
   ['Fractions', ['fraction-lab', 'fraction-pieces', 'fraction-tabletop', 'area-model']],
-  ['Geometry', ['polygon-jig', 'geoboard', 'pattern-blocks']],
+  ['Geometry', ['polygon-jig', 'geoboard', 'pattern-blocks', 'geo-lab']],
 ];
 const sectionOf = Object.fromEntries(sections.flatMap(([name, ids]) => ids.map((id) => [id, name])));
 export const catalog = [
@@ -55,6 +55,7 @@ export const catalog = [
   ['area-model', 'Area Model', 0],
   ['geoboard', 'Geoboard', 0],
   ['pattern-blocks', 'Pattern Blocks', 0],
+  ['geo-lab', 'Geo Lab', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({
