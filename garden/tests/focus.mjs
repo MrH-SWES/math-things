@@ -201,6 +201,10 @@ async function run(width, height, touch) {
       case 'rounding-waves':
         assert.equal((await tool(id)).state.phase, 'none');
         break;
+      case 'line-up-the-ones':
+        await hit(targets.s1);
+        assert.notDeepEqual((await tool(id)).state.slots, undefined);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

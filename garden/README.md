@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 35 Math Things. Thirty-three can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 36 Math Things. Thirty-four can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -69,6 +69,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Place Value Cards | [apps/place-value-cards/index.html](../apps/place-value-cards/index.html) | Lay the 300, 40 and 2 cards and read 342 as the small cards cover the zeros; expand to 300 + 40 + 2; type 507.03 |
 | Rounding Blocks | [apps/rounding-blocks/index.html](../apps/rounding-blocks/index.html), with true-size Place Value Blocks | Round 245 to the nearest hundred: the 2 flats stay, move 4 rods and 5 ones into the empty glass hundred and see 45 stop short of the dashed halfway line |
 | Rounding Waves | [apps/rounding-waves/index.html](../apps/rounding-waves/index.html) | Type 245, round to tens and drop the ball: it lands balanced on the peak and the breeze pushes it into 250; 3.27 to tenths rolls into 3.3 |
+| Line Up the Ones | [apps/line-up-the-ones/index.html](../apps/line-up-the-ones/index.html) | Slide 6, 193, 82 and 5 under 47 until every ones tile (with its stud) rests against the brass rail; load 23.4, 6.08, 105 and line up the decimal points |
 
 ### Measuring angles and mass
 
@@ -166,6 +167,10 @@ The place buttons choose which nine cards wait in the drawer in front of the des
 ### Rounding as rolling downhill
 
 **Rounding Waves** is a brushed-metal track shaped like a wave. Its valleys sit on the multiples of the place you round to (thousands down to hundredths) and its peaks halfway between, and it always shows one whole interval, from the valley below the number to the one above, with half a wave on each side; a stripe down the track takes the place's colour. Type a number and a bead carrying it hovers over its spot. Drop it (the button, **Enter**, or a tap on the bead) and it lands on the slope and rolls into the nearest valley, which is the rounded number: 245 → 240 or 250. A number exactly halfway lands balanced on the peak, and a breeze pushes it forward, as in the original: halfway rounds up. A multiple is already resting in its valley. The record writes 245 → 250 and why. **←** and **→** change the place. The track is symmetric, so it stacks at its middle peak. `node garden/tests/rounding-waves.mjs` checks the track and the rounding without a browser. The original app stays at `apps/rounding-waves/`.
+
+### Lining up the ones
+
+**Line Up the Ones** is a tray of lanes, nine digit cells across (one Garden unit each, so column *c* spans *c* to *c* + 1 like the Number Line's cubes). Each number is a strip of enamel digit tiles in its places' colours; the ones tile carries a small stud and a brass point sits before any tenths. The back lane holds the reference number, fixed with its ones in the sixth column, and a brass rail runs down the tray just right of that column, where the decimal point goes. Every other strip starts out of line. Drag a strip along its lane (it lands on a whole column and never slides off the tray), or tap it to nudge it a column toward the rail, until its ones sit against the rail; the record counts how many are lined up. The supports from the original's teacher panel are buttons: the rail, place colours, column guides, marked ones and a magnet that pulls a strip home when it is within half a column. New set deals one of the original's twelve sets; type your own (23.4, 6.08; 41, 7.5, with a set per line or semicolons) and New set steps through them. **↑** **↓** choose a strip, **←** **→** slide it, **N** deals a new set. It stacks at its zero, the front-left of the tray. `node garden/tests/line-up-the-ones.mjs` checks every starting set and the direct manipulation without a browser. The original app stays at `apps/line-up-the-ones/`.
 
 ### Working with groups
 
