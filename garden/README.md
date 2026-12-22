@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 36 Math Things. Thirty-four can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 37 Math Things. Thirty-five can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -70,6 +70,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Rounding Blocks | [apps/rounding-blocks/index.html](../apps/rounding-blocks/index.html), with true-size Place Value Blocks | Round 245 to the nearest hundred: the 2 flats stay, move 4 rods and 5 ones into the empty glass hundred and see 45 stop short of the dashed halfway line |
 | Rounding Waves | [apps/rounding-waves/index.html](../apps/rounding-waves/index.html) | Type 245, round to tens and drop the ball: it lands balanced on the peak and the breeze pushes it into 250; 3.27 to tenths rolls into 3.3 |
 | Line Up the Ones | [apps/line-up-the-ones/index.html](../apps/line-up-the-ones/index.html) | Slide 6, 193, 82 and 5 under 47 until every ones tile (with its stud) rests against the brass rail; load 23.4, 6.08, 105 and line up the decimal points |
+| Decimal Order | [apps/decimal-order/index.html](../apps/decimal-order/index.html) | Deal five decimals, drag each into a row with its point in the same column, and order them; turn on ghost zeros to read 0.4 as 0.400 |
 
 ### Measuring angles and mass
 
@@ -171,6 +172,10 @@ The place buttons choose which nine cards wait in the drawer in front of the des
 ### Lining up the ones
 
 **Line Up the Ones** is a tray of lanes, nine digit cells across (one Garden unit each, so column *c* spans *c* to *c* + 1 like the Number Line's cubes). Each number is a strip of enamel digit tiles in its places' colours; the ones tile carries a small stud and a brass point sits before any tenths. The back lane holds the reference number, fixed with its ones in the sixth column, and a brass rail runs down the tray just right of that column, where the decimal point goes. Every other strip starts out of line. Drag a strip along its lane (it lands on a whole column and never slides off the tray), or tap it to nudge it a column toward the rail, until its ones sit against the rail; the record counts how many are lined up. The supports from the original's teacher panel are buttons: the rail, place colours, column guides, marked ones and a magnet that pulls a strip home when it is within half a column. New set deals one of the original's twelve sets; type your own (23.4, 6.08; 41, 7.5, with a set per line or semicolons) and New set steps through them. **↑** **↓** choose a strip, **←** **→** slide it, **N** deals a new set. It stacks at its zero, the front-left of the tray. `node garden/tests/line-up-the-ones.mjs` checks every starting set and the direct manipulation without a browser. The original app stays at `apps/line-up-the-ones/`.
+
+### Ordering decimals
+
+**Decimal Order** is a board of five rows, fifteen one-unit columns, with a table in front where five decimal cards are dealt (hundreds down to thousandths, all different). Each card is white enamel with one digit a column and the decimal point in a column of its own. Drag a card into a row at any column: the student lines the points up and puts the rows in order. A row that is taken slides the cards below it (or above, when there is no room below) along to make room, as in the original; drag a card off the board to put it back on the table. A tap on a waiting card lays it in the first empty row with its point in the middle column; a tap on a laid card sends it back. **Ghost zeros** print faint zeros out to hundreds and thousandths beyond each card, and **place colours** tint each digit. Type a decimal (up to three digits each side, eight cards at most) and press Enter to add a card. **D** deals, **0** shows ghost zeros. It stacks at its zero, the front-left of the board. `node garden/tests/decimal-order.mjs` checks the cards, the dealer and the row shuffling without a browser. The original app stays at `apps/decimal-order/`.
 
 ### Working with groups
 

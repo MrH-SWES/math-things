@@ -42,6 +42,7 @@ export const ANCHORS = {
   'rounding-blocks': ['zero', 0], // the mat's first block, front-left
   'rounding-waves': ['pivot', 0], // its own pivot(): the halfway peak, the track's middle
   'line-up-the-ones': ['zero', 0], // column c spans c to c + 1; the rail is at 6
+  'decimal-order': ['zero', 0], // column c spans c to c + 1
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';

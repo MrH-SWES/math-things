@@ -115,7 +115,7 @@ export function pointer(ctx) {
 }
 
 // A held piece: pointerdown on something, drag past a few pixels, then let go.
-// opts.grab(e) -> payload or null; opts.tap(payload, e); opts.start(payload, e); opts.move(payload, e); opts.drop(payload, e, cancelled)
+// opts.grab(e) -> payload or null; opts.tap(payload, e); opts.start(payload, downEvent); opts.move(payload, e); opts.drop(payload, e, cancelled)
 export function gestures(ctx, opts) {
   let held = null;
   const slop = opts.slop ?? 6;
@@ -123,7 +123,7 @@ export function gestures(ctx, opts) {
     if (held) return;
     const p = opts.grab(e);
     if (p == null) return;
-    held = { p, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    held = { p, id: e.pointerId, x: e.clientX, y: e.clientY, down: { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType }, moved: false };
   });
   ctx.on('pointermove', (e) => {
     if (!held) {
@@ -133,7 +133,8 @@ export function gestures(ctx, opts) {
     if (e.pointerId !== held.id) return;
     if (!held.moved) {
       if (Math.hypot(e.clientX - held.x, e.clientY - held.y) < slop) return;
-      if (opts.start && opts.start(held.p, e) === false) return;
+      // start sees where the pointer went down, so a held piece keeps its grip
+      if (opts.start && opts.start(held.p, held.down) === false) return;
       held.moved = true;
     }
     opts.move?.(held.p, e);

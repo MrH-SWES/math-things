@@ -205,6 +205,10 @@ async function run(width, height, touch) {
         await hit(targets.s1);
         assert.notDeepEqual((await tool(id)).state.slots, undefined);
         break;
+      case 'decimal-order':
+        await hit(targets.card0);
+        assert.ok((await tool(id)).state.rows.some((r) => r));
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
