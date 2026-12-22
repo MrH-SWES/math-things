@@ -8,7 +8,7 @@
 // pair are printed; the eye prints the rest, and the reader's two values at its ends. Both lines are
 // 1.2 m long whatever their count, so more spaces means closer ticks, as in the original.
 import * as THREE from 'three';
-import { V3, buzz, refuse, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
 
 export const L = 12;
 const Y_TOP = 1.0,
@@ -36,20 +36,20 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="tools" role="group" aria-label="Far line">
 ${button('aLess', 'Far line counts by less', glyph('‹'))}
-<span class="dn-l" id="aRead" style="color:${TOP}">by 3</span>
+<span class="dn-l" id="aRead" style="color:${TOP}">+3</span>
 ${button('aMore', 'Far line counts by more', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Near line">
 ${button('bLess', 'Near line counts by less', glyph('‹'))}
-<span class="dn-l" id="bRead" style="color:${BOT}">by 5</span>
+<span class="dn-l" id="bRead" style="color:${BOT}">+5</span>
 ${button('bMore', 'Near line counts by more', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Spaces and cuts">
 ${button('nLess', 'Fewer spaces', glyph('‹'))}
-<span class="dn-l" id="nRead">6 spaces</span>
+<span class="dn-l" id="nRead"></span>
 ${button('nMore', 'More spaces', glyph('›'))}
 ${button('cutsLess', 'Fewer cuts in each space', glyph('‹'))}
-<span class="dn-l" id="cutsRead">no cuts</span>
+<span class="dn-l" id="cutsRead"></span>
 ${button('cutsMore', 'More cuts in each space', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Record">
@@ -112,10 +112,10 @@ ${button('clearBtn', 'Start over', CLEAR)}
         marksG.add(d);
       }
     }
-    $('aRead').textContent = `by ${st.a}`;
-    $('bRead').textContent = `by ${st.b}`;
-    $('nRead').textContent = `${st.n} spaces`;
-    $('cutsRead').textContent = st.cuts === 1 ? 'no cuts' : `${st.cuts} parts`;
+    readout($('aRead'), '', '+' + st.a, `Each space is ${st.a}`);
+    readout($('bRead'), '', '+' + st.b, `Each space is ${st.b}`);
+    readout($('nRead'), PIC.hops, st.n, `${st.n} spaces`);
+    readout($('cutsRead'), PIC.cut, st.cuts, st.cuts === 1 ? 'no cuts' : `${st.cuts} parts`);
     for (const k of ['a', 'b', 'n', 'cuts']) {
       $(k + 'Less').disabled = st[k] <= LIMITS[k][0];
       $(k + 'More').disabled = st[k] >= LIMITS[k][1];

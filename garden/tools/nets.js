@@ -9,7 +9,7 @@
 // and left or right to turn it; tap it to open it all the way or fold it all the way. The buttons above
 // choose the solid and change its measurements; the eye writes the faces' areas and their total.
 import * as THREE from 'three';
-import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, reduced, RECORD_CSS, EYE, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, reduced, RECORD_CSS, EYE, button, readout, PIC, glyph, FONT } from '../kit.js';
 
 export const UNIT = 0.5;
 const COLORS = { base: 0xe8e2d6, side: 0x4169e1, end: 0xdc143c, top: 0x4cbb17, tri: 0xff9f0a };
@@ -30,6 +30,8 @@ export const DIMS = {
   ],
 };
 export const KINDS = ['box', 'prism', 'pyramid'];
+// which way each measurement runs, drawn
+const DIM_PIC = { L: PIC.wide, W: PIC.deep, B: PIC.wide, H: PIC.tall, S: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3 2.5 13.5h11L8 3Z" stroke-opacity="0.35"/><path d="M8 3l5.5 10.5"/></svg>' };
 const NAMES = { box: 'rectangular prism', prism: 'triangular prism', pyramid: 'square pyramid' };
 const START = () => ({ box: { L: 4, W: 2, H: 3 }, prism: { L: 5, B: 6, S: 5 }, pyramid: { B: 4, S: 3 } });
 const triH = (B, S) => Math.sqrt(S ** 2 - (B / 2) ** 2);
@@ -63,13 +65,13 @@ ${KINDS.map((k) => button('kind_' + k, 'A ' + NAMES[k], ICON[k], k === 'box')).j
 ${dimRow(0)}${dimRow(1)}${dimRow(2)}
 <div class="tools" role="group" aria-label="Fold">
 ${button('closeBtn', 'Fold it closed', glyph('‹'))}
-<span class="nt-l" id="foldRead">folded</span>
+<span class="nt-l" id="foldRead"></span>
 ${button('openBtn', 'Open it out', glyph('›'))}
 ${button('recordBtn', 'Show the faces\u2019 areas', EYE, false)}
 </div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.nt-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 4.6em; text-align: center; }`,
+    RECORD_CSS + `.nt-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 3em; text-align: center; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -203,7 +205,9 @@ ${button('recordBtn', 'Show the faces\u2019 areas', EYE, false)}
     model.rotation.y = yaw * (1 - t); // the net settles square to the viewer
     // the flat net is centred on the mat
     model.position.z = -extent().cz * t;
-    $('foldRead').textContent = t === 0 ? 'folded' : t === 1 ? 'flat' : 'opening';
+    // a flap swinging from upright to flat, as far as the model has
+    const a = (1 - t) * 1.5;
+    readout($('foldRead'), `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 12.6h6"/><path d="M7.5 12.6 ${(7.5 + 7 * Math.cos(a)).toFixed(2)} ${(12.6 - 7 * Math.sin(a)).toFixed(2)}"/></svg>`, '', t === 0 ? 'folded' : t === 1 ? 'flat' : 'opening');
     $('closeBtn').disabled = t <= 0;
     $('openBtn').disabled = t >= 1;
     recTag.visible = record;
@@ -221,7 +225,7 @@ ${button('recordBtn', 'Show the faces\u2019 areas', EYE, false)}
         v = dims[kind][k];
       // the slant must be longer than half the base, or the triangles can't meet
       const minV = k === 'S' ? Math.floor(dims[kind].B / 2) + 1 : lo;
-      $('dim' + i + 'Read').textContent = `${name} ${v}`;
+      readout($('dim' + i + 'Read'), DIM_PIC[k] ?? PIC.tall, v, `${name} ${v}`);
       $('dim' + i + 'Less').disabled = v <= minV;
       $('dim' + i + 'More').disabled = v >= hi;
       $('dim' + i + 'Less').setAttribute('aria-label', 'Shorter ' + name);

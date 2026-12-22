@@ -208,7 +208,7 @@ button[aria-pressed='true'] {
 }
 .rec-expr {
   font:
-    700 24px Lexend,
+    700 clamp(24px, min(2vw, 3.6vh), 60px) Lexend,
     sans-serif;
   font-variant-numeric: tabular-nums;
   gap: 0.18em;
@@ -241,6 +241,18 @@ button[aria-pressed='true'] {
 }
 .rec-expr .res {
   color: #4a4a50;
+}
+button.res {
+  min-width: 1.6em;
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0 0.3em;
+  border: 0;
+  border-radius: 12px;
+  background: #0000000d;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
 }
 .rec-expr .hot,
 .rec-expr .dragging {
@@ -325,18 +337,18 @@ select {
 .rec-frac input {
   min-height: 25px;
 }
-#equations {
-  text-align: center;
-  line-height: 1.6;
-  font-size: 19px;
-}
-.power-mark,
 #powerInput {
   font-size: 0.72em;
   align-self: start;
+  /* a raised exponent sits right against its base */
+  margin-left: -0.2em;
+  padding-left: 1px;
+  text-align: left;
 }
 #baseInput {
   font-size: 1.25em;
+  padding-right: 1px;
+  text-align: right;
 }
 .cube-btn,
 .cube-btn.active,
@@ -377,16 +389,20 @@ select {
   width: max-content;
   pointer-events: auto;
   font:
-    700 clamp(16px, 1.65vw, 24px)/1.15 Lexend,
+    700 clamp(16px, min(1.9vw, 3.3vh), 40px)/1.15 Lexend,
     sans-serif;
   padding: 10px;
   border-radius: 16px;
   background: #ffffff9c;
   max-height: 56vh;
-  max-width: min(45vw, 460px);
+  max-width: min(45vw, max(460px, 20em));
   overflow: auto;
   font-variant-numeric: tabular-nums;
   justify-content: start;
+}
+/* Leaning in on a classroom board, the record is read from the back row: it grows with the screen. */
+:host([focused]) .slate {
+  font-size: clamp(16px, min(2.6vw, 4.6vh), 84px);
 }
 :host(:not([active])) .slate {
   display: none;
@@ -402,7 +418,8 @@ select {
   box-shadow: inset 0 0 0 2px #dc143c;
 }
 @media (max-width: 800px) {
-  .slate {
+  .slate,
+  :host([focused]) .slate {
     max-width: 88vw;
     font-size: 16px;
     max-height: 38vh;

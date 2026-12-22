@@ -66,7 +66,9 @@ export function machineParts({ min, max }) {
 }
 
 export function focusBoxes(tool) {
-  const parts = tool.api.focusParts?.() ?? tool.api.surfaces ?? tool.api.solids?.();
+  const own = tool.api.focusParts?.();
+  if (own?.length) return own;
+  const parts = tool.api.surfaces ?? tool.api.solids?.();
   return parts?.length > 1 ? parts : [tool.api.bounds()];
 }
 

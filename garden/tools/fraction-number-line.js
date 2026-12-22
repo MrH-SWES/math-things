@@ -16,8 +16,8 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="header-controls">
 <div class="seg" role="group" aria-label="Number representation">
-<button class="seg-btn mode-label active" id="fractionMode" type="button" aria-pressed="true">Fractions</button>
-<button class="seg-btn mode-label" id="decimalMode" type="button" aria-pressed="false">Decimals</button>
+<button class="seg-btn mode-label active" id="fractionMode" type="button" aria-pressed="true" aria-label="Fractions" title="Fractions"><span class="rec-frac" aria-hidden="true"><span>1</span><span class="bar"></span><span>2</span></span></button>
+<button class="seg-btn mode-label" id="decimalMode" type="button" aria-pressed="false" aria-label="Decimals" title="Decimals"><span aria-hidden="true">0.5</span></button>
 </div>
 <select id="partition" aria-label="Choose subdivision of the unit cube"></select>
 <div class="pv-toggle-wrap" id="bundleBox">

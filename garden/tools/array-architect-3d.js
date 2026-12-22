@@ -346,8 +346,8 @@ export function mount(ctx) {
         g.fillStyle = 'rgba(70,64,160,0.2)';
         g.fillRect(x + C - 1.5, y, 1.5, C);
         g.fillRect(x, y + C - 1.5, C, 1.5);
-        const color = zero ? (ink ? '#1E1A5C' : 'rgba(30,26,92,0.5)') : ink ? '#111114' : 'rgba(17,17,20,0.42)';
-        drawNumber(g, String(r * c), x + C / 2, y + C / 2, ink ? 800 : 400, 0.38 * C, color, 0.86 * C);
+        const color = zero ? (ink ? '#1E1A5C' : 'rgba(30,26,92,0.72)') : ink ? '#111114' : 'rgba(17,17,20,0.7)';
+        drawNumber(g, String(r * c), x + C / 2, y + C / 2, ink ? 800 : 500, 0.45 * C, color, 0.86 * C);
       }
     }
     // Etched rulers: the factors, outside the table
@@ -361,7 +361,7 @@ export function mount(ctx) {
         py(0.5),
         onX ? 800 : 600,
         0.38 * C,
-        onX ? '#DC143C' : 'rgba(0,0,0,0.32)',
+        onX ? '#DC143C' : 'rgba(0,0,0,0.62)',
         0.9 * C,
       );
       if ((!filtering || i) && passes(i, 0)) drawNumber(
@@ -371,7 +371,7 @@ export function mount(ctx) {
         py(-i - 0.5),
         onY ? 800 : 600,
         0.38 * C,
-        onY ? '#DC143C' : 'rgba(0,0,0,0.32)',
+        onY ? '#DC143C' : 'rgba(0,0,0,0.62)',
         0.9 * C,
       );
     }
@@ -706,7 +706,8 @@ export function mount(ctx) {
     drawTable();
     updateRecord(beforeProduct !== undefined && beforeProduct !== currentX * currentY);
     updateLockUI();
-    if (ui.activeElement !== dialNum) dialNum.value = currentX * currentY;
+    if (covered) dialNum.value = '?';
+    else if (ui.activeElement !== dialNum) dialNum.value = currentX * currentY;
     pivotBtn.disabled = currentX === currentY;
     announce();
     requestRender();
@@ -753,7 +754,9 @@ export function mount(ctx) {
   }
 
   // ── DRAGGING ── (pressing on empty space does nothing: the view never tilts or pans)
-  let drag = null;
+  let covered = false;
+  let drag = null,
+    dialTap = null;
   function onPointerDown(e) {
     if (!e.isPrimary || e.button !== 0 || isPivoting) return;
     const ray = rayAt(e.clientX, e.clientY);
@@ -762,7 +765,11 @@ export function mount(ctx) {
     let kind = cellAt(ray, true) ? 'cell' : pickHandle(e.clientX, e.clientY);
     if (!kind && onRail(ray, 'x')) kind = 'x';
     if (!kind && onRail(ray, 'y')) kind = 'y';
-    if (!kind && dialHit(ray)) kind = activeLock === 'total' ? null : 'dial';
+    dialTap = null;
+    if (!kind && dialHit(ray)) {
+      dialTap = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      kind = activeLock === 'total' ? null : 'dial';
+    }
     if (!kind && cellAt(ray)) kind = 'cell';
     if (!kind) return;
     e.preventDefault();
@@ -812,6 +819,7 @@ export function mount(ctx) {
     requestRender();
   }
   function onPointerMove(e) {
+    if (dialTap && Math.hypot(e.clientX - dialTap.x, e.clientY - dialTap.y) > 8) dialTap = null;
     if (drag) {
       if (e.pointerId !== drag.pointerId) return;
       drag.x = e.clientX;
@@ -822,6 +830,8 @@ export function mount(ctx) {
     if (e.pointerType === 'mouse' && !e.buttons) updateHover(e.clientX, e.clientY);
   }
   function onPointerUp(e) {
+    if (dialTap && e?.type === 'pointerup' && e.pointerId === dialTap.id) setCovered(!covered);
+    dialTap = null;
     if (!drag || (e && e.pointerId !== drag.pointerId)) return;
     if (drag.kind === 'x' || drag.kind === 'y') sliders[drag.kind].dragging = false;
     drag = null;
@@ -880,11 +890,24 @@ export function mount(ctx) {
     recordEl.classList.toggle('off', notationMode === 'off');
     recordEl.setAttribute('aria-hidden', notationMode === 'off');
     if (notationMode === 'off') return;
-    const prod = `<span class="${popProduct ? 'rec-pop' : ''}">${p}</span>`;
+    const prod = `<span class="${popProduct ? 'rec-pop' : ''}">${covered ? '?' : p}</span>`;
     recExpr.innerHTML =
       notationMode === 'mul'
         ? `<span>${x}</span><span class="op">×</span><span>${y}</span><span class="op">=</span>${prod}`
         : `${prod}<span class="op">÷</span><span>${x}</span><span class="op">=</span><span>${y}</span>`;
+  }
+  // A tap on the dial covers its number, on the dial, on the bead in the table and in the equation, so the
+  // child counts or multiplies to find it. A second tap shows it again.
+  function setCovered(on) {
+    covered = on;
+    dialNum.classList.toggle('covered', on);
+    dialNum.readOnly = on;
+    dialNum.value = on ? '?' : currentX * currentY;
+    updateMarbleLabel();
+    updateRecord(false);
+    announce();
+    vibrate(6);
+    requestRender();
   }
   function setNotation(mode) {
     notationMode = mode;
@@ -909,7 +932,7 @@ export function mount(ctx) {
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => {
       live.textContent =
-        `${currentX} by ${currentY} array. ${currentX * currentY} cubes.` +
+        `${currentX} by ${currentY} array.${covered ? '' : ` ${currentX * currentY} cubes.`}` +
         (activeLock === 'total' ? ' Product locked.' : '');
     }, 400);
   }
@@ -926,7 +949,13 @@ export function mount(ctx) {
       restore();
     };
     let typed = false;
-    dialNum.addEventListener('focus', () => dialNum.select());
+    // covered, the middle of the dial is a tap to uncover it, not a place to type
+    dialNum.addEventListener('pointerdown', (e) => {
+      if (!covered) return;
+      e.preventDefault();
+      setCovered(false);
+    });
+    dialNum.addEventListener('focus', () => (covered ? dialNum.blur() : dialNum.select()));
     dialNum.addEventListener('mouseup', (e) => {
       e.preventDefault();
       dialNum.select();
@@ -1049,7 +1078,7 @@ export function mount(ctx) {
 
   let lastMarble = -1;
   function updateMarbleLabel() {
-    const p = currentX * currentY;
+    const p = covered ? '?' : currentX * currentY;
     if (p === lastMarble) return;
     lastMarble = p;
     for (const label of [marble.userData.label, dialPrint]) {
@@ -1065,7 +1094,7 @@ export function mount(ctx) {
     directTap: (x, y) => !!cellAt(rayAt(x, y), true),
     unitMesh: () => cubes,
     save: () => ({
-      x: currentX, y: currentY, lock: activeLock, notation: notationMode,
+      x: currentX, y: currentY, lock: activeLock, notation: notationMode, ...(covered && { covered }),
       ...(filtered() ? {
         visibleRows: factors.filter(n => mask.row.has(n)),
         visibleColumns: factors.filter(n => mask.column.has(n)),

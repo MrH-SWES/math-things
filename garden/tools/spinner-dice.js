@@ -153,9 +153,19 @@ ${button('clearBtn', 'Start over with two cubes', CLEAR)}
     k.userData.pick = { d, act };
     return k;
   }
+  const pip = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  function fiveDots() {
+    const g = new THREE.Group();
+    for (const [x, y] of [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]) {
+      const m = mesh(new THREE.CircleGeometry(0.052, 20), pip, false);
+      m.position.set(x * 0.13, y * 0.13, 0);
+      g.add(m);
+    }
+    return g;
+  }
   function settingLabel(d) {
-    if (d.kind === 'spinner') return `${KINDS.spinner[d.set].n} parts`;
-    if (d.kind === 'cube') { const k = KINDS.cube[d.set]; return k.dots ? 'dots' : `${k.faces[0]}–${k.faces.at(-1)}`; }
+    if (d.kind === 'spinner') return String(KINDS.spinner[d.set].n);
+    if (d.kind === 'cube') { const k = KINDS.cube[d.set]; return k.dots ? '' : `${k.faces[0]}–${k.faces.at(-1)}`; }
     const k = KINDS.cards[d.set];
     return `${k.a}–${k.b}`;
   }
@@ -168,7 +178,9 @@ ${button('clearBtn', 'Start over with two cubes', CLEAR)}
     const plate = mesh(box(SLOT - 0.3, 0.86, 0.08, 0.06), phys(0xd5d8dd, { metalness: 0.4, roughness: 0.45 }), false);
     plate.position.set(0, KNOB_Y, 0.04);
     g.add(plate);
-    const lab = decal(settingLabel(d), '#FFFFFF', 1.2, 0.42, { weight: 800 });
+    // the setting in figures: how many parts, or the lowest and highest number; a dotted cube shows dots
+    const text = settingLabel(d);
+    const lab = text ? decal(text, '#FFFFFF', 1.2, 0.42, { weight: 800 }) : fiveDots();
     lab.position.set(-0.2, KNOB_Y, 0.125);
     lab.renderOrder = 2;
     const labBack = mesh(box(1.15, 0.5, 0.04, 0.08), new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.5 }), false);

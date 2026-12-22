@@ -488,6 +488,8 @@ async function mount(spec) {
         // A view the viewer asked the tool for is theirs to keep in Focus.
         if (focus?.tool === t) focus.held = true;
         else standing.leave();
+        // Its marks go on opening up: let the eye in as far as the tool reads.
+        if (t.api.closest) controls.minDistance = Math.min(baseMinDistance, t.api.closest);
         controls.frame(
           group.localToWorld(point.clone()),
           root.rotation.z + heading,
@@ -789,7 +791,7 @@ async function summon(spec, dock) {
     if (dock === undefined) {
       const others = live().filter((o) => o !== t && o.out);
       const space = clearances(t);
-      place(t, others, { camera, controls, rect, visible, atFloor, space, pads: docks.bodies() });
+      place(t, others, { camera, controls, rect, visible, atFloor, space, pads: t.api.wall ? [] : docks.bodies() });
       t.out = true;
     } else {
       // Seat before the first visible rise; never flash the tool at a
@@ -840,6 +842,7 @@ function dismiss(t) {
   t.saved = structuredClone(t.api.save());
   t.pose = { x: t.root.position.x, y: t.root.position.y, yaw: t.root.rotation.z };
   t.out = false;
+  if (t.api.closest) controls.minDistance = baseMinDistance;
   t.host.hidden = true;
   if (active === t) select(null);
   animate(t);

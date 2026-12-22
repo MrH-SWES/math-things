@@ -9,7 +9,7 @@
 // tube in its right place gets a gold ring on top of the rack; a wrong one shakes its head. When all are
 // right the rings light up in turn and a check appears in front of each. (Gold, because two of the tubes are red and green.) The tubes then make a bar graph of the sort. 3 to 5 colours, 6 up to 7 beads a colour.
 import * as THREE from 'three';
-import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, pointer, gestures, reduced, RECORD_CSS, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, pointer, gestures, reduced, RECORD_CSS, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
 
 export const COLORS = { red: '#DC143C', blue: '#4169E1', yellow: '#FFD700', green: '#4CBB17', orange: '#FF9F0A' };
 export const BASE = Object.keys(COLORS);
@@ -55,18 +55,18 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="tools" role="group" aria-label="Colours">
 ${button('fewerColors', 'Fewer colours', glyph('‹'))}
-<span class="cs-l" id="colorRead">4 colours</span>
+<span class="cs-l" id="colorRead"></span>
 ${button('moreColors', 'More colours', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Beads">
 ${button('fewerBeads', 'Fewer beads', glyph('‹'))}
-<span class="cs-l" id="beadRead">16 beads</span>
+<span class="cs-l" id="beadRead"></span>
 ${button('moreBeads', 'More beads', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Round">${button('resetBtn', 'A new mix of beads', CLEAR)}</div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.cs-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 4.8em; text-align: center; }`,
+    RECORD_CSS + `.cs-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 3.4em; text-align: center; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -174,8 +174,8 @@ ${button('moreBeads', 'More beads', glyph('›'))}
       beadsG.add(b.m);
       beads.push(b);
     }
-    $('colorRead').textContent = `${nColors} colours`;
-    $('beadRead').textContent = `${nBeads} beads`;
+    readout($('colorRead'), PIC.colors, nColors, `${nColors} colours`);
+    readout($('beadRead'), PIC.bead, nBeads, `${nBeads} beads`);
     $('fewerColors').disabled = nColors <= 3;
     $('moreColors').disabled = nColors >= 5;
     $('fewerBeads').disabled = nBeads <= 6;

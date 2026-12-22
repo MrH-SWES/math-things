@@ -19,15 +19,20 @@
 //     them into the marked 6-liter jug: 2 L + 2 L + 2 L = 6 L, 3 × 2 L = 6 L.
 //
 // Kept from the original: a counter with a sink and a faucet (tap the lever to fill the container in
-// the sink to its brim, hold it to run water); pick a container up and hold it over another and it
-// tilts and pours from its lip until it is empty or the other is full; over the empty sink it pours
-// down the drain; printed marks only where a real container has them; an eye shows how much is in
+// the sink to its brim, hold it to run water); pick a container up and let it go over another and it
+// tilts and pours from its lip until it is empty or the other is full, then goes back where it came from
+// (held there it pours too, and stops when it is carried off); held over the empty sink it pours down
+// the drain; printed marks only where a real container has them; an eye shows how much is in
 // each container. The spoons and the 250 mL cup are grade 4 (milliliters); they are left out.
+// What it pours into is whatever is under the finger on the screen, not what is under the container in the
+// room: seen from the front the two are far apart, and pouring was close to luck (Will's app audit, Dec 22).
+// The container hovers at that mouth, and a gold ring lights on its rim, before anything pours.
 // Added: the record follows the pouring. The container last poured into writes what went in, as an
 // equation: 1 L + 1 L + 1 L = 3 L, or 8 × 1 L = 8 L once there are many equal pours.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { UNIT } from '../units.js';
+import { refuse } from '../kit.js';
 
 const V3 = THREE.Vector3;
 const CM = 0.1 * UNIT;
@@ -37,7 +42,8 @@ const BASE = 0.5 * CM; // the glass floor under the water
 const SINK_FLOOR = 0.06; // the sink's floor, below the counter top
 const TILT = (58 * Math.PI) / 180; // a pouring container leans this far
 const POURS_AT = (40 * Math.PI) / 180;
-const DWELL = 220; // ms held over a container before it starts to lean
+const DWELL = 420; // ms held over a container before it starts to lean
+const HOVER = 0.35; // a carried container rides this far over the counter
 
 // Radius as a function of t (0 at the floor, 1 at the brim), piecewise linear through [t, r] knots.
 const piece = (knots) => (t) => {
@@ -61,14 +67,14 @@ function heightFor(r, cap) {
 // counter's left end; the tool is centred afterwards. Marks: ticks at every `tick` liters, a longer
 // line and a number at every `major`.
 export const VESSELS = [
-  { key: 'liter', name: 'liter measure', cap: 1, kind: 'box', w: 1, d: 1, handle: true, tick: 0.1, major: 0.5, label: (v) => (v === 1 ? '1 L' : null), at: [3.95, -1.05] },
-  { key: 'bottle', name: 'water bottle', cap: 1, kind: 'round', r: piece([[0, 0.39], [1, 0.39]]), bottle: true, at: [5.4, -1.05] },
-  { key: 'mug', name: 'mug', cap: 0.3, kind: 'round', r: piece([[0, 0.37], [1, 0.4]]), handle: true, at: [6.45, -1.05] },
-  { key: 'vase', name: 'tall vase', cap: 2, kind: 'round', r: piece([[0, 0.5], [0.3, 0.47], [0.75, 0.56], [1, 0.62]]), at: [8.05, -1.05] },
-  { key: 'jar', name: 'square jar', cap: 2, kind: 'box', w: 1.2, d: 1.2, at: [9.65, -1.05] },
-  { key: 'tank', name: 'fish tank', cap: 8, kind: 'box', w: 4, d: 1, frame: true, at: [5.45, 1.0] },
-  { key: 'jug', name: '6-liter jug', cap: 6, kind: 'round', r: piece([[0, 0.82], [1, 0.95]]), handle: true, tick: 0.5, major: 1, label: (v) => (v === 6 ? '6 L' : String(v)), at: [9.1, 1.0] },
-  { key: 'bowl', name: 'wide bowl', cap: 2, kind: 'round', r: piece([[0, 0.55], [0.5, 0.95], [1, 1.1]]), at: [12.0, 1.0] },
+  { key: 'liter', name: 'liter measure', cap: 1, kind: 'box', w: 1, d: 1, handle: true, tick: 0.1, major: 0.5, label: (v) => (v === 1 ? '1 L' : null), at: [4.55, -1.95] },
+  { key: 'bottle', name: 'water bottle', cap: 1, kind: 'round', r: piece([[0, 0.39], [1, 0.39]]), bottle: true, at: [13.35, 1.75] },
+  { key: 'mug', name: 'mug', cap: 0.3, kind: 'round', r: piece([[0, 0.37], [1, 0.4]]), handle: true, at: [6.75, -1.95] },
+  { key: 'vase', name: 'tall vase', cap: 2, kind: 'round', r: piece([[0, 0.5], [0.3, 0.47], [0.75, 0.56], [1, 0.62]]), at: [10.95, -1.95] },
+  { key: 'jar', name: 'square jar', cap: 2, kind: 'box', w: 1.2, d: 1.2, at: [8.8, -1.95] },
+  { key: 'tank', name: 'fish tank', cap: 8, kind: 'box', w: 4, d: 1, frame: true, at: [5.6, 1.75] },
+  { key: 'jug', name: '6-liter jug', cap: 6, kind: 'round', r: piece([[0, 0.82], [1, 0.95]]), handle: true, tick: 0.5, major: 1, label: (v) => (v === 6 ? '6 L' : String(v)), at: [8.95, 1.75] },
+  { key: 'bowl', name: 'wide bowl', cap: 2, kind: 'round', r: piece([[0, 0.55], [0.5, 0.95], [1, 1.1]]), at: [11.5, 1.85] },
 ];
 for (const v of VESSELS) {
   if (v.kind === 'round') v.h = heightFor(v.r, v.cap);
@@ -103,11 +109,12 @@ function level(v, liters) {
   return ((lo + (liters - T[lo]) / (T[hi] - T[lo])) / N) * v.h;
 }
 export const levelOf = (key, liters) => level(VESSELS.find((v) => v.key === key), liters);
-const COUNTER = { x0: 0, x1: 13.4, y0: -2.1, y1: 2.2 };
+// Two rows, far enough apart that nothing stands behind anything: the low ones in front, the big ones behind.
+const COUNTER = { x0: 0, x1: 14.1, y0: -2.8, y1: 3.05 };
 const OX = -(COUNTER.x0 + COUNTER.x1) / 2; // centre the counter on x = 0
 const SINK = { x0: 0.3 + OX, x1: 3.0 + OX, y0: -1.4, y1: 1.3 };
 const SINK_C = new V3((SINK.x0 + SINK.x1) / 2, (SINK.y0 + SINK.y1) / 2, 0);
-const FAUCET = { x: SINK_C.x, y: 1.78, top: CT + 3.6, spoutZ: CT + 3.3 };
+const FAUCET = { x: SINK_C.x, y: 1.9, top: CT + 3.6, spoutZ: CT + 3.3 };
 
 // The amount in words: milliliters below a liter, liters and milliliters from a liter up, to 10 mL.
 export function amountText(liters) {
@@ -161,8 +168,12 @@ export function mount(ctx) {
   const darkSteel = phys(0x5f636b, { metalness: 0.7, roughness: 0.38 });
   const counterMat = new THREE.MeshStandardMaterial({ color: 0xe5e5ea, roughness: 0.62 });
   const sinkMat = phys(0xb9bcc2, { metalness: 0.85, roughness: 0.35 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xdff1fa, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide });
-  const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x4fa3d6, roughness: 0.1, clearcoat: 0.6, transparent: true, opacity: 0.62, depthWrite: false });
+  // Bottle-green glass with a darker edge, so a container's shape stands out from the counter and the water in
+  // it stays the only blue thing.
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xa6d3bd, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+  const edgeMat = new THREE.MeshPhysicalMaterial({ color: 0x3f7f69, roughness: 0.25, clearcoat: 1, transparent: true, opacity: 0.85 });
+  const gold = new THREE.MeshPhysicalMaterial({ color: 0xf2b61c, roughness: 0.3, metalness: 0.35, clearcoat: 1 });
+  const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x2b8ae0, roughness: 0.1, clearcoat: 0.6, transparent: true, opacity: 0.78, depthWrite: false });
   const inkMat = new THREE.MeshBasicMaterial({ color: 0x2f3338 });
   const mesh = (geo, mat, shadow = true) => {
     const m = new THREE.Mesh(geo, mat);
@@ -239,6 +250,14 @@ export function mount(ctx) {
       const m = mesh(lathe(pts, 56), glass, false);
       m.renderOrder = 3;
       g.add(m);
+      const lip = (t, z) => {
+        const e = mesh(new THREE.TorusGeometry(v.r(t) + WALL / 2, 0.022, 8, 56), edgeMat, false);
+        e.position.z = z;
+        e.renderOrder = 3;
+        g.add(e);
+      };
+      lip(0, 0.022);
+      if (!v.bottle) lip(1, BASE + v.h);
       if (v.bottle) {
         const band = mesh(new THREE.CylinderGeometry(v.r(1) + WALL + 0.004, v.r(1) + WALL + 0.004, 6 * CM, 40, 1, true).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.6, side: THREE.DoubleSide }));
         band.position.z = BASE + v.h * 0.5;
@@ -263,6 +282,20 @@ export function mount(ctx) {
         p.position.set(x, y, z);
         g.add(p);
       }
+      if (!v.frame)
+        for (const z of [0.02, H])
+          for (const [w, d, x, y] of [
+            [W + 0.02, 0.035, 0, -D / 2],
+            [W + 0.02, 0.035, 0, D / 2],
+            [0.035, D + 0.02, -W / 2, 0],
+            [0.035, D + 0.02, W / 2, 0],
+          ]) {
+            const e = box(w, d, 0.035, edgeMat, 0);
+            e.castShadow = false;
+            e.renderOrder = 3;
+            e.position.set(x, y, z);
+            g.add(e);
+          }
       if (v.frame) {
         // a fish tank's dark frame: rails round the top and the bottom
         const t = 1.4 * CM;
@@ -283,7 +316,7 @@ export function mount(ctx) {
       const R = Math.min(0.32, (BASE + v.h) * 0.3),
         x = (v.kind === 'box' ? v.w / 2 + WALL : v.r(0.55) + WALL) - 0.02;
       const hgeo = new THREE.TorusGeometry(R, 0.06, 10, 28, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2);
-      const h = mesh(hgeo, glass, false);
+      const h = mesh(hgeo, edgeMat, false);
       h.renderOrder = 3;
       h.position.set(x, 0, BASE + v.h * 0.55);
       g.add(h);
@@ -391,18 +424,38 @@ export function mount(ctx) {
     tag.visible = false;
     group.add(tag);
     const home = new V3(spec.at[0] + OX, spec.at[1], 0);
-    const v = { ...spec, i, g, water, tag, amt: 0, shownH: -1, still: null, stillSince: 0, since: 0, ledger: [], run: null, home, spot: home.clone(), inSink: false, held: false, tilt: 0, dir: new V3(1, 0, 0), target: null };
+    const v = { ...spec, i, g, water, tag, amt: 0, shownH: -1, still: null, since: 0, auto: null, glide: null, want: null, ledger: [], run: null, home, spot: home.clone(), inSink: false, held: false, tilt: 0, dir: new V3(1, 0, 0), target: null };
     g.traverse((o) => (o.userData.vessel = v));
     group.add(g);
     return v;
   });
-  const byKey = Object.fromEntries(vessels.map((v) => [v.key, v]));
-  const tallest = Math.max(...vessels.map((v) => topZ(v)));
-  const LIFT = tallest + 0.25; // a held container's floor clears every rim
+  // The gold ring on the mouth a held container would pour into.
+  const aimRing = new THREE.Group();
+  aimRing.visible = false;
+  group.add(aimRing);
+  function drawAim(o) {
+    aimRing.visible = !!o;
+    if (!o) return;
+    if (aimRing.userData.of !== o) {
+      aimRing.userData.of = o;
+      aimRing.clear();
+      if (o.kind === 'box') {
+        const w = o.w + 2 * WALL,
+          d = o.d + 2 * WALL;
+        for (const [a, b, x, y] of [[w + 0.1, 0.09, 0, -d / 2], [w + 0.1, 0.09, 0, d / 2], [0.09, d + 0.1, -w / 2, 0], [0.09, d + 0.1, w / 2, 0]]) {
+          const e = box(a, b, 0.09, gold, 0.03);
+          e.position.set(x, y, 0);
+          aimRing.add(e);
+        }
+      } else aimRing.add(mesh(new THREE.TorusGeometry((o.bottle ? 0.36 * (o.r(1) + WALL) : o.r(1) + WALL / 2) + 0.02, 0.05, 12, 56), gold, false));
+    }
+    aimRing.position.set(o.g.position.x, o.g.position.y, o.g.position.z + topZ(o));
+  }
 
   function place(v) {
     if (v.held) return; // the pointer moves it
     v.g.position.set(v.spot.x, v.spot.y, v.inSink ? SINK_FLOOR : CT);
+    if (v.glide) v.g.position.addScaledVector(v.glide.by, v.glide.left);
     v.g.quaternion.identity();
   }
   function drawWater(v) {
@@ -542,27 +595,54 @@ export function mount(ctx) {
     return null;
   }
 
-  // ── POURING ── a held container over another mouth leans toward it and pours from its lip
-  function overMouth(o, p, margin) {
-    const c = o.g.position;
-    if (o.kind === 'box') return Math.abs(p.x - c.x) <= o.w / 2 + margin && Math.abs(p.y - c.y) <= o.d / 2 + margin;
-    return Math.hypot(p.x - c.x, p.y - c.y) <= mouthR(o) + margin;
+  // ── POURING ── a held container leans toward the mouth it is aimed at and pours from its lip
+  // What a finger at this ray is pointing at: a container (its body, or the air just over its mouth, as the
+  // screen shows it), the empty sink, or the counter.
+  function aimAt(v) {
+    const { origin: O, direction: D } = caster.ray;
+    const flat = Math.hypot(D.x, D.y) || 1,
+      n = new V3(D.x / flat, D.y / flat, 0), // toward the back, along the view
+      rx = -n.y,
+      ry = n.x; // across the view
+    let best = null;
+    for (const o of vessels) {
+      if (o === v || o.held) continue;
+      const c = o.g.position,
+        t = ((c.x - O.x) * n.x + (c.y - O.y) * n.y) / flat;
+      if (!(t > 0) || flat < 1e-3) continue;
+      const fp = footprint(o),
+        side = Math.abs((O.x + D.x * t - c.x) * rx + (O.y + D.y * t - c.y) * ry),
+        half = Math.abs(rx) * fp.hx + Math.abs(ry) * fp.hy;
+      const over = O.z + D.z * t - (c.z + topZ(o)); // how far above its mouth the finger is
+      const out = Math.max(0, side - half);
+      if (out > 0.35 || over > 1.3 || over < -topZ(o) - 0.3) continue;
+      // A child holds the container just over the mouth, so the air close above one counts nearly as much as the
+      // glass itself, and more than the foot of whatever is drawn behind it.
+      const cost = 2 * out + (over > 0.5 ? 0.15 + 1.2 * (over - 0.5) : over > 0 ? 0.3 * over : -0.35 * over);
+      if (!best || cost < best.cost) best = { o, cost };
+    }
+    if (best) return best.o;
+    const p = caster.ray.intersectPlane(new THREE.Plane(new V3(0, 0, 1), -CT), new V3());
+    return p && overSink(p) && !inSink() ? 'drain' : null;
   }
   function overSink(p) {
     return p.x > SINK.x0 && p.x < SINK.x1 && p.y > SINK.y0 && p.y < SINK.y1;
   }
-  function pourTarget(v) {
-    const p = v.g.position;
-    let best = null;
-    for (const o of vessels) {
-      if (o === v || o.held) continue;
-      if (!overMouth(o, p, mouthR(v) * 0.8 + 0.12)) continue;
-      const d = Math.hypot(p.x - o.g.position.x, p.y - o.g.position.y);
-      if (!best || d < best.d) best = { o, d };
-    }
-    if (best) return best.o;
-    if (overSink(p) && (!inSink() || inSink() === v)) return 'drain';
-    return null;
+  const canPour = (v, o) => v.amt > 1e-6 && (o === 'drain' || o.cap - o.amt > 1e-6);
+  // Where a held container rides: over the counter under the finger, or beside the mouth it is aimed at,
+  // drawing in as it leans so that its lip stays over the middle of that mouth.
+  const spin = new THREE.Quaternion();
+  function pose(v) {
+    const tg = v.target;
+    if (!tg || tg === 'drain') return tg ? new V3(SINK_C.x - 0.5 * v.tilt, SINK_C.y, CT + HOVER) : v.want.clone();
+    const c = tg.g.position,
+      top = c.z + topZ(tg),
+      r = mouthR(v),
+      h = topZ(v);
+    const lip = new V3(v.dir.x * r, v.dir.y * r, h).applyQuaternion(spin.setFromAxisAngle(new V3(-v.dir.y, v.dir.x, 0), TILT));
+    const pour = new V3(c.x - lip.x, c.y - lip.y, top + 0.22 - lip.z);
+    const wait = new V3(c.x - lip.x * 0.55, c.y - lip.y * 0.55, Math.max(top + 0.2, pour.z));
+    return wait.lerp(pour, v.tilt / TILT);
   }
   function lipPoint(v) {
     const r = mouthR(v),
@@ -615,9 +695,11 @@ export function mount(ctx) {
     for (const v of vessels) {
       v.amt = 0;
       v.inSink = false;
-      v.held = false;
+      v.held = v.auto = false;
+      v.glide = null;
       v.spot = v.home.clone();
     }
+    drawAim(null);
     drag = null;
     state.faucet = null;
     state.last = null;
@@ -644,11 +726,32 @@ export function mount(ctx) {
     }
     return null;
   }
-  // Where a held container is: its centre under the finger, its floor at the carrying height.
-  function carryAt(x, y, v) {
+  // Out in the open, a held container rides low over the counter, its middle under the finger, so it is drawn
+  // where it will stand.
+  function carryAt(v) {
+    const z = CT + HOVER + topZ(v) / 2;
+    const p = caster.ray.intersectPlane(new THREE.Plane(new V3(0, 0, 1), -z), new V3());
+    if (!p) return null;
+    const fp = footprint(v);
+    p.x = Math.max(COUNTER.x0 + OX + fp.hx, Math.min(COUNTER.x1 + OX - fp.hx - fp.right, p.x));
+    p.y = Math.max(COUNTER.y0 + fp.hy, Math.min(COUNTER.y1 - fp.hy, p.y));
+    return p.setZ(CT + HOVER);
+  }
+  function aim(v, x, y) {
     toRay(x, y);
-    const z = CT + LIFT + topZ(v) / 2;
-    return caster.ray.intersectPlane(new THREE.Plane(new V3(0, 0, 1), -z), new V3());
+    v.want = carryAt(v) ?? v.want;
+    const tg = v.want ? aimAt(v) : null;
+    if (tg !== v.target) {
+      v.target = tg;
+      v.since = performance.now();
+      // lean toward the mouth from the side the container came from
+      if (tg && tg !== 'drain') v.dir.set(tg.g.position.x >= drag.from.spot.x ? 1 : -1, 0, 0);
+      else v.dir.set(1, 0, 0);
+      if (tg && tg !== 'drain') buzz(3);
+    }
+    if (!v.still || (v.want && v.want.distanceTo(v.still) > 0.15)) (v.still = v.want?.clone()), (v.since = performance.now());
+    drawAim(tg && tg !== 'drain' ? tg : null);
+    if (reduced() && v.want) v.g.position.copy(pose(v));
   }
   let drag = null;
   on('pointerdown', (e) => {
@@ -675,15 +778,14 @@ export function mount(ctx) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
       drag.moved = true;
       drag.from = { spot: v.spot.clone(), inSink: v.inSink };
+      v.glide = null;
+      v.target = v.still = null;
+      v.want = v.g.position.clone();
       v.held = true;
       v.inSink = false;
       buzz(4);
     }
-    const p = carryAt(e.clientX, e.clientY, v);
-    if (p) {
-      if (!v.still || Math.hypot(p.x - v.still.x, p.y - v.still.y) > 0.12) (v.still = p.clone()), (v.stillSince = performance.now());
-      v.g.position.set(p.x, p.y, CT + LIFT);
-    }
+    aim(v, e.clientX, e.clientY);
     changed(false);
   });
   function endDrag(e, cancelled = false) {
@@ -704,31 +806,65 @@ export function mount(ctx) {
       else if (!toSink(v)) shake(v);
       return changed();
     }
+    drawAim(null);
+    const tg = v.target;
+    if (cancelled) return setDown(v, d.from);
+    if (tg && tg !== 'drain') {
+      if (!canPour(v, tg)) {
+        // nothing to pour, or no room for it
+        setDown(v, d.from);
+        return refuse(ctx, v.amt > 1e-6 ? tg.g : v.g);
+      }
+      v.auto = d.from; // let go over a mouth: it pours there, then goes home
+      if (reduced()) for (let k = 0; k < 2; k++) tick(performance.now(), 0.05);
+      return requestRender();
+    }
+    if (tg === 'drain' && !fitsSink(v)) {
+      if (!canPour(v, tg)) return setDown(v, d.from);
+      v.auto = d.from;
+      if (reduced()) for (let k = 0; k < 2; k++) tick(performance.now(), 0.05);
+      return requestRender();
+    }
+    if (tg === 'drain') return setDown(v, { spot: SINK_C.clone(), inSink: true });
+    const at = near(v, v.want);
+    setDown(v, at ? { spot: at, inSink: false } : d.from);
+  }
+  // Put a held container down, gliding there from wherever it is in the air.
+  function setDown(v, { spot, inSink: sink }) {
+    const from = v.g.position.clone();
     v.held = false;
+    v.auto = null;
     v.tilt = 0;
     v.target = null;
-    v.still = null;
-    const p = v.g.position;
-    if (cancelled) Object.assign(v, { spot: d.from.spot, inSink: d.from.inSink });
-    else if (overSink(p) && !inSink() && fitsSink(v)) (v.inSink = true), (v.spot = SINK_C.clone());
-    else if (free(v, p)) (v.spot = new V3(p.x, p.y, 0)), (v.inSink = false);
-    else Object.assign(v, { spot: d.from.spot, inSink: d.from.inSink && !inSink() });
+    v.inSink = sink && !inSink();
+    v.spot = v.inSink ? SINK_C.clone() : sink ? v.home.clone() : spot.clone();
     if (!v.inSink && !free(v, v.spot)) v.spot = anyFree(v) || v.home.clone();
+    v.glide = null;
+    place(v);
+    if (!reduced()) {
+      v.glide = { by: from.sub(v.g.position), left: 1, t0: performance.now() };
+      place(v);
+    }
     for (const m of streams) m.visible = false;
     settleLedger();
     buzz(6);
     changed();
+  }
+  // The nearest bare counter to p that a container fits on, within a hand's width.
+  function near(v, p) {
+    for (let r = 0; r <= 1.2; r += 0.15)
+      for (let k = 0; k < (r ? 16 : 1); k++) {
+        const q = new V3(p.x + r * Math.cos((k * Math.PI) / 8), p.y + r * Math.sin((k * Math.PI) / 8), 0);
+        if (free(v, q)) return q;
+      }
+    return null;
   }
   on('pointerup', (e) => endDrag(e));
   on('pointercancel', (e) => endDrag(e, true));
   on('pointerleave', () => {
     if (ctx.canvas) ctx.canvas.style.cursor = '';
   });
-  const shakes = [];
-  function shake(v) {
-    buzz([4, 30, 4]);
-    if (!reduced()) shakes.push({ v, t0: performance.now() });
-  }
+  const shake = (v) => refuse(ctx, v.g);
 
   // ── KEYBOARD ── ←/→ choose a container, Shift+←/→ choose where it pours, P pours, D pours it down the
   // drain, Enter puts it in the sink or back, F fills what is in the sink.
@@ -775,19 +911,23 @@ export function mount(ctx) {
     for (const v of vessels) {
       if (!v.held) continue;
       busy = true;
-      const tg = pourTarget(v);
-      // a container only leans once it is held still over a mouth for a moment, so one carried
-      // across the counter doesn't spill into everything it passes, however slowly the frames come
-      if (tg !== v.target) (v.target = tg), (v.since = now);
-      const settled = tg && now - Math.max(v.since, v.stillSince) >= DWELL;
-      if (tg && tg !== 'drain') {
-        const d = new V3(tg.g.position.x - v.g.position.x, tg.g.position.y - v.g.position.y, 0);
-        if (d.lengthSq() > 1e-4) v.dir.copy(d.normalize());
-      } else if (tg === 'drain') v.dir.set(1, 0, 0);
+      const tg = v.target;
+      // a container only leans once it is held still over a mouth for a moment, so one carried across the
+      // counter doesn't spill into everything it passes; let go there, it leans at once
+      const settled = tg && canPour(v, tg) && (v.auto || now - v.since >= (tg === 'drain' ? 2 : 1) * DWELL);
       const want = settled ? TILT : 0;
-      v.tilt = reduced() ? want : v.tilt + Math.sign(want - v.tilt) * Math.min(Math.abs(want - v.tilt), 4.2 * dt);
+      v.tilt = reduced() ? want : v.tilt + Math.sign(want - v.tilt) * Math.min(Math.abs(want - v.tilt), 3.6 * dt);
+      const to = pose(v);
+      if (reduced()) v.g.position.copy(to);
+      else v.g.position.lerp(to, 1 - Math.exp(-dt * 16));
       v.g.quaternion.setFromAxisAngle(new V3(-v.dir.y, v.dir.x, 0), v.tilt);
-      if (settled && v.tilt >= POURS_AT && v.amt > 0) {
+      const there = reduced() || v.g.position.distanceTo(to) < 0.25;
+      if (v.auto && (!settled || (tg !== 'drain' && tg.held)) && v.tilt < 0.05) {
+        // poured out, or the other is full: home again
+        setDown(v, v.auto);
+        continue;
+      }
+      if (settled && there && v.tilt >= POURS_AT && v.amt > 0) {
         const room = tg === 'drain' ? Infinity : tg.cap - tg.amt;
         const rate = reduced() ? Infinity : Math.max(v.cap * 1.1, 0.6) * dt;
         const moved = move(v, tg === 'drain' ? null : tg, Math.min(rate, v.amt, room));
@@ -830,17 +970,14 @@ export function mount(ctx) {
         if (state.faucet.mode === 'fill' && now - state.faucet.t0 > 700) state.faucet = null;
       }
     }
-    for (let k = shakes.length - 1; k >= 0; k--) {
-      const { v, t0 } = shakes[k],
-        t = (now - t0) / 260;
-      if (t >= 1 || v.held) {
-        shakes.splice(k, 1);
+    for (const v of vessels)
+      if (v.glide) {
+        const t = Math.min(1, (now - v.glide.t0) / 320);
+        v.glide.left = (1 - t) ** 3;
+        if (t >= 1) v.glide = null;
+        busy = true;
         place(v);
-        continue;
       }
-      busy = true;
-      v.g.position.x = v.spot.x + 0.06 * Math.sin(t * Math.PI * 6) * (1 - t);
-    }
     if (busy) {
       settleLedger();
       for (const v of vessels) drawWater(v), drawTag(v);
@@ -857,7 +994,7 @@ export function mount(ctx) {
   return {
     bounds: () => bounds,
     // The set is read from the front and a little above, like the Pan Balance.
-    focusElevation: 0.42,
+    focusElevation: 0.6,
     faceForward: true,
     directTap: (x, y) => !!thingAt(x, y),
     save: () => ({
@@ -874,7 +1011,7 @@ export function mount(ctx) {
       levels: Object.fromEntries(vessels.map((v) => [v.key, level(v, v.amt)])),
       spots: Object.fromEntries(vessels.map((v) => [v.key, [v.spot.x, v.spot.y]])),
       // the height a held container is carried at (its middle), for aiming a drag
-      carry: Object.fromEntries(vessels.map((v) => [v.key, CT + LIFT + topZ(v) / 2])),
+      carry: Object.fromEntries(vessels.map((v) => [v.key, CT + HOVER + topZ(v) / 2])),
     }),
     // Each container's upper body (key), clear of the short ones in front, and the middle of its mouth (key + 'Mouth'), the lever and the sink.
     targets: () => {

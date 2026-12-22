@@ -14,6 +14,11 @@ const LEFT = -2,
   END = 20;
 const powers = Object.keys(PLACE_COLORS).map(Number).sort((a, b) => a - b);
 const heights = powers.filter((p) => p >= 0);
+// The view buttons: a wall height for each whole place, and the rail opened up to tenths and hundredths.
+const views = powers.filter((p) => p >= -2);
+const KNOB = 18; // the bead never grows past this many pixels, so it can't sit on its neighbours' marks
+// the smallest place a number uses: 3.47 is written in hundredths, 60 in ones
+const grain = (n) => [1, 0.1, 0.01].find((p) => Math.abs(n / p - Math.round(n / p)) < 1e-6) ?? 0.001;
 const format = (n) => Number(n.toFixed(3)).toString();
 const numerals = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 const print = (n) => numerals.format(n);
@@ -163,9 +168,9 @@ export function mount(ctx) {
       <svg viewBox="0 0 24 24"><path d="M9 4L3 10l6 6M4 10h10a6 6 0 0 1 6 6v3"/></svg>
     </button>
   </div>
-  <div id="heights" class="pin" role="group" aria-label="View wall height" hidden>
-    ${heights.map((p) => `<button type="button" data-power="${p}" aria-pressed="false"
-      style="--color:${PLACE_COLORS[p]}" aria-label="Show height ${print(10 ** p)}">${print(10 ** p)}</button>`).join('')}
+  <div id="heights" class="pin" role="group" aria-label="View" hidden>
+    ${views.map((p) => `<button type="button" data-power="${p}" aria-pressed="false"
+      style="--color:${PLACE_COLORS[p]}" aria-label="${p < 0 ? 'Open up the marks of' : 'Show height'} ${print(10 ** p)}">${print(10 ** p)}</button>`).join('')}
   </div>`,
     `#pform{position:relative;display:flex;align-items:center}
     #numberInput{width:6.8em;font-size:17px;padding-inline:3px}
@@ -196,10 +201,12 @@ export function mount(ctx) {
       #heights{gap:1px}
       #heights button{min-width:43px;font-size:12px;padding-inline:5px}
     }
+    @media(max-width:430px){
+      #heights:not([hidden]){display:grid;grid-template-columns:repeat(20,1fr);width:min(330px,96vw)}
+      #heights button{grid-column:span 4}
+      #heights button:nth-child(n+6){grid-column:span 5}
+    }
     @media(max-width:380px){
-      #heights{display:grid;grid-template-columns:repeat(12,1fr);width:min(320px,96vw)}
-      #heights button{grid-column:span 3}
-      #heights button:nth-child(n+5){grid-column:span 4}
       #numberInput{width:6.1em}
     }`,
   );
@@ -253,7 +260,8 @@ export function mount(ctx) {
   flag.renderOrder = 8;
   let value = 1,
     drag = null,
-    step = 1;
+    step = 1,
+    slim = 1; // how far the bead, the rail and the marks' feet are drawn in, close up
   function resetField() {
     input.value = format(value);
     input.removeAttribute('aria-invalid');
@@ -332,9 +340,10 @@ export function mount(ctx) {
         const n = Number((k * step).toFixed(3));
         const major = k % 10 === 0,
           half = k % 5 === 0;
-        const h = (major ? 21 : half ? 15 : 10) / px + 0.024;
-        const width = Math.min((major ? 2 : 1.4) / px, step * 0.14);
-        matrix.makeScale(width * UNIT, 0.009, h * UNIT);
+        const here = n === value; // the bead's own mark stands up past it, where it can be read
+        const h = here ? (R * slim * px + 13) / px : (major ? 21 : half ? 15 : 10) / px + 0.024 * slim;
+        const width = Math.min((here ? 2.6 : major ? 2 : 1.4) / px, step * 0.14);
+        matrix.makeScale(width * UNIT, 0.009 * slim, h * UNIT);
         matrix.setPosition(n * UNIT - marks.position.x, Y, Z);
         marks.setMatrixAt(marks.count++, matrix);
         printed.push(n);
@@ -344,7 +353,7 @@ export function mount(ctx) {
         label.material.depthTest = false;
         label.print(print(n), major ? '#30343d' : '#474950', major ? 15 : 13, n === 0 ? 'badge' : '', pixel);
         label.position.set(n * UNIT, Y, Z);
-        label.center.set(0.5, 1 + Math.max(8, R * px + 4) / label.height);
+        label.center.set(0.5, 1 + Math.max(8, R * slim * px + 4) / label.height);
         const p = ctx.screen(label.position);
         // A number cut in half can read as a different number.
         label.visible = p.x > label.width / 2 && p.x < innerWidth - label.width / 2;
@@ -362,9 +371,9 @@ export function mount(ctx) {
     if (!flag.visible) return;
     const place = value ? Math.floor(Math.log10(value)) : 0;
     const depth = new THREE.Vector4(...bead.position, 1).applyMatrix4(clip).w;
-    const radius = R / (depth * pixel);
+    const radius = (R * slim) / (depth * pixel);
     flag.print(print(value), placeInk(place), 17, radius < 5 ? 'locator' : 'flag', pixel, p.x);
-    const gap = radius < 5 ? -6 : radius + 4;
+    const gap = radius < 5 ? -6 : radius + 14;
     flag.position.copy(bead.position);
     flag.center.set(flag.tip / flag.width, -gap / flag.height);
     const bottom = p.y - gap, left = p.x - flag.tip;
@@ -419,6 +428,8 @@ export function mount(ctx) {
     const pixel = 2 / (innerHeight * ctx.camera.projectionMatrix.elements[5]);
     const depth = view.length();
     const pitch = UNIT / (depth * pixel);
+    const near = new THREE.Vector4(...bead.position, 1).applyMatrix4(clip).w;
+    slim = near > 0 ? Math.min(1, (KNOB * near * pixel) / R) : 1;
     // Unroll more of the same ruler for large numbers and distant views.
     // The wall stops at the limits of the rail. Never scale X or Z of the tool.
     const extension = clamp((9 - pitch) / 5, 0, 1) * innerWidth / pitch * 0.51;
@@ -434,7 +445,10 @@ export function mount(ctx) {
     const length = Math.max(0, right - start);
     rail.visible = hairline.visible = length > 0;
     rail.position.x = start + length / 2;
-    rail.scale.y = hairline.scale.x = length;
+    rail.scale.set(slim, length, slim);
+    hairline.scale.x = length;
+    bead.scale.set(0.54 * slim, slim, slim);
+    end.scale.setScalar(slim);
     hairline.position.copy(rail.position);
     graduate(visibleSpan(Y, Z, start, right, 1.12), pixel);
     prepareFlag(pixel);
@@ -456,10 +470,14 @@ export function mount(ctx) {
   }
   function find() {
     closeHeights();
-    const focal = innerHeight * ctx.camera.projectionMatrix.elements[5] / 2;
-    ctx.frame(bead.position, focal * UNIT / 70);
+    ctx.frame(bead.position, closeness(grain(value)));
   }
-  function showHeight(place, immediate = false) {
+  // How far off the eye is when one step of this place is a comfortable gap between marks.
+  function closeness(place) {
+    const focal = innerHeight * ctx.camera.projectionMatrix.elements[5] / 2;
+    return (focal * UNIT * place) / (place < 1 ? clamp(innerWidth / 22, 44, 70) : 70);
+  }
+  function openHeights(place) {
     if (!previousView) {
       const v = ctx.view();
       previousView = [ctx.eye().sub(v), v.length(), Math.atan2(v.z, Math.hypot(v.x, v.y)), { heading: Math.atan2(v.x, -v.y) }];
@@ -470,7 +488,19 @@ export function mount(ctx) {
     overview.title = 'Return to previous view';
     overview.setAttribute('aria-label', overview.title);
     for (const btn of menu.children) btn.setAttribute('aria-pressed', String(Number(btn.dataset.power) === place));
-
+  }
+  // Tenths and hundredths live between the marks on the rail, not up the wall: go in to the bead.
+  function showParts(place, immediate = false) {
+    openHeights(place);
+    const angle = Math.PI / 6;
+    const distance = closeness(10 ** place);
+    const view = new V3(0, -Math.cos(angle), Math.sin(angle)).multiplyScalar(distance);
+    preset = { place, view, eye: bead.position.clone().add(view) };
+    ctx.frame(bead.position, distance, angle, { immediate });
+  }
+  const showView = (place, immediate) => (place < 0 ? showParts : showHeight)(place, immediate);
+  function showHeight(place, immediate = false) {
+    openHeights(place);
     // Solve the two perspective projections together: frame the named
     // boundary above a reachable rail, with the orbit target on the floor.
     const angle = Math.PI / 8;
@@ -478,7 +508,9 @@ export function mount(ctx) {
     const f = ctx.camera.projectionMatrix.elements[5] / 2;
     const above = 0.5 - clamp(94 / innerHeight, 0.2, 0.33);
     const clearance = place === 0 ? 40 + innerHeight * 0.1 : 56;
-    const below = 0.5 - clamp((menu.offsetHeight + clearance) / innerHeight, 0.245, 0.43);
+    // On a phone the buttons take two rows: keep the rail and its numbers above them.
+    const cover = innerHeight - menu.getBoundingClientRect().top + 38;
+    const below = 0.5 - clamp(Math.max(menu.offsetHeight + clearance, cover) / innerHeight, 0.245, 0.43);
     const correction = below * (Y * c - Z * s) + f * (Y * s + Z * c);
     const depth = (10 ** place * UNIT * (above * s + f * c) - correction) / (above + below);
     const y = (depth * below + correction) / (f * s);
@@ -493,7 +525,7 @@ export function mount(ctx) {
     ctx.frame(target, distance, angle, { immediate });
   }
   on('resize', () => {
-    if (preset && !drag && ui.activeElement !== input) showHeight(preset.place, true);
+    if (preset && !drag && ui.activeElement !== input) showView(preset.place, true);
   });
   $('findBtn').onclick = find;
   overview.onclick = () => {
@@ -501,7 +533,7 @@ export function mount(ctx) {
     ctx.frame(...previousView);
     closeHeights();
   };
-  for (const button of menu.children) button.onclick = () => showHeight(Number(button.dataset.power));
+  for (const button of menu.children) button.onclick = () => showView(Number(button.dataset.power));
 
   // A partly typed number is a draft. Only Enter or the checkmark commits
   // it, so a view command (including Find bead) can never edit the model.
@@ -537,7 +569,7 @@ export function mount(ctx) {
     else if (e.key === 'ArrowRight') moveBead(value + step);
     else if (e.key === 'ArrowLeft') moveBead(value - step);
     else if (e.key === 'PageUp' || e.key === 'PageDown')
-      showHeight(clamp((preset?.place ?? 1) + (e.key === 'PageUp' ? 1 : -1), 0, heights.at(-1)));
+      showView(clamp((preset?.place ?? 1) + (e.key === 'PageUp' ? 1 : -1), views[0], views.at(-1)));
     else return;
     e.preventDefault();
   });
@@ -547,7 +579,7 @@ export function mount(ctx) {
   function pick(x, y) {
     const b = ctx.screen(bead.position);
     if (b.behind) return false;
-    const r = R * innerHeight * ctx.camera.projectionMatrix.elements[5] / (2 * ctx.eye().distanceTo(bead.position));
+    const r = R * slim * innerHeight * ctx.camera.projectionMatrix.elements[5] / (2 * ctx.eye().distanceTo(bead.position));
     return Math.hypot(x - b.x, y - b.y) <= Math.max(24, r + 5) ||
       !!(flagBox && x >= flagBox.left - 5 && x <= flagBox.right + 5 && y >= flagBox.top - 4 && y <= flagBox.bottom + 3);
   }
@@ -586,6 +618,7 @@ export function mount(ctx) {
     bounds: () => workArea,
     workArea,
     wall: true,
+    closest: 0.03, // near enough to part two thousandths
     cameraReach: 8 * 10 ** heights.at(-1) * UNIT,
     faceForward: true,
     roomPinch: true,

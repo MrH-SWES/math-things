@@ -10,7 +10,7 @@
 // Changing a maker starts the results over, because they belong to the old one.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { V3, buzz, phys, porcelain, aluminium, mesh, box, pointer, gestures, reduced, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, phys, porcelain, aluminium, mesh, box, pointer, gestures, reduced, RECORD_CSS, EYE, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
 
 const SEG = ['#DC143C', '#4169E1', '#4CBB17', '#FF9F0A', '#7B00FF', '#00A3A3', '#E8559B', '#8B6A58'];
 export const MARBLES = ['#DC143C', '#4169E1', '#4CBB17', '#FFC300'];
@@ -47,7 +47,7 @@ ${button('kind_bag', 'A bag of marbles', BAG, false)}
 ${button('pairBtn', 'Two at once', PAIR, false)}
 </div>
 <div class="tools" role="group" id="spinGroup" aria-label="Parts">
-${button('partsLess', 'Fewer parts', glyph('‹'))}<span class="cl-l" id="partsRead">4 parts</span>${button('partsMore', 'More parts', glyph('›'))}
+${button('partsLess', 'Fewer parts', glyph('‹'))}<span class="cl-l" id="partsRead"></span>${button('partsMore', 'More parts', glyph('›'))}
 </div>
 <div class="tools" role="group" id="bagGroup" aria-label="Marbles" hidden>
 ${[0, 1, 2, 3].map(bagRow).join('\n')}
@@ -393,7 +393,7 @@ ${button('clearBtn', 'Start over', CLEAR)}
     $('pairBtn').setAttribute('aria-pressed', String(two));
     $('spinGroup').hidden = kind !== 'spinner';
     $('bagGroup').hidden = kind !== 'bag';
-    $('partsRead').textContent = `${sections} parts`;
+    readout($('partsRead'), PIC.parts, sections, `${sections} parts`);
     $('partsLess').disabled = sections <= 2;
     $('partsMore').disabled = sections >= 8;
     const total = bag.reduce((a, b) => a + b, 0);

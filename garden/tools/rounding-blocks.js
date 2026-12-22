@@ -7,7 +7,7 @@
 // The teaching move (3.NBT.1, 4.NBT.3): rounding is "is it more than half of the next place up?" The
 // number waits on the mat as base-ten blocks, highest place on the left. Choose the place to round to
 // and the frame beside the mat is that place, empty: a glass rod, flat, cube, big rod or big flat, cut
-// into its ten sections, with a dashed line at the halfway point. Move the smaller blocks into it (the
+// into its ten sections, its broad face toward the child, with a bold band at the halfway point. Move the smaller blocks into it (the
 // blocks at or above the rounding place stay put and shake their heads). Larger blocks pack first and
 // each fills exactly its own share, so the frame shows how much of the next place the leftover makes,
 // and whether it passes halfway. The halfway line never says which way the number goes: the student
@@ -26,6 +26,8 @@ export const roundTo = (n, k) => {
     low = Math.floor(n / p) * p;
   return n - low >= p / 2 ? low + p : low;
 };
+// A rod or flat frame turns a quarter so its ten sections face the viewer; a cube's already do.
+export const turns = (R) => AXIS[tier(R).shape] !== 'x';
 // Where a block of place p starts inside a frame of place R when the frame already holds `cursor` ones:
 // the frame is ten of the place below it along its seam axis, each of those ten of the next, and so on.
 export function slotIn(R, p, cursor) {
@@ -68,8 +70,8 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
   const matOf = (p) => mats.get(p) ?? mats.set(p, enamel(tier(p).color)).get(p);
   const seamMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
-  const frameEdge = new THREE.LineBasicMaterial({ color: 0x6b6559 });
-  const halfMat = new THREE.LineDashedMaterial({ color: 0x53565b, dashSize: 0.3, gapSize: 0.2 });
+  const edgeMat = phys(0x8d897f, { roughness: 0.5, clearcoat: 0.3 });
+  const halfMat = matte(0x1d1d1f);
   const matMat = phys(0xf2f1ee, { roughness: 0.6, clearcoat: 0.2 });
 
   // ── A BLOCK ── a box of tier p's size, with its ten pieces of the next place down scored on it
@@ -122,7 +124,15 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
   const pieces = new THREE.Group();
   group.add(matGroup, frameGroup, pieces);
   const anim = tweens();
-  let frameAt = new V3(); // the frame's min corner
+  let frameAt = new V3(); // the frame's min corner on the mat, whichever way it is turned
+  const QUARTER = -Math.PI / 2;
+  // the frame's own axes (x across a section, y along it, z up) onto the mat, and its size there
+  const onMat = (at) => (turns(R) ? new V3(frameAt.x + at.y, frameAt.y + tier(R).dims.x - at.x, at.z) : new V3(frameAt.x + at.x, frameAt.y + at.y, at.z));
+  const labelSize = () => Math.max(...Object.values(tier(R).dims)) * 0.17; // the frame's name on the mat
+  const span = () => {
+    const d = tier(R).dims;
+    return turns(R) ? new V3(d.y, d.x, d.z) : new V3(d.x, d.y, d.z);
+  };
   let bb = new THREE.Box3(new V3(-1, -1, 0), new V3(1, 1, 1));
   let caption = null;
 
@@ -149,11 +159,6 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
     out.front = y;
     return out;
   }
-  function columnStart(p, H) {
-    let x = 0;
-    for (let q = highestOf(state.n); q > p; q--) x = H.colEnd[q];
-    return x;
-  }
 
   function rebuild() {
     R = Math.min(state.chosen, highestOf(state.n));
@@ -169,15 +174,15 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
     const H = homes();
     const deep = tier(highestOf(state.n)).dims.y;
     // the frame stands at the right-hand end of the mat, past the ones, where nothing taller hides it
-    const F = tier(R).dims;
-    frameAt = new V3(H.width + Math.max(0.6, F.x * 0.3), Math.min(0, deep - F.y), 0);
-    void columnStart;
+    // Its face is level with the front of the blocks that go into it.
+    const F = span();
+    frameAt = new V3(H.width + Math.max(0.6, tier(R).dims.x * 0.3), turns(R) ? H.colY[R - 1] : Math.min(0, deep - F.y), 0);
     drawFrame();
     // the mat under the blocks
     matGroup.clear();
     const w = frameAt.x + F.x + 0.9;
     const d = Math.max(deep, frameAt.y + F.y) + 0.6;
-    const front = H.front - 0.6;
+    const front = Math.min(H.front - 0.6, frameAt.y - labelSize() * 1.15);
     const m = mesh(box(w, d - front, 0.04, 0.02), matMat, false);
     m.position.set(w / 2 - 0.3, (d + front) / 2, -0.021);
     matGroup.add(m);
@@ -198,11 +203,37 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
     const { dims, shape } = tier(R);
     const a = AXIS[shape];
     frameGroup.position.copy(frameAt);
+    const inner = new THREE.Group(); // in the frame's own axes
+    if (turns(R)) {
+      inner.rotation.z = QUARTER;
+      inner.position.y = dims.x;
+    }
+    frameGroup.add(inner);
+    const big = Math.max(dims.x, dims.y, dims.z);
     const shell = new THREE.Mesh(new THREE.BoxGeometry(dims.x, dims.y, dims.z), glass);
     shell.position.set(dims.x / 2, dims.y / 2, dims.z / 2);
     shell.renderOrder = 5;
     shell.userData.pick = { frame: true };
-    frameGroup.add(shell, new THREE.LineSegments(new THREE.EdgesGeometry(shell.geometry).translate(dims.x / 2, dims.y / 2, dims.z / 2), frameEdge));
+    inner.add(shell);
+    const bar = (from, to, thick, mat) => {
+      const d = to.clone().sub(from);
+      const m = mesh(box(Math.abs(d.x) + thick, Math.abs(d.y) + thick, Math.abs(d.z) + thick, thick * 0.3, 1), mat, false);
+      m.position.copy(from).add(to).multiplyScalar(0.5);
+      inner.add(m);
+    };
+    const thin = big * 0.012;
+    for (const k of ['x', 'y', 'z']) {
+      const [u, v] = ['x', 'y', 'z'].filter((q) => q !== k);
+      for (const iu of [0, 1])
+        for (const iv of [0, 1]) {
+          const from = new V3();
+          from[u] = iu * dims[u];
+          from[v] = iv * dims[v];
+          const to = from.clone();
+          to[k] = dims[k];
+          bar(from, to, thin, edgeMat);
+        }
+    }
     // the ten sections of the next place down, scored on the glass
     const pts = [];
     const other = ['x', 'y', 'z'].filter((k) => k !== a);
@@ -224,9 +255,9 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
           pts.push(new V3(v.x, v.y, v.z));
         }
     }
-    frameGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x918d84, transparent: true, opacity: 0.6 })));
-    // the permanent halfway line, dashed, all the way round
-    const half = [];
+    inner.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x918d84, transparent: true, opacity: 0.6 })));
+    // the permanent halfway line: a bold band all the way round, standing a little proud of the glass
+    const bold = big * 0.028;
     const c = [
       [0, 0],
       [1, 0],
@@ -234,19 +265,17 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
       [0, 1],
       [0, 0],
     ];
-    for (let j = 0; j < 5; j++) {
-      const v = { [a]: dims[a] / 2 };
-      v[other[0]] = c[j][0] * dims[other[0]];
-      v[other[1]] = c[j][1] * dims[other[1]];
-      half.push(new V3(v.x, v.y, v.z));
-    }
-    const hl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(half), new THREE.LineDashedMaterial({ color: 0x2b2d31, dashSize: dims[a] / 40, gapSize: dims[a] / 70 }));
-    hl.computeLineDistances();
-    frameGroup.add(hl);
+    const corner = (j) => {
+      const v = new V3();
+      v[a] = dims[a] / 2;
+      for (const n of [0, 1]) v[other[n]] = c[j][n] ? dims[other[n]] + bold / 2 : -bold / 2;
+      return v;
+    };
+    for (let j = 0; j < 4; j++) bar(corner(j), corner(j + 1), bold, halfMat);
     // what the frame is: its value, printed on the mat in front of it
-    const size = Math.max(0.5, Math.max(dims.x, dims.y, dims.z) * 0.12);
+    const size = labelSize();
     caption = decal((10 ** R).toLocaleString('en-US'), '#6b6559', size * 2.4, size * 0.7, { weight: 800 });
-    caption.position.set(dims.x / 2, -size * 0.5, 0.003);
+    caption.position.set(span().x / 2, -size * 0.6, 0.003);
     frameGroup.add(caption);
   }
 
@@ -257,7 +286,7 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
     return inside.map((b) => {
       const at = slotIn(R, b.p, cursor);
       cursor += 10 ** b.p;
-      return [b, new V3(frameAt.x + at.x, frameAt.y + at.y, frameAt.z + at.z)];
+      return [b, onMat(at)];
     });
   }
   const held = () => blocks.filter((b) => b.inFrame).reduce((s, b) => s + 10 ** b.p, 0);
@@ -265,6 +294,7 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
     const packed = new Map(packFrame());
     for (const b of blocks) {
       const to = packed.get(b) ?? state.H.get(b);
+      b.model.rotation.z = packed.has(b) && turns(R) ? QUARTER : 0;
       if (animate) anim.add(b.model, to, 260);
       else b.model.position.copy(to);
     }
@@ -344,8 +374,7 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
   const ptr = pointer(ctx);
   const grabAt = (x, y) => ptr.pick(x, y, blocks.map((b) => b.model));
   const overFrame = (x, y) => {
-    const F = tier(R).dims;
-    const box3 = new THREE.Box3(frameAt.clone().addScalar(-0.3), frameAt.clone().add(new V3(F.x, F.y, F.z)).addScalar(0.3));
+    const box3 = new THREE.Box3(frameAt.clone().addScalar(-0.3), frameAt.clone().add(span()).addScalar(0.3));
     const r = ptr.ray(x, y);
     return r.intersectsBox(box3);
   };
@@ -423,10 +452,9 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
         const d = tier(b.p).dims;
         const k = (b.inFrame ? 'f' : 'm') + 10 ** b.p;
         seen[k] = (seen[k] ?? -1) + 1;
-        t[k + '_' + seen[k]] = b.model.position.clone().add(new V3(d.x / 2, d.y / 2, d.z));
+        t[k + '_' + seen[k]] = b.model.position.clone().add(new V3(d.x / 2, d.y / 2, d.z).applyAxisAngle(new V3(0, 0, 1), b.model.rotation.z));
       }
-      const F = tier(R).dims;
-      t.frame = frameAt.clone().add(new V3(F.x / 2, F.y / 2, F.z / 2));
+      t.frame = frameAt.clone().add(span().multiplyScalar(0.5));
       return t;
     },
     tick,

@@ -78,6 +78,20 @@ export async function load(id, { size = 1000, distance = 40 } = {}) {
     frame() {},
     unitsPerPixel: () => 0.01,
     sizeHandle() {},
+    screen(p) {
+      const v = p.clone().applyMatrix4(group.matrixWorld).project(camera);
+      return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height, behind: v.z > 1 };
+    },
+    nearest(objects, x, y, radius) {
+      let best;
+      group.updateMatrixWorld(true);
+      for (const o of objects) {
+        const v = o.getWorldPosition(new V3()).project(camera);
+        const d = Math.hypot(x - ((v.x + 1) / 2) * width, y - ((1 - v.y) / 2) * height);
+        if (d < radius) (best = o), (radius = d);
+      }
+      return best;
+    },
     controls(markup) {
       html = markup;
       return { getElementById: (i) => (els.has(i) ? els.get(i) : (els.set(i, new El(i, html)), els.get(i))), querySelectorAll: () => [] };

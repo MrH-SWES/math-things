@@ -32,7 +32,7 @@ await check('type 245, round to tens, drop: the ball rolls into 250, pushed by t
   t.settle();
   const s = t.save();
   assert.equal(s.result, 250);
-  assert.equal(s.note, 'Pushed forward by the breeze.');
+  assert.equal(s.breeze, true, 'halfway takes the breeze');
   near(s.x, 6, 1e-9, 'in the upper valley');
 });
 await check('a hundreds wave for 72 rolls on up to 100; a multiple is already resting', async () => {
@@ -45,11 +45,35 @@ await check('a hundreds wave for 72 rolls on up to 100; a multiple is already re
   t.press('pv2');
   t.api.setNumber('30');
   t.press('dropBtn');
-  assert.equal(t.save().note, 'Already resting in the valley.');
+  assert.deepEqual([t.save().result, t.save().breeze, t.save().x], [30, false, 0], 'a multiple lands in its own valley');
   t.api.setNumber('3.14');
   t.press('pv4');
   t.key(' ');
   t.settle();
   assert.equal(t.save().result, 3.1);
+});
+await check('the bead is carried along the track, its number changes, and letting go drops it', async () => {
+  const t = await load('rounding-waves');
+  assert.equal(t.save().n, 47, 'a bead is waiting');
+  const at = (x) => t.tg('ball').clone().setX(x);
+  t.drag('ball', at(1.8));
+  let s = t.save();
+  assert.deepEqual([s.n, s.result, s.phase], [43, 40, 'settled']);
+  assert.equal(t.el('num').value, '43');
+  t.drag('ball', at(3).setZ(3)); // out of the valley and over the peak
+  s = t.save();
+  assert.deepEqual([s.n, s.result, s.breeze], [45, 50, true]);
+  t.drag('ball', at(-40).setZ(3));
+  assert.equal(t.save().n, 35, 'no further than the track goes');
+  assert.equal(t.save().result, 40);
+  t.drag('ball', at(40).setZ(3));
+  assert.deepEqual([t.save().n, t.save().result], [54, 50]);
+});
+await check('nothing on the screen says in words what happened', async () => {
+  const t = await load('rounding-waves');
+  t.press('dropBtn');
+  t.settle();
+  const seen = (t.el('rec').innerHTML + t.html().replace(/<svg.*?<\/svg>/gs, '')).replace(/<div class="sr-only".*?<\/div>/gs, '').replace(/<[^>]*>/g, ' ');
+  assert.ok(!/[a-z]{2}/i.test(seen), seen);
 });
 done();

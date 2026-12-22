@@ -9,7 +9,7 @@
 // in two rows on a board, one bead of each pair above the other, the leftover beside them, with the
 // skip count over the columns (2, 4, 6 … +1) and the sentence 11 = 5 + 5 + 1.
 import * as THREE from 'three';
-import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, tweens, RECORD_CSS, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, tweens, RECORD_CSS, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
 
 export const PAIR_SLOTS = 10;
 const BEAD_R = 0.26;
@@ -32,7 +32,7 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="tools" role="group" aria-label="Beads">
 ${button('fewer', 'Fewer beads', glyph('‹'))}
-<span class="ps-l" id="countRead">11 beads</span>
+<span class="ps-l" id="countRead"></span>
 ${button('more', 'More beads', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Pairs">
@@ -41,7 +41,7 @@ ${button('resetBtn', 'Start over', CLEAR)}
 </div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.ps-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 4.6em; text-align: center; }`,
+    RECORD_CSS + `.ps-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 3.4em; text-align: center; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -167,7 +167,7 @@ ${button('resetBtn', 'Start over', CLEAR)}
       beads.push(b);
     }
     paint();
-    $('countRead').textContent = `${count} bead${count === 1 ? '' : 's'}`;
+    readout($('countRead'), PIC.bead, count, `${count} bead${count === 1 ? '' : 's'}`);
     $('fewer').disabled = count <= 1;
     $('more').disabled = count >= 20;
     live.textContent = `${count} beads in the dish.`;

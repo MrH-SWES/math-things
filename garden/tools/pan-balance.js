@@ -11,7 +11,7 @@
 // up to 14 pieces on a pan; the optional record reads only
 // the brass on each pan, so an object's mass is found by balancing it.
 //
-// The drawers become a tray in front of the balance. Drag a piece from the tray onto either pan. A tap
+// The drawers become a tray in front of the balance, with each brass piece's mass printed on the rail in front of it. Drag a piece from the tray onto either pan. A tap
 // puts a thing to weigh on the left pan and a brass mass on the right, as in the original. Drag a piece
 // from pan to pan, or back to the tray to put it away. Dropped anywhere else, it goes back where it was.
 import * as THREE from 'three';
@@ -378,17 +378,31 @@ export function mount(ctx) {
   const tray = mesh(new RoundedBoxGeometry(trayW, trayD, 0.22, 3, 0.08), trayMat);
   tray.position.set(0, TRAY_Y, 0.11);
   group.add(tray);
+  // A rail along the tray's front, tipped back like a shelf edge, prints each brass piece's mass in front of
+  // it. The stamp on the brass itself is true to size and too small to read from a seat.
+  const RAIL_Y = TRAY_Y - trayD / 2 - 0.1,
+    LEAN = 1.12;
+  const rail = mesh(new RoundedBoxGeometry(trayW, 0.46, 0.06, 2, 0.025), phys(0xfbfaf7, { roughness: 0.45 }));
+  rail.rotation.x = LEAN;
+  rail.position.set(0, RAIL_Y, 0.24);
+  group.add(rail);
   const stocks = [];
   const objRow = TRAY_Y + 0.4,
     massRow = TRAY_Y - 0.8;
   // things to weigh sit side by side at their real widths, evenly spaced across the tray
+  // (all but the water bottle: it is taller than the pans are high, and in the tray it hid the brass, so it
+  // waits at the back left, on the balance's own base)
   const objs = OBJECTS.map((o) => build({ kind: 'object', key: o.key }));
-  const gap = (trayW - 0.8 - objs.reduce((a, b) => a + b.w, 0)) / (objs.length - 1);
-  let ox = -trayW / 2 + 0.4;
+  const inTray = objs.filter((b, i) => OBJECTS[i].key !== 'bottle');
+  const gap = (trayW - 1.6 - inTray.reduce((a, b) => a + b.w, 0)) / (inTray.length - 1);
+  let ox = -trayW / 2 + 0.8;
   OBJECTS.forEach((o, i) => {
     const b = objs[i];
-    b.model.position.set(ox + b.w / 2, objRow, 0.22);
-    ox += b.w + gap;
+    if (o.key === 'bottle') b.model.position.set(-1.45, 0.3, 0.32);
+    else {
+      b.model.position.set(ox + b.w / 2, objRow, 0.22);
+      ox += b.w + gap;
+    }
     b.model.userData.stock = { kind: 'object', key: o.key };
     b.model.userData.h = b.h;
     group.add(b.model);
@@ -401,6 +415,10 @@ export function mount(ctx) {
     group.add(well);
     const b = build({ kind: 'mass', g });
     b.model.position.set(x, massRow, 0.235);
+    const print = decal(label(g), '#1D1D1F', 0.84, 0.42);
+    print.rotation.x = LEAN;
+    print.position.set(x, RAIL_Y - 0.036, 0.255);
+    group.add(print);
     b.model.userData.stock = { kind: 'mass', g };
     b.model.userData.h = b.h;
     group.add(b.model);
@@ -683,7 +701,7 @@ export function mount(ctx) {
     return true;
   }
 
-  const box = new THREE.Box3(new V3(-A - PW / 2 - 0.2, TRAY_Y - trayD / 2 - 0.1, 0), new V3(A + PW / 2 + 0.2, 1.0, PIVOT_Z + scaleR + 0.4));
+  const box = new THREE.Box3(new V3(-A - PW / 2 - 0.2, TRAY_Y - trayD / 2 - 0.4, 0), new V3(A + PW / 2 + 0.2, 1.0, PIVOT_Z + scaleR + 0.4));
   return {
     bounds: () => box,
     // Look at it from the front and a little above, the way it is read.

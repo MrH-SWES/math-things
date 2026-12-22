@@ -95,13 +95,13 @@ ${CHIPS.map((c, k) => `<button class="tool bin" id="bin${k}" data-k="${k}" aria-
   const knobMat = new THREE.MeshStandardMaterial({ color: 0x8e9197, metalness: 0.7, roughness: 0.4 });
   const chipMats = CHIPS.map(
     (c) =>
-      new THREE.MeshPhysicalMaterial({
+      // No shine: a glossy chip near the front of the board caught the light and lost its colour.
+      new THREE.MeshStandardMaterial({
         color: c.color,
-        roughness: 0.25,
-        clearcoat: 1,
-        clearcoatRoughness: 0.1,
+        roughness: 0.95,
+        envMapIntensity: 0.6,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.46,
         depthWrite: false,
       }),
   );

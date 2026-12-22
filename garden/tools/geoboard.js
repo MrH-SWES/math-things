@@ -12,13 +12,15 @@ import * as THREE from 'three';
 import { V3, buzz, refuse, phys, aluminium, mesh, box, decal, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph } from '../kit.js';
 
 export const N = 11; // pegs per side
-export const COLORS = ['#3A3D42', '#1F7A7A', '#7A3B6E', '#9A6A2F', '#5F6B2F', '#555B78'];
+// Bright rubber on a pale board, the brightest handed out first: charcoal on dark metal all but vanished
+// (Will's app audit, Dec 22).
+export const COLORS = ['#E5306B', '#0FA3A3', '#F0761D', '#7440C9', '#5B9A1E', '#2F3A56'];
 export const MAX_BANDS = 6;
 const PLATE = 0.12; // plate thickness; its top is z = 0
 const PEG_H = 0.36,
-  PEG_R = 0.07;
+  PEG_R = 0.1;
 const BAND_Z = 0.2,
-  BAND_R = 0.045;
+  BAND_R = 0.062;
 const MARGIN = 0.6;
 const LABEL_Z = PEG_H + 0.12; // the measures float just above the peg heads, so no peg hides them
 const BIN = { x: (N - 1) / 2, y: -1.55, w: 3.2, d: 1.1 };
@@ -98,15 +100,15 @@ ${button('clearBtn', 'Take all the bands off', CLEAR)}
 
   // ── THE BOARD ──
   const span = N - 1 + 2 * MARGIN;
-  const plateMat = phys(0xe4e6ea, { metalness: 0.55, roughness: 0.38, clearcoat: 0.3 });
+  const plateMat = phys(0xffffff, { roughness: 0.55, clearcoat: 0.25 });
   const plate = mesh(box(span, span, PLATE, 0.14), plateMat);
   plate.position.set((N - 1) / 2, (N - 1) / 2, -PLATE / 2);
   group.add(plate);
   const pegGeo = new THREE.CylinderGeometry(PEG_R, PEG_R, PEG_H, 18).rotateX(Math.PI / 2).translate(0, 0, PEG_H / 2);
-  const headGeo = new THREE.SphereGeometry(PEG_R * 1.9, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.55);
-  const pegMat = aluminium();
+  const headGeo = new THREE.SphereGeometry(PEG_R * 1.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.55);
+  const pegMat = phys(0x8d939c, { metalness: 0.6, roughness: 0.35 });
   const pegs = new THREE.InstancedMesh(pegGeo, pegMat, N * N);
-  const heads = new THREE.InstancedMesh(headGeo, phys(0xd9dbe0, { metalness: 0.8, roughness: 0.25 }), N * N);
+  const heads = new THREE.InstancedMesh(headGeo, phys(0x9aa0a9, { metalness: 0.6, roughness: 0.3 }), N * N);
   pegs.castShadow = heads.castShadow = true;
   const m4 = new THREE.Matrix4();
   for (let r = 0, k = 0; r < N; r++)

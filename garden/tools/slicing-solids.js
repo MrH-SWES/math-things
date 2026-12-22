@@ -97,15 +97,15 @@ ${KINDS.map((k) => button('kind_' + k, 'A ' + SOLIDS[k].name, ICON[k], k === 'bo
 </div>
 <div class="tools" role="group" aria-label="The cut">
 ${button('lower', 'Move the cut down', glyph('‹'))}
-<span class="sl-l" id="hRead">move</span>
+<span class="sl-l" id="hRead">50%</span>
 ${button('higher', 'Move the cut up', glyph('›'))}
 ${button('level', 'Tilt the cut toward level', glyph('‹'))}
-<span class="sl-l" id="tRead">level</span>
+<span class="sl-l" id="tRead">0°</span>
 ${button('upright', 'Tilt the cut toward upright', glyph('›'))}
 </div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.sl-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 4.2em; text-align: center; }`,
+    RECORD_CSS + `.sl-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 3em; text-align: center; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -236,7 +236,7 @@ ${button('upright', 'Tilt the cut toward upright', glyph('›'))}
     plate.geometry = H.length >= 3 ? new THREE.ExtrudeGeometry(flatShape, { depth: 0.06, bevelEnabled: false, curveSegments: 1 }) : new THREE.BufferGeometry();
     plate.visible = H.length >= 3;
     $('hRead').textContent = `${Math.round(h)}%`;
-    $('tRead').textContent = tilt === 0 ? 'level' : tilt === 90 ? 'upright' : `${tilt}°`;
+    $('tRead').textContent = `${tilt}°`;
     $('lower').disabled = h <= 0;
     $('higher').disabled = h >= 100;
     $('level').disabled = tilt <= 0;

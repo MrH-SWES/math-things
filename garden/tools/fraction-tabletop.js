@@ -8,8 +8,9 @@ import { DECIMAL_UNIT_COLORS, decimalEnamelBounds } from '../decimal-geometry.js
 // the cube, a hundredth is a stick broken from that slice, and a thousandth is
 // a small cube broken from that stick. Coordinates are local to group.
 //
-// Every cube carries its own card: fraction or decimal, and the size of its
-// pieces. Re-cutting is exact or refused: 1/2 becomes 3/6, but asked for
+// The picked cube carries a card: fraction or decimal, drawn and not named, and the
+// size of its pieces. Tap another cube and the card goes to it, so there is one set of
+// controls however many cubes are out. Re-cutting is exact or refused: 1/2 becomes 3/6, but asked for
 // fifths it wiggles "uh uh" and stays 1/2. The total appears only when every
 // cube is cut into the same size of piece, so a common denominator is
 // something students find (with fraction bars or a times table in the next
@@ -28,6 +29,11 @@ const CUBE = '<path d="M10 3.5l6 3v7l-6 3-6-3v-7z"/><path d="M4 6.5l6 3 6-3M10 9
 const icon = (extra) =>
   `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${CUBE}${extra}</svg>`;
 
+// How a cube is written: a part over a whole, or places after a point. Shapes, not words.
+const box = (x, y) => `<rect x="${x}" y="${y}" width="6.4" height="6.4" rx="1.6"/>`;
+const AS_FRACTION = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${box(8.8, 2.6)}<path d="M6 12h12"/>${box(8.8, 15)}</svg>`;
+const AS_DECIMAL = `<svg viewBox="0 0 30 24" width="30" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${box(3, 8.8)}<circle cx="13.4" cy="15" r="1.5" fill="currentColor" stroke="none"/>${box(17, 8.8)}</svg>`;
+
 const MARKUP = `<div class="strip">
 <div class="header-controls">
 <div class="pv-toggle-wrap" id="bundleBox" hidden>${BUNDLE_ICON}
@@ -45,17 +51,10 @@ const MARKUP = `<div class="strip">
 <div class="rec-expr" id="sumExpr"></div>
 <div class="rec-expr prod" id="prod" hidden></div>
 </div>
-<div class="tools steppers" role="group" aria-label="Pieces in the selected cube, and the view">
+<div class="tools steppers" role="group" aria-label="Pieces in the selected cube">
 <button class="tool" type="button" id="less" aria-label="Remove one piece">−</button>
 <button class="tool" type="button" id="more" aria-label="Add one piece">+</button>
 <button class="tool" type="button" id="clear" aria-label="Empty the selected cube">↺</button>
-<span class="sep" aria-hidden="true"></span>
-<button class="tool" type="button" id="tiltUp" title="Tilt to look down from higher" aria-label="Tilt to look down from higher"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M12 15V5M8 9l4-4 4 4"/></svg></button>
-<button class="tool" type="button" id="tiltDown" title="Tilt to look from lower, more from the front" aria-label="Tilt to look from lower, more from the front"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M12 9v10M8 15l4 4 4-4"/></svg></button>
-<button class="tool" type="button" id="turnLeft" title="Turn the table left" aria-label="Turn the table left"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 13a7 7 0 1 0 2.2-6.2"/><path d="M4 4v4.5h4.5"/></svg></button>
-<button class="tool" type="button" id="turnRight" title="Turn the table right" aria-label="Turn the table right"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5 13a7 7 0 1 1-2.2-6.2"/><path d="M20 4v4.5h-4.5"/></svg></button>
-<button class="tool" type="button" id="zoomIn" title="Move closer" aria-label="Move closer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/></svg></button>
-<button class="tool" type="button" id="zoomOut" title="Move farther away" aria-label="Move farther away"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5"/></svg></button>
 </div>
 <div id="labels"></div>
 <div class="sr-only" id="announce" aria-live="polite" role="status" aria-atomic="true"></div>`;
@@ -79,18 +78,18 @@ const CSS = `.record{flex-direction:column;gap:0;padding:2px 6px;border:1px soli
 .tag .alt{color:#86868b}
 .tag.sel{color:#1d1d1f;background:#fff;box-shadow:0 0 0 2px #1d1d1f1f,0 5px 14px #463f322a}
 #addCube:disabled{opacity:.3}
-.steppers .sep{width:1px;align-self:stretch;margin:4px 5px;background:#d1d1d6}
 .total.unlike{color:#c7c7cc}
 .card{position:absolute;left:0;top:0;transform:translate(-50%,10px);pointer-events:auto;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:5px;border-radius:14px;border:1px solid #fff9;background:#f9f9f8e8;box-shadow:0 2px 8px #463f321c;font:500 13px Lexend,system-ui,sans-serif;color:#1d1d1f}
 .card .seg{gap:2px;background:#e9e9ec;border-radius:10px;padding:2px}
-.card .seg-btn{flex:1;height:34px;min-width:0;font-size:13px;padding:0 10px;border-radius:8px}
+.card .seg-btn{flex:1;height:38px;min-width:52px;padding:0 10px;border-radius:8px;display:grid;place-items:center;color:#97979b}
+.card .seg-btn.active{color:#1d1d1f}
 .card .row{display:flex;gap:4px;align-items:center}
-.card select{flex:1;height:34px;min-width:0;font-size:13px}
-.card .drop{height:34px;min-width:34px;font-size:17px}
+.card select{flex:1;height:38px;min-width:0;font-size:17px;font-weight:700}
+.card .drop{height:38px;min-width:38px;font-size:17px}
 .card.sel{border-color:#fff;background:#fff;box-shadow:0 0 0 2px #1d1d1f1f,0 5px 14px #463f322a}
-.card.nope{animation:nope .5s}
+.card.nope,.tag.nope{animation:nope .5s}
 @keyframes nope{0%,100%{translate:0}14%{translate:-7px}28%{translate:6px}42%{translate:-5px}57%{translate:4px}71%{translate:-2px}}
-@media (prefers-reduced-motion:reduce){.card.nope{animation:none;box-shadow:0 0 0 2px #dc143c}}`;
+@media (prefers-reduced-motion:reduce){.card.nope,.tag.nope{animation:none;box-shadow:0 0 0 2px #dc143c}}`;
 
 const TRAY_D = 0.14,
   BAND = 0.9,
@@ -135,7 +134,7 @@ const NAMES = {
   100: 'Hundredths',
   1000: 'Thousandths',
 };
-const DEC_NAMES = { 10: 'Tenths (0.1)', 100: 'Hundredths (0.01)', 1000: 'Thousandths (0.001)' };
+const PIECE = { 10: '0.1', 100: '0.01', 1000: '0.001' }; // one piece, as a decimal
 const PIECES = (d) => NAMES[d].toLowerCase();
 const FONT = 'Lexend, system-ui, sans-serif';
 const places = (d) => Math.round(Math.log10(d));
@@ -296,10 +295,10 @@ export function mount(ctx) {
     s.tag.type = 'button';
     s.tag.className = 'tag';
     s.tag.addEventListener('click', () => choose(s));
-    // Each cube's own card: how it is written, and the size of its pieces.
+    // The cube's card: how it is written, and the size of its pieces.
     s.card = document.createElement('div');
     s.card.className = 'card';
-    s.card.innerHTML = `<div class="seg" role="group"><button type="button" class="seg-btn" data-m="fraction">Fraction</button><button type="button" class="seg-btn" data-m="decimal">Decimal</button></div><div class="row"><select></select><button type="button" class="drop">×</button></div>`;
+    s.card.innerHTML = `<div class="seg" role="group"><button type="button" class="seg-btn" data-m="fraction">${AS_FRACTION}</button><button type="button" class="seg-btn" data-m="decimal">${AS_DECIMAL}</button></div><div class="row"><select></select><button type="button" class="drop">×</button></div>`;
     s.card.addEventListener('pointerdown', () => choose(s));
     for (const b of s.card.querySelectorAll('[data-m]'))
       b.addEventListener('click', () => {
@@ -515,7 +514,7 @@ export function mount(ctx) {
   totalBtn.title = 'Tap to hide or show the total';
   totalBtn.addEventListener('click', () => {
     if (!alike()) {
-      // Uh uh: every cube wiggles, pointing at the size on its card.
+      // Uh uh: every cube wiggles, and so does the number over it.
       for (const s of stations) refuse(s);
       announce.textContent = 'The cubes have different sizes of pieces. Cut every cube into the same size to add.';
       return;
@@ -618,7 +617,7 @@ export function mount(ctx) {
     return t;
   }
 
-  // ── Each cube's card, and the strip ──
+  // ── The cards (only the picked cube's shows), and the strip ──
   const bundleInput = $('bundle'),
     bundleBox = $('bundleBox');
   function updateCard(s) {
@@ -629,7 +628,8 @@ export function mount(ctx) {
         ...(s.mode === 'fraction' ? FRACTIONS : DECIMALS).map((d) => {
           const option = document.createElement('option');
           option.value = String(d);
-          option.textContent = s.mode === 'decimal' ? DEC_NAMES[d] : NAMES[d];
+          option.textContent = s.mode === 'decimal' ? PIECE[d] : `1/${d}`;
+          option.setAttribute('aria-label', NAMES[d]);
           return option;
         }),
       );
@@ -671,14 +671,16 @@ export function mount(ctx) {
     renderRecord();
     requestRender();
   }
-  // Uh uh: the cube wiggles and its card shakes; nothing changes.
+  // Uh uh: the cube wiggles, and its number and card shake; nothing changes.
   function refuse(s, words) {
     s.nope = performance.now();
-    s.card.classList.remove('nope');
-    void s.card.offsetWidth;
-    s.card.classList.add('nope');
+    for (const el of [s.card, s.tag]) {
+      el.classList.remove('nope');
+      void el.offsetWidth;
+      el.classList.add('nope');
+    }
     clearTimeout(s.nopeTimer);
-    s.nopeTimer = setTimeout(() => s.card.classList.remove('nope'), 700);
+    s.nopeTimer = setTimeout(() => [s.card, s.tag].forEach((el) => el.classList.remove('nope')), 700);
     updateCard(s);
     if (words) announce.textContent = words;
     requestRender();
@@ -810,22 +812,6 @@ export function mount(ctx) {
       if (performance.now() - pressed > 900) fn();
     });
   }
-  // ── The view, one finger at a time ──
-  // Projector touch boards miss two-finger gestures, so turning, tilting and
-  // zooming are buttons too. Each press is a small step; holding repeats.
-  function look(rise, turn, zoom) {
-    if (!ctx.frame || !ctx.view) return;
-    const v = ctx.view(),
-      target = ctx.eye().sub(v);
-    const elevation = clamp(Math.atan2(v.z, Math.hypot(v.x, v.y)) + rise, 0.12, 1.45);
-    ctx.frame(target, v.length() * zoom, elevation, { heading: Math.atan2(v.x, -v.y) + turn, immediate: true });
-  }
-  holdable($('tiltUp'), () => look(0.05, 0, 1));
-  holdable($('tiltDown'), () => look(-0.05, 0, 1));
-  holdable($('turnLeft'), () => look(0, -0.07, 1));
-  holdable($('turnRight'), () => look(0, 0.07, 1));
-  holdable($('zoomIn'), () => look(0, 0, 0.94));
-  holdable($('zoomOut'), () => look(0, 0, 1 / 0.94));
   holdable($('less'), () => step(chosen, -1));
   holdable($('more'), () => step(chosen, 1));
   $('clear').addEventListener('click', () => setValue(chosen, 0));
@@ -1001,7 +987,7 @@ export function mount(ctx) {
     bounds() {
       const last = stations[stations.length - 1];
       const cols = Math.min(stations.length, PER_ROW);
-      // In front of the trays: room for each cube's card.
+      // In front of the trays: room for the picked cube's card.
       return new THREE.Box3(
         new V3(FX0, last.oy + FY0 - 0.55, -TRAY_D),
         new V3((cols - 1) * PITCH_X + FX1, FY1, 1),
@@ -1018,7 +1004,7 @@ export function mount(ctx) {
         s.tag.style.left = p.x + 'px';
         s.tag.style.top = p.y + 'px';
         const c = ctx.screen(tagPoint.set(s.ox + 0.5, s.oy + FY0, 0));
-        s.card.hidden = c.behind || size < 80;
+        s.card.hidden = s !== chosen || c.behind || size < 44;
         s.card.style.left = c.x + 'px';
         s.card.style.top = c.y + 'px';
       }

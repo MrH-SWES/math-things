@@ -91,7 +91,7 @@ ${button('recordBtn', 'Show the number', EYE, false)}
 ${button('clearBtn', 'Clear the desk', CLEAR)}
 </div>
 </div>
-<div class="typer pv-typer"><label for="num" class="sr-only">Type a number</label><input id="num" inputmode="decimal" autocomplete="off" placeholder="Type a number" aria-label="Type a number and press Enter"></div>
+<div class="typer pv-typer"><label for="num" class="sr-only">Type a number</label><input id="num" inputmode="decimal" autocomplete="off" placeholder="" aria-label="Type a number and press Enter"></div>
 <div class="record kit off" id="record"><div class="rec" id="rec"></div></div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
     RECORD_CSS +

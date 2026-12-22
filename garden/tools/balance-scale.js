@@ -8,17 +8,18 @@
 // the original:
 //   Numbers   tiles of 1, 2, 5 and 10
 //   Money     coins and bills at their real size (1¢ to $20)
-//   x         the same tiles and x tiles; the teacher sets x with − and + (x stays hidden on the tiles)
-//   Fractions circle pieces from 1 to 1/12, in the Garden's fraction colours; totals add exactly
+//   x         the same tiles and x tiles; the teacher sets x with − and +. The button between them reads
+//             x = ? until it is tapped, so the value is there to be worked out
+//   Fractions bars from 1 to 1/12, every one cut from the same whole, in the Garden's fraction colours; a
+//             full row on a pan is as long as the whole bar; totals add exactly
 //   Decimals  a whole, tenths and hundredths in place-value colours (a cube, flats, rods)
 //   Mystery x a balanced equation is set on locked pans. Build a guess for x on the guess plate from
 //             1, 2, 5 and 10; x is worth the guess, so the beam levels only at the answer. Three levels.
 //
-// Tap a pan to make it the one pieces go to (it glows); tap a piece in the tray to put one on that pan,
-// or drag it to either pan. Tap a piece on a pan to take it off; drag it to the other pan. The eye shows
+// Drag a piece onto either pan. A tap on a piece in the tray sends one to the pan last used, and a tap on
+// a pan makes it that one (it bobs). Tap a piece on a pan to take it off; drag it to the other pan. The eye shows
 // each side's total and the comparison (7 < 10, ½ + ¼ = ¾ …).
 import * as THREE from 'three';
-import { DISK_RADIUS } from '../units.js';
 import { fractionColor } from '../math-things-fractions.js';
 import { DECIMAL_UNIT_COLORS } from '../decimal-geometry.js';
 import { V3, buzz, refuse, reduced, phys, enamel, steel, darkSteel, matte, mesh, box, lathe, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, NEW, glyph, button } from '../kit.js';
@@ -57,7 +58,7 @@ export const SETS = {
   equation: { name: 'x', pieces: [{ kind: 'x', key: 'x', label: 'x', q: null }, ...BLOCKS.map((v) => ({ kind: 'block', key: 'n' + v, label: String(v), q: Q(v) }))] },
   fractions: {
     name: 'Fractions',
-    pieces: [1, 2, 3, 4, 6, 8, 10, 12].map((d) => ({ kind: 'sector', key: 'f' + d, label: d === 1 ? '1' : '1/' + d, q: Q(1, d), d })),
+    pieces: [1, 2, 3, 4, 6, 8, 10, 12].map((d) => ({ kind: 'bar', key: 'f' + d, label: d === 1 ? '1' : '1/' + d, q: Q(1, d), d })),
   },
   decimals: {
     name: 'Decimals',
@@ -132,6 +133,8 @@ const TRAY_Y = -2.45;
 const ROW_D = 1.2; // one row of wells in the tray; eight kinds take two rows
 const TRAY_MAX_D = 2 * ROW_D + 0.3;
 const GREEN = 0x3ef2a4;
+const WHOLE = 1.44, // a whole fraction bar; the rest are cut from it
+  BAR_D = 0.27;
 
 export function mount(ctx) {
   const { group, on, requestRender } = ctx;
@@ -142,7 +145,7 @@ ${SET_ORDER.map((k, i) => button('set-' + k, SETS[k].name + (k === 'equation' ? 
 </div>
 <div class="tools" role="group" aria-label="Unknown" id="xTools" hidden>
 ${button('xDown', 'Make x one less', glyph('−'))}
-<span class="bs-x" id="xRead" aria-live="polite">x = 1</span>
+<button class="tool bs-x" id="xRead" aria-pressed="false" aria-label="Show what x is" title="Show what x is">x = ?</button>
 ${button('xUp', 'Make x one more', glyph('+'))}
 </div>
 <div class="tools" role="group" aria-label="Mystery x" id="myTools" hidden>
@@ -156,7 +159,7 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
 </div>
 <div class="record kit off" id="record"><div class="rec" id="rec"></div></div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.bs-x { align-self: center; font-weight: 800; font-size: 17px; min-width: 3.4em; text-align: center; color: #3a3d42; font-variant-numeric: tabular-nums; }`,
+    RECORD_CSS + `.tool.bs-x { width: auto; padding: 0 8px; font-weight: 800; font-size: 17px; min-width: 3.9em; text-align: center; color: #3a3d42; font-variant-numeric: tabular-nums; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -168,14 +171,13 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
   const trayMat = matte(0xe5e5ea),
     wellMat = matte(0xd1d1d6, 0.7);
   const padMat = new THREE.MeshBasicMaterial({ visible: false });
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0x007aff, transparent: true, opacity: 0.55, depthWrite: false });
   const lampMat = phys(0x9aa0a8, { metalness: 0.2, roughness: 0.3, emissive: 0x000000 });
   const tileMat = phys(0xfbfaf7, { roughness: 0.3, clearcoat: 0.9 });
   const xMat = enamel(0x1f2a44);
   const coinMats = new Map();
   const coinMat = (c) => coinMats.get(c) ?? coinMats.set(c, phys(c, { metalness: 0.85, roughness: 0.32 })).get(c);
-  const sectorMats = new Map();
-  const sectorMat = (d) => sectorMats.get(d) ?? sectorMats.set(d, enamel(fractionColor(d))).get(d);
+  const barMats = new Map();
+  const barMat = (d) => barMats.get(d) ?? barMats.set(d, enamel(fractionColor(d))).get(d);
   const decMats = new Map();
   const decMat = (s) => decMats.get(s) ?? decMats.set(s, enamel(DECIMAL_UNIT_COLORS[s])).get(s);
 
@@ -234,14 +236,11 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
     const hook = mesh(new THREE.TorusGeometry(0.07, 0.015, 8, 20).rotateX(Math.PI / 2), dark, false);
     hook.position.z = HANG - 0.07;
     g.add(hook);
-    const glow = mesh(new THREE.RingGeometry(PAN_R + 0.06, PAN_R + 0.14, 64), glowMat, false);
-    glow.position.z = 0.01;
-    g.add(glow);
     const pile = new THREE.Group();
     pile.position.z = 0.03;
     g.add(pile);
     group.add(g);
-    pans[side] = { group: g, dish, glow, pile, list: [] };
+    pans[side] = { group: g, dish, pile, list: [] };
   }
 
   // ── THE TRAY ── one well per kind of piece in the current set, a sample in each; a guess plate for Mystery x
@@ -282,21 +281,16 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
       const c2 = c1.clone();
       c2.position.set(w / 2 - 0.16, -d / 2 + 0.1, h + 0.002);
       g.add(b, t, c1, c2);
-    } else if (def.kind === 'sector') {
-      const r = DISK_RADIUS / 2; // a whole is 9 cm across, half a Fraction Pieces circle
-      (w = d = 2 * r), (h = 0.07);
-      const span = (Math.PI * 2) / def.d - (def.d > 1 ? 0.03 : 0);
-      const s = mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, false, 0, span).rotateX(Math.PI / 2), sectorMat(def.d));
-      s.position.z = h / 2;
-      g.add(s);
-      g.userData.span = span;
-      const t = decal(def.d === 1 ? '1' : '1/' + def.d, '#1D1D1F', 0.32, 0.18, { weight: 800 });
-      const mid = def.d === 1 ? 0 : span / 2;
-      // the cylinder's theta starts on +z before the turn, which lands on −y after rotateX
-      const rr = def.d === 1 ? 0 : r * 0.62;
-      // CylinderGeometry's theta runs from +z toward +x; after rotateX(π/2) +z becomes −y
-      t.position.set(Math.sin(mid) * rr, -Math.cos(mid) * rr, h + 0.002);
-      g.add(t);
+    } else if (def.kind === 'bar') {
+      (w = WHOLE / def.d), (d = BAR_D), (h = 0.12);
+      const b = mesh(box(w - 0.014, d - 0.014, h, Math.min(0.025, w * 0.2)), barMat(def.d));
+      b.position.z = h / 2;
+      g.add(b);
+      if (w > 0.2) {
+        const t = decal(def.d === 1 ? '1' : '1/' + def.d, '#1D1D1F', Math.min(0.36, w * 0.92), 0.2, { weight: 800 });
+        t.position.z = h + 0.002;
+        g.add(t);
+      }
     } else {
       // decimals lie flat: a whole cube, a tenth flat, a hundredth rod
       const dims = { one: [1, 1, 1], tenth: [1, 1, 0.1], hundredth: [1, 0.1, 0.1] }[def.size];
@@ -314,7 +308,7 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
   };
 
   // ── STATE ──
-  const state = { set: 'numbers', active: 'L', record: false, x: 1, level: 1, puzzle: null, locked: false, solved: false };
+  const state = { set: 'numbers', active: 'L', record: false, x: 2 + Math.floor(Math.random() * 8), xShown: false, level: 1, puzzle: null, locked: false, solved: false };
   let seq = 0;
   function makeItem(key) {
     const def = defOf(key);
@@ -328,30 +322,22 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
   const total = (list) => list.reduce((s, it) => add(s, value(it)), Q(0));
   const guessTotal = () => guess.list.reduce((s, it) => s + it.def.q.n, 0);
 
-  // Lay a pan's pieces out: sectors go round the circle; everything else fills rows, then the next layer.
+  // Lay a pan's pieces out in rows, then the next layer. A row of fraction bars is exactly a whole long, end
+  // to end with no gaps, so a full row lines up with the whole bar.
   function layout(list, square = PAN_R * 1.42) {
     let z = 0,
-      angle = 0,
       layerH = 0;
-    if (list.length && list.every((it) => it.def.kind === 'sector')) {
-      for (const it of list) {
-        const span = it.model.userData.span + (it.def.d > 1 ? 0.03 : 0);
-        if (angle + span > Math.PI * 2 + 1e-6) (angle = 0), (z += layerH + 0.005), (layerH = 0);
-        it.model.position.set(0, 0, z);
-        it.model.rotation.z = angle;
-        angle += span;
-        layerH = Math.max(layerH, it.model.userData.size.h);
-      }
-      return;
-    }
+    const bars = list.length && list.every((it) => it.def.kind === 'bar');
+    const deep = square;
+    if (bars) square = WHOLE;
     let x = -square / 2,
-      y = square / 2,
+      y = deep / 2,
       rowD = 0;
     for (const it of list) {
       const { w, d, h } = it.model.userData.size;
-      const gap = 0.03;
-      if (x + w > square / 2 + 1e-6 && x > -square / 2) (x = -square / 2), (y -= rowD + gap), (rowD = 0);
-      if (y - d < -square / 2 - 1e-6 && y < square / 2) (x = -square / 2), (y = square / 2), (z += layerH + 0.004), (layerH = 0), (rowD = 0);
+      const gap = bars ? 0 : 0.03;
+      if (x + w > square / 2 + 1e-6 && x > -square / 2) (x = -square / 2), (y -= rowD + 0.03), (rowD = 0);
+      if (y - d < -deep / 2 - 1e-6 && y < deep / 2) (x = -square / 2), (y = deep / 2), (z += layerH + 0.004), (layerH = 0), (rowD = 0);
       it.model.rotation.z = 0;
       it.model.position.set(x + w / 2, y - d / 2, z);
       x += w + gap;
@@ -373,7 +359,6 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
       miny = Infinity,
       maxy = -Infinity;
     for (const it of list) {
-      if (it.def.kind === 'sector') return;
       const { w, d } = it.model.userData.size;
       minx = Math.min(minx, it.model.position.x - w / 2);
       maxx = Math.max(maxx, it.model.position.x + w / 2);
@@ -450,7 +435,7 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
       tray.add(well);
       const m = model(def);
       const s = m.userData.size;
-      // centre the piece on its well (a fraction piece's origin is its circle's centre)
+      // centre the piece on its well 
       m.updateMatrixWorld(true);
       const bb = new THREE.Box3().setFromObject(m);
       const off = bb.getCenter(new V3());
@@ -521,8 +506,6 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
 
   function setActive(side) {
     state.active = side;
-    pans.L.glow.visible = side === 'L' && !state.locked;
-    pans.R.glow.visible = side === 'R' && !state.locked;
     requestRender();
   }
 
@@ -531,7 +514,7 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
     const L = total(pans.L.list),
       R = total(pans.R.list);
     const all = [...pans.L.list, ...pans.R.list];
-    const exact = all.length > 0 && all.every((it) => it.def.kind === 'sector' || it.def.kind === 'dec');
+    const exact = all.length > 0 && all.every((it) => it.def.kind === 'bar' || it.def.kind === 'dec');
     const balanced = pans.L.list.length > 0 && pans.R.list.length > 0 && cmp(L, R) === 0;
     return { L, R, balanced, tilt: (tiltDeg(state.set, L, R, balanced, exact) * Math.PI) / 180 };
   }
@@ -554,7 +537,10 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
     state.solved = solvedNow;
     lampMat.color.set(r.balanced ? GREEN : 0x9aa0a8);
     lampMat.emissive.set(r.balanced ? 0x1a8a5a : 0x000000);
-    $('xRead').textContent = 'x = ' + state.x;
+    $('xRead').textContent = 'x = ' + (state.xShown ? state.x : '?');
+    $('xRead').setAttribute('aria-pressed', String(state.xShown));
+    $('xRead').setAttribute('aria-label', state.xShown ? `x is ${state.x}. Cover it` : 'Show what x is');
+    $('xRead').title = state.xShown ? 'Cover what x is' : 'Show what x is';
     $('level').setAttribute('aria-label', `Level ${state.level} of 3`);
     $('level').title = `Level ${state.level} of 3`;
     $('level').innerHTML = glyph(String(state.level));
@@ -579,6 +565,7 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
 
   // ── BUTTONS ──
   SET_ORDER.forEach((k) => ($('set-' + k).onclick = () => chooseSet(k)));
+  $('xRead').onclick = () => ((state.xShown = !state.xShown), buzz(4), changed());
   $('xDown').onclick = () => ((state.x = Math.max(1, state.x - 1)), changed());
   $('xUp').onclick = () => ((state.x = Math.min(20, state.x + 1)), changed());
   $('level').onclick = () => {
@@ -650,7 +637,11 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
     hover: (e) => !!grabAt(e.clientX, e.clientY),
     tap: (p) => {
       if (p.stock) tapStock(p.stock);
-      else if (p.pan) setActive(p.pan), changed(false);
+      else if (p.pan) {
+        setActive(p.pan);
+        if (!state.locked && !reduced()) omega += p.pan === 'L' ? -0.5 : 0.5; // it bobs: pieces go here now
+        changed(false);
+      }
       else if (p.item) {
         const s = sideOf(p.item);
         if (s === 'G' || !state.locked) takeOff(p.item), buzz(4), changed();
@@ -744,6 +735,7 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
         balanced: r.balanced,
         tilt: r.tilt,
         x: state.x,
+        xShown: state.xShown,
         record: state.record,
         puzzle: state.puzzle && { eq: state.puzzle.eq, x: state.puzzle.x, level: state.level },
         guess: guess.list.map((i) => i.key),
@@ -760,10 +752,6 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
         t['pan' + side] = new V3(c.x + PAN_R * 0.75, 0, c.z + 0.05);
         pans[side].list.forEach((it, i) => {
           const p = it.model.getWorldPosition(new V3()).applyMatrix4(inv);
-          if (it.def.kind === 'sector') {
-            const mid = it.model.rotation.z + it.model.userData.span / 2;
-            p.add(new V3(Math.sin(mid) * 0.3, -Math.cos(mid) * 0.3, 0));
-          }
           t[side + i] = p.setZ(p.z + it.model.userData.size.h);
         });
       }

@@ -9,7 +9,7 @@
 // step is worth (1, 2, 5 or 10) and how many columns there are (2 to 6). The picture view stacks one
 // stamped picture per step, and a half picture for half of one. The eye writes each column's count.
 import * as THREE from 'three';
-import { V3, buzz, refuse, phys, aluminium, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, aluminium, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
 
 export const SCALES = [1, 2, 5, 10],
   STEPS = 10;
@@ -63,12 +63,12 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="tools" role="group" aria-label="Scale">
 ${button('scaleLess', 'Each step worth less', glyph('‹'))}
-<span class="gb-l" id="scaleRead">step = 2</span>
+<span class="gb-l" id="scaleRead"></span>
 ${button('scaleMore', 'Each step worth more', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Columns">
 ${button('colsLess', 'Fewer columns', glyph('‹'))}
-<span class="gb-l" id="colsRead">4 columns</span>
+<span class="gb-l" id="colsRead"></span>
 ${button('colsMore', 'More columns', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="View">
@@ -78,7 +78,7 @@ ${button('clearBtn', 'Empty every column', CLEAR)}
 </div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.gb-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 5.4em; text-align: center; }`,
+    RECORD_CSS + `.gb-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 3.6em; text-align: center; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -143,10 +143,12 @@ ${button('clearBtn', 'Empty every column', CLEAR)}
       plate.add(s);
       frameG.add(plate);
     }
-    // the key: one step (or one picture) equals the scale
-    const key = decal(picture ? `one picture = ${scale}` : `one step = ${scale}`, '#1D1D1F', 2.8, 0.42, { weight: 800 });
-    key.position.set(W() / 2 - 0.2, -BASE_D / 2 - 0.4, 0.01);
-    frameG.add(key);
+    // the key: a piece one step tall (or one picture), then what it is worth
+    const key = decal(`= ${scale}`, '#1D1D1F', 1.2, 0.46, { weight: 800 });
+    key.position.set(W() / 2 + 0.3, -BASE_D / 2 - 0.42, 0.01);
+    const one = picture ? stamp(0, 0.2, false, 0.04) : mesh(box(BAR * 0.8, STEP * 0.8, 0.05, 0.05), phys(CATS[0].color, { roughness: 0.3, clearcoat: 0.8 }), false);
+    one.position.set(W() / 2 - 0.62, -BASE_D / 2 - 0.42, 0.02);
+    frameG.add(key, one);
     ctx.syncBounds?.(bounds());
   }
   const stampGeo = new Map();
@@ -211,8 +213,8 @@ ${button('clearBtn', 'Empty every column', CLEAR)}
         t.position.set(colX(i), BOARD_Y - 0.75, top + 0.35);
         recG.add(t);
       }
-    $('scaleRead').textContent = `${picture ? 'picture' : 'step'} = ${scale}`;
-    $('colsRead').textContent = `${n} columns`;
+    readout($('scaleRead'), picture ? PICT : PIC.step, '= ' + scale, `Each ${picture ? 'picture' : 'step'} is worth ${scale}`);
+    readout($('colsRead'), PIC.columns, n, `${n} columns`);
     $('scaleLess').disabled = scale === SCALES[0];
     $('scaleMore').disabled = scale === SCALES.at(-1);
     $('colsLess').disabled = n <= 2;

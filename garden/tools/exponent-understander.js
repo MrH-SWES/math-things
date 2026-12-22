@@ -1,5 +1,12 @@
 import { INSET as GAP } from '../units.js';
+import { refuse } from '../kit.js';
 // Adapted from apps/exponent-understander/index.html @ d93c4eb. Coordinates are local to group.
+//
+// Two beads to pull (Will asked for them; his app audit, Dec 22, found them missing). The one on the number
+// line is the exponent, 0 to 12: pull it along and a new factor joins both sets of cubes. The one beside the
+// front cubes is the base, 1 to 10: pull it toward you. The view backs off with the bead as it moves, a little
+// at a time, and never jumps when a cube forms. Each equation stands by its own cubes, with a real raised
+// exponent: 3⁴ over the ones behind the line, 3 × 4 beside the ones in front.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -31,12 +38,14 @@ export function mount(ctx) {
 </div>
 <div class="record" id="record"><div class="rec-expr" id="recExpr">
 <input class="f" id="baseInput" type="text" inputmode="numeric" pattern="[0-9]*" value="3" aria-label="Base, 1 through 10" autocomplete="off" spellcheck="false">
-<span class="op power-mark" aria-hidden="true">^</span>
 <input class="f" id="powerInput" type="text" inputmode="numeric" pattern="[0-9]*" value="3" aria-label="Exponent, 0 through 12" autocomplete="off" spellcheck="false">
 </div></div>
-<div id="equations" hidden><div id="expoLine" class="equation"><span id="expoEq"></span></div><div id="multLine" class="equation"><span id="multEq"></span></div></div>
+<div id="expoLine" class="pin equation" hidden></div><div id="multLine" class="pin equation" hidden></div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    ``,
+    `.equation { padding: 4px 14px; border: 1px solid #fff9; border-radius: 16px; background: #f9f9f8e6; box-shadow: 0 2px 6px #463f3210, 0 10px 27px #463f320c; pointer-events: none;
+  font: 800 clamp(21px, 2.3vw, 38px)/1.3 Lexend, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #1d1d1f; white-space: nowrap; }
+.equation.expanded { font-size: clamp(15px, 1.5vw, 25px); }
+.equation sup { font-size: 0.62em; line-height: 0; vertical-align: 0.62em; margin-left: 0.04em; }`,
   );
   const V3 = THREE.Vector3;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -354,13 +363,11 @@ export function mount(ctx) {
       n = state.power;
     const expandedExp = n === 0 ? '1' : Array(n).fill(b).join(' × ');
     const expandedMult = n === 0 ? '0' : Array(n).fill(b).join(' + ');
-    $('expoEq').textContent = state.expand
-      ? expandedExp + ' = ' + comma(b ** n)
-      : b + ' ^ ' + n + ' = ' + comma(b ** n);
-    $('multEq').textContent = state.expand ? expandedMult + ' = ' + comma(b * n) : b + ' × ' + n + ' = ' + comma(b * n);
+    $('expoLine').innerHTML = `${state.expand ? expandedExp : `${b}<sup>${n}</sup>`} = ${comma(b ** n)}`;
+    $('multLine').innerHTML = `${state.expand ? expandedMult : `${b} × ${n}`} = ${comma(b * n)}`;
     $('expoLine').classList.toggle('expanded', state.expand);
     $('multLine').classList.toggle('expanded', state.expand);
-    $('equations').hidden = !state.reveal;
+    $('expoLine').hidden = $('multLine').hidden = !state.reveal;
     $('recBtn').classList.toggle('active', state.reveal);
     $('recBtn').setAttribute('aria-pressed', String(state.reveal));
     $('sepBtn').classList.toggle('active', state.expand);
@@ -388,14 +395,56 @@ export function mount(ctx) {
       el.style.width = Math.max(34, px * (String(el.value).length * 0.67 + 0.22)) + 'px';
     }
   }
-  function sceneBounds() {
-    const d = dimsOf(state.base, state.power);
-    const nearY = -state.base - 4;
-    const track = Math.min(60, Math.max(20, Math.ceil(Math.max(d[0], state.power) / 10) * 10 + 10));
+  function boundsOf(base, power) {
+    const d = dimsOf(base, power);
+    const nearY = -base - 4;
+    const track = Math.min(60, Math.max(20, Math.ceil(Math.max(d[0], power) / 10) * 10 + 10));
     return new THREE.Box3(
-      new V3(-1.45, nearY - 1, -TRAY_D),
-      new V3(Math.max(d[0], state.power, track) + 0.4, farOffset + d[1] + 0.3, Math.max(d[2], 3) + 0.4),
+      new V3(-1.45, nearY - 1.5, -TRAY_D),
+      new V3(Math.max(d[0], power, track) + 0.4, farOffset + d[1] + 0.3, Math.max(d[2], 3) + 0.4),
     );
+  }
+  // Between two whole numbers the scene's size is between theirs, so the view follows the bead and not the cubes.
+  function sceneBounds() {
+    const { base, power } = pull;
+    const lo = boundsOf(Math.floor(base), Math.floor(power)),
+      hi = boundsOf(Math.ceil(base), Math.ceil(power));
+    const t = Math.max(base - Math.floor(base), power - Math.floor(power));
+    if (t) lo.min.lerp(hi.min, t), lo.max.lerp(hi.max, t);
+    return lo;
+  }
+
+  // ── THE BEADS ── where each one is, in its own numbers; it rests on the whole number it stands for
+  const pull = { base: state.base, power: state.power };
+  const BEAD_R = 0.3;
+  const beadGeo = new THREE.SphereGeometry(BEAD_R, 32, 20),
+    beadMat = new THREE.MeshPhysicalMaterial({ color: 0xd9dade, metalness: 0.7, roughness: 0.26, clearcoat: 0.6 }),
+    gripMat = new THREE.MeshStandardMaterial({ color: 0x6b6e75, metalness: 0.6, roughness: 0.4 });
+  const beads = {};
+  for (const axis of ['power', 'base']) {
+    const g = new THREE.Group();
+    const ball = new THREE.Mesh(beadGeo, beadMat);
+    ball.castShadow = true;
+    g.add(ball);
+    for (const off of [-0.09, 0, 0.09]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(Math.sqrt(BEAD_R * BEAD_R - off * off) + 0.001, 0.012, 8, 40), gripMat);
+      if (axis === 'power') (ring.rotation.y = Math.PI / 2), (ring.position.x = off);
+      else (ring.rotation.x = Math.PI / 2), (ring.position.y = off);
+      g.add(ring);
+    }
+    g.userData.axis = axis;
+    group.add(g);
+    beads[axis] = g;
+  }
+  const BASE_X = -0.75; // the base bead's own short rail, beside the front cubes
+  const baseRail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 12).translate(0, -0.5, 0), metalMat);
+  baseRail.position.set(BASE_X, -4, 0.06);
+  baseRail.castShadow = true;
+  group.add(baseRail);
+  const beadAt = (axis, v) => (axis === 'power' ? new V3(v, -LANE, BEAD_R) : new V3(BASE_X, -4 - v, BEAD_R));
+  function placeBeads() {
+    for (const axis of ['power', 'base']) beads[axis].position.copy(beadAt(axis, pull[axis]));
+    baseRail.scale.y = pull.base + 0.6;
   }
   const surfaces = [];
   function renderMath() {
@@ -431,7 +480,86 @@ export function mount(ctx) {
   function setNumbers(b, n) {
     state.base = clamp(Math.round(Number(b) || 1), 1, 10);
     state.power = clamp(Math.round(Number(n) || 0), 0, 12);
+    if (!drag) Object.assign(pull, { base: state.base, power: state.power });
+    placeBeads();
     renderMath();
+  }
+
+  // ── PULLING ── the bead moves with the finger at the pace it had when it was picked up, because the view is
+  // backing away under it all the while
+  let drag = null;
+  const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const beadNear = (x, y) => ctx.nearest(Object.values(beads), x, y, 30);
+  ctx.on('pointerdown', (e) => {
+    if (drag) return;
+    const bead = beadNear(e.clientX, e.clientY);
+    if (!bead) return;
+    const axis = bead.userData.axis,
+      a = ctx.screen(beadAt(axis, 0)),
+      b = ctx.screen(beadAt(axis, 1));
+    let ux = b.x - a.x,
+      uy = b.y - a.y;
+    const long = Math.hypot(ux, uy) || 1,
+      px = clamp(long, 40, 90); // a whole number is never less than a fingertip's travel
+    drag = { axis, id: e.pointerId, x: e.clientX, y: e.clientY, from: pull[axis], ux: ux / long / px, uy: uy / long / px };
+    ui.activeElement?.blur?.();
+  });
+  ctx.on('pointermove', (e) => {
+    if (!drag) {
+      if (e.pointerType === 'mouse' && ctx.canvas) ctx.canvas.style.cursor = beadNear(e.clientX, e.clientY) ? 'grab' : '';
+      return;
+    }
+    if (e.pointerId !== drag.id) return;
+    const [lo, hi] = drag.axis === 'power' ? [0, 12] : [1, 10];
+    const v = clamp(drag.from + (e.clientX - drag.x) * drag.ux + (e.clientY - drag.y) * drag.uy, lo, hi);
+    pull[drag.axis] = still() ? Math.round(v) : v;
+    placeBeads();
+    const whole = Math.round(v);
+    if (whole !== state[drag.axis]) {
+      try {
+        if (!still()) navigator.vibrate?.(4);
+      } catch (_) {}
+      drag.axis === 'power' ? setNumbers(state.base, whole) : setNumbers(whole, state.power);
+    } else requestRender();
+  });
+  const letGo = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    if (still()) Object.assign(pull, { base: state.base, power: state.power });
+    placeBeads();
+    requestRender();
+  };
+  ctx.on('pointerup', letGo);
+  ctx.on('pointercancel', letGo);
+  ctx.on('keydown', (e) => {
+    const d = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
+    if (!d || e.target?.tagName === 'INPUT') return;
+    e.preventDefault();
+    const b = state.base + d[0],
+      n = state.power + d[1];
+    if (b < 1 || b > 10 || n < 0 || n > 12) return refuse(ctx, beads[d[0] ? 'base' : 'power']);
+    setNumbers(b, n);
+  });
+
+  // ── EACH EQUATION BY ITS OWN CUBES ──
+  function placePins() {
+    if (!state.reveal) return;
+    const d = dimsOf(state.base, state.power);
+    const put = (el, p, dx, dy, ax, ay) => {
+      const s = ctx.screen(p),
+        w = el.offsetWidth,
+        h = el.offsetHeight;
+      const x = clamp(s.x + dx - ax * w, 8, Math.max(8, innerWidth - w - 8)),
+        y = clamp(s.y + dy - ay * h, 118, Math.max(118, innerHeight - h - 8));
+      el.style.transform = 'none';
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      return { x, y, w, h };
+    };
+    const over = put($('expoLine'), far.position.clone().add(new V3(d[0] / 2, d[1], d[2])), 0, -12, 0.5, 1);
+    const beside = put($('multLine'), near.position.clone().add(new V3(state.power, state.base / 2, 0.5)), 18, 0, 0, 0.5);
+    // far off, with a huge power, the two would meet
+    if (beside.y < over.y + over.h + 6 && beside.x < over.x + over.w && over.x < beside.x + beside.w) $('multLine').style.top = over.y + over.h + 6 + 'px';
   }
   for (const [field, low, high] of [
     [baseInput, 1, 10],
@@ -473,16 +601,45 @@ export function mount(ctx) {
   };
   $('resetBtn').onclick = () => setNumbers(3, 3);
   buildHub();
+  placeBeads();
   renderMath();
 
   return {
     bounds: sceneBounds,
     surfaces,
-    includes: (ray) => surfaces.some((surface) => ray.intersectsBox(surface)),
+    // The whole footprint is the tool's: a tap between the two sets of cubes used to fall through and open the
+    // room's menu. The air over it stays the room's, however tall a power stands.
+    includes: (ray, x, y) => {
+      const b = sceneBounds();
+      b.max.z = 0.12;
+      return ray.intersectsBox(b) || surfaces.some((surface) => ray.intersectsBox(surface)) || (x !== undefined && !!beadNear(x, y));
+    },
+    directTap: (x, y) => !!beadNear(x, y),
+    prepare() {
+      for (const b of Object.values(beads)) ctx.sizeHandle(b, 2 * BEAD_R, 26);
+    },
     save: () => ({ ...state }),
-    project: updateLabelOrient,
-    tick(now) {
-      if (!activeAnimations.length) return false;
+    targets: () => ({ power: beads.power.position.clone(), base: beads.base.position.clone(), middle: new V3(3, -3, 0) }),
+    leave() {
+      drag = null;
+      if (ctx.canvas) ctx.canvas.style.cursor = '';
+    },
+    project() {
+      updateLabelOrient();
+      placePins();
+    },
+    tick(now, dt = 0.016) {
+      let settling = false;
+      if (!drag)
+        for (const axis of ['base', 'power']) {
+          const gap = state[axis] - pull[axis];
+          if (!gap) continue;
+          pull[axis] = Math.abs(gap) < 0.004 ? state[axis] : pull[axis] + gap * (1 - Math.exp(-Math.min(dt, 0.05) * 12));
+          placeBeads();
+          requestRender(); // the view settles with it
+          settling = true;
+        }
+      if (!activeAnimations.length) return settling;
       activeAnimations = activeAnimations.filter((a) => {
         const t = clamp((now - a.start) / 500, 0, 1);
         positionCubes(a.mesh, a.d, a.prior, a.axis, 1 - Math.pow(1 - t, 3));

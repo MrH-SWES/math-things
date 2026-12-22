@@ -275,8 +275,12 @@ export function createDocks(env) {
     else plate.color.setRGB(1.42, 1.45, 1.5);
     invalidate();
   }
+  // The ring steps aside for a wall you stand at (the Zooming Number Line): a plate in front of it is
+  // the first thing the eye meets, and nothing on the wall can be docked.
+  const aside = () => live().some((t) => t.out && t.api.wall);
+  const shown = () => state.on && !state.focused && !aside();
   function paint() {
-    root.visible = state.on && !state.focused;
+    root.visible = shown();
     if (!state.on) return;
     for (const k of SLOTS) {
       const g = state.pads.get(k);
@@ -330,7 +334,7 @@ export function createDocks(env) {
   const eligible = (t) => !!t.out && !t.animating && t.dockable !== false && !t.api.wall && !t.api.find;
   const available = (k) => state.on && SLOTS.includes(k) && !state.seats.has(k);
   function at(x, y) {
-    if (!state.on || state.focused) return undefined;
+    if (!shown()) return undefined;
     const point = atFloor(x, y, floor + LIFT);
     if (!point || point.distanceTo(camera.position) >= camera.far) return undefined;
     return SLOTS.find((k) => {
@@ -487,6 +491,7 @@ export function createDocks(env) {
 
   // Called every drawn frame. Cheap unless a seated tool's size changed.
   function sync() {
+    root.visible = shown();
     if (state.focused) return;
     toggle.setAttribute('aria-pressed', state.on);
     toggle.title = state.on ? 'Hide floor docks' : 'Show floor docks';
@@ -542,7 +547,7 @@ export function createDocks(env) {
   function setFocused(focused, returning) {
     if (returning) held.set(returning, returning.api.bounds().clone());
     state.focused = focused;
-    root.visible = state.on && !focused;
+    root.visible = shown();
     bar.inert = focused;
   }
   // What the standing view has to keep on screen at this dock: its pad and whatever sits on it.

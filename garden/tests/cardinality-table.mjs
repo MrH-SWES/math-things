@@ -7,7 +7,7 @@ await check('cardinality table: a floor tool in Number lines, held at the middle
   catalogued('cardinality-table', 'Cardinality Table', 'Number lines', 'pivot');
   const t = await load('cardinality-table');
   near(t.api.pivot().length(), 0, 1e-9, 'middle');
-  assert.deepEqual(t.save(), { seats: 10, guests: 0, total: 0, moving: false });
+  assert.deepEqual(t.save(), { seats: 10, guests: 0, total: 0, covered: true, moving: false });
   const p = seatAt(0, 4),
     q = seatAt(1, 4);
   assert.ok(p.y > 3 && Math.abs(p.x) < 1e-9, 'the first place is at the far side');
@@ -25,6 +25,21 @@ await check('each bead takes the next place; the total is the last number counte
   assert.equal(t.save().total, 3, 'an empty place seats the next bead');
   t.tap('seat0');
   assert.equal(t.save().total, 2, 'a bead takes the last one away');
+});
+await check('the total waits under a lid until someone taps it; clearing the table covers it again', async () => {
+  const t = await load('cardinality-table');
+  t.press('addGuest');
+  t.press('addGuest');
+  assert.equal(t.save().covered, true, 'two beads, and nothing says so');
+  t.tap('middle');
+  assert.equal(t.save().covered, false, 'a tap lifts the lid');
+  t.press('addGuest');
+  assert.equal(t.save().covered, false, 'left open, each count becomes the total');
+  t.tap('middle');
+  assert.equal(t.save().covered, true);
+  t.tap('middle');
+  t.press('resetGuests');
+  assert.equal(t.save().covered, true);
 });
 await check('places: 1 to 20, never fewer than the beads; reset clears; keys', async () => {
   const t = await load('cardinality-table');

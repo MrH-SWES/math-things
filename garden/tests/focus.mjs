@@ -199,7 +199,9 @@ async function run(width, height, touch) {
         assert.equal((await tool(id)).state.inFrame, 1);
         break;
       case 'rounding-waves':
-        assert.equal((await tool(id)).state.phase, 'none');
+        await drag(targets.ball, targets.peak);
+        await page.waitForFunction((id) => garden.inspect().tools.find((t) => t.id === id).state.phase === 'settled', id);
+        assert.equal((await tool(id)).state.result, 50);
         break;
       case 'line-up-the-ones':
         await hit(targets.s1);
@@ -255,7 +257,8 @@ async function run(width, height, touch) {
         assert.equal((await tool(id)).state.devices.length, 1);
         break;
       case 'color-sorter':
-        for (const c of ['red', 'blue', 'yellow', 'green']) {
+        // a bead can lie under another in a random mix, so go round the tubes a few times
+        for (const c of Array(5).fill(['red', 'blue', 'yellow', 'green']).flat()) {
           await drag((await tool(id)).targets.b0, (await tool(id)).targets['t_' + c]);
           if ((await tool(id)).state.sorted) break;
         }

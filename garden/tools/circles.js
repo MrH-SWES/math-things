@@ -9,7 +9,7 @@
 // 10 cm across the middle... 20 cm across. Drag the wheel along the track, or drag the wedges sideways;
 // tap either to go all the way and back. The eye writes C or A.
 import * as THREE from 'three';
-import { V3, buzz, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, reduced, RECORD_CSS, EYE, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, reduced, RECORD_CSS, EYE, button, glyph, FONT, readout, PIC } from '../kit.js';
 
 export const UNIT = 0.5;
 export const WEDGES = [4, 8, 16, 32];
@@ -32,23 +32,23 @@ ${button('mode_wedges', 'Cut it into wedges', CUT, false)}
 </div>
 <div class="tools" role="group" aria-label="Radius">
 ${button('rLess', 'Smaller circle', glyph('‹'))}
-<span class="ci-l" id="rRead">radius 2</span>
+<span class="ci-l" id="rRead"></span>
 ${button('rMore', 'Bigger circle', glyph('›'))}
 </div>
 <div class="tools" role="group" id="nGroup" aria-label="Wedges" hidden>
 ${button('nLess', 'Fewer wedges', glyph('‹'))}
-<span class="ci-l" id="nRead">8 wedges</span>
+<span class="ci-l" id="nRead"></span>
 ${button('nMore', 'More wedges', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Move">
 ${button('backBtn', 'Back toward the circle', glyph('‹'))}
-<span class="ci-l" id="tRead">a circle</span>
+<span class="ci-l" id="tRead"></span>
 ${button('fwdBtn', 'On toward the line', glyph('›'))}
 ${button('recordBtn', 'Show the record', EYE, false)}
 </div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.ci-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 4.8em; text-align: center; }`,
+    RECORD_CSS + `.ci-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 3.4em; text-align: center; } .ci-l .ci-way { width: 60px; height: 20px; } .ci-l .ci-way + b { display: none; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -213,8 +213,8 @@ ${button('recordBtn', 'Show the record', EYE, false)}
     $('mode_roll').setAttribute('aria-pressed', String(mode === 'roll'));
     $('mode_wedges').setAttribute('aria-pressed', String(mode === 'wedges'));
     $('nGroup').hidden = mode !== 'wedges';
-    $('rRead').textContent = `radius ${r}`;
-    $('nRead').textContent = `${n} wedges`;
+    readout($('rRead'), PIC.radius, r, `radius ${r}`);
+    readout($('nRead'), PIC.wedge, n, `${n} wedges`);
     $('rLess').disabled = r <= 1;
     $('rMore').disabled = r >= 5;
     $('nLess').disabled = n <= 4;
@@ -225,7 +225,8 @@ ${button('recordBtn', 'Show the record', EYE, false)}
   function pose() {
     if (parts.kind === 'roll') poseRoll();
     else poseWedges();
-    $('tRead').textContent = t === 0 ? 'a circle' : t === 1 ? (mode === 'roll' ? 'rolled out' : 'in a row') : 'moving';
+    // how far along it is, as a dot on its way from the circle to the line
+    readout($('tRead'), `<svg class="ci-way" viewBox="0 0 48 16" aria-hidden="true"><circle cx="6" cy="8" r="4.6"/><path d="M40 8h7M13 8h24" stroke-opacity="0.35"/><path d="M40 5v6M47 5v6"/><circle cx="${13 + 24 * t}" cy="8" r="2.6" fill="currentColor"/></svg>`, '', t === 0 ? 'a circle' : t === 1 ? (mode === 'roll' ? 'rolled out' : 'in a row') : 'moving');
     $('backBtn').disabled = t <= 0;
     $('fwdBtn').disabled = t >= 1;
     recTag.visible = record;

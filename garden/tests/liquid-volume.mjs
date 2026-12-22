@@ -131,22 +131,23 @@ async function load() {
   return { api, group, els, tap, drag, key, tg, settle, vibes, fire, fireAt, screen, press, save: () => structuredClone(api.save()) };
 }
 
-// Carry one container over another and hold it there until the pour is done, then let go.
-function pourInto(t, from, to) {
-  const { carry } = t.api.inspect();
+// Carry one container onto another, where the screen shows it, and let go: it pours there and goes home.
+function pourInto(t, from, to, { hold = false, up = 0 } = {}) {
   const A = t.screen(t.tg(from)),
-    o = t.tg(to + 'Mouth');
-  const B = t.screen(new V3(o.x, o.y, carry[from]));
+    B = t.screen(t.tg(to + 'Mouth').add(new V3(0, 0, up)));
   t.fire('pointerdown', { clientX: A.x, clientY: A.y });
   // carried across the counter, a moment over each spot: nothing spills on the way
-  const now = performance.now();
+  const now = performance.now(),
+    before = L(t)[from];
   for (let i = 1; i <= 8; i++) {
     t.fire('pointermove', { clientX: A.x + ((B.x - A.x) * i) / 8, clientY: A.y + ((B.y - A.y) * i) / 8 });
-    t.api.tick(now + i * 50, 0.05);
+    t.api.tick(now + i * 40, 0.05);
   }
-  // then held still over the mouth until it has poured
-  for (let i = 1; i <= 3; i++) t.api.tick(now + 800 + i * 300, 0.05);
+  assert.equal(L(t)[from], before, 'not a drop before it is let go or held there');
+  if (hold) for (let i = 1; i <= 3; i++) t.api.tick(now + 800 + i * 300, 0.05);
+  const held = L(t)[from];
   t.fire('pointerup', { clientX: B.x, clientY: B.y });
+  return held;
 }
 // Fill a container at the faucet: into the sink, tap the lever, back to the counter.
 function fill(t, key) {
@@ -234,7 +235,7 @@ await check('liquid volume: tap the lever to fill the liter in the sink; tap the
   t.tap('liter');
   assert.equal(t.save().sink, null);
   const [hx] = t.api.inspect().spots.liter;
-  near(hx, VESSELS[0].at[0] - 6.7, 1e-9, 'back on its spot');
+  near(hx, VESSELS[0].at[0] - 7.05, 1e-9, 'back on its spot');
   // the fish tank is too big for the sink
   t.tap('tank');
   assert.equal(t.save().sink, null);
@@ -290,18 +291,48 @@ await check('liquid volume: one liter into the bottle fills it; the bottle into 
   assert.equal(L(t).bottle, 0.7, 'what the mug cannot hold stays in the bottle');
 });
 
+await check('liquid volume: what is under the finger on the screen gets the water: on the mouth, on the glass, or a little above it', async () => {
+  for (const to of ['vase', 'jar', 'mug', 'tank', 'jug', 'bowl', 'bottle'])
+    for (const up of [-0.4, 0, 0.45]) {
+      const t = await load();
+      fill(t, 'liter');
+      pourInto(t, 'liter', to, { up });
+      const cap = t.api.inspect().caps[to];
+      near(L(t)[to], Math.min(1, cap), 1e-9, `let go ${up} from the mouth of the ${to}`);
+    }
+  const t = await load();
+  fill(t, 'liter');
+  assert.equal(pourInto(t, 'liter', 'vase', { hold: true }), 0, 'held still there, it pours before it is let go');
+  assert.equal(L(t).vase, 1);
+  const home = t.api.inspect().spots.liter;
+  near(home[0], VESSELS[0].at[0] - 7.05, 1e-9, 'and it stands back on its own spot');
+});
+
+await check('liquid volume: nothing stands behind anything else when you lean in', async () => {
+  const t = await load();
+  const el = t.api.focusElevation;
+  const { spots, heights } = t.api.inspect();
+  const boxes = VESSELS.map((v) => {
+    const w = v.kind === 'box' ? v.w / 2 : Math.max(v.r(0), v.r(0.5), v.r(1)),
+      d = v.kind === 'box' ? v.d / 2 : w,
+      [x, y] = spots[v.key],
+      top = heights[v.key] + (v.bottle ? 0.74 : 0);
+    // the glass itself: its front foot up to its front rim, as the screen stacks them
+    return { key: v.key, x0: x - w, x1: x + w, lo: (y - d) * Math.sin(el), hi: (y - d) * Math.sin(el) + top * Math.cos(el) };
+  });
+  for (const a of boxes) for (const b of boxes) if (a.key < b.key && a.x0 < b.x1 && b.x0 < a.x1) assert.ok(a.hi <= b.lo + 0.05 || b.hi <= a.lo + 0.05, `${a.key} covers ${b.key}`);
+});
+
 await check('liquid volume: held over the empty sink, a container pours down the drain', async () => {
   const t = await load();
   fill(t, 'jar');
-  const { carry } = t.api.inspect();
   const A = t.screen(t.tg('jar')),
-    s = t.tg('sink');
-  const B = t.screen(new V3(s.x, s.y, carry.jar));
+    B = t.screen(t.tg('sink'));
   t.fire('pointerdown', { clientX: A.x, clientY: A.y });
   t.fire('pointermove', { clientX: B.x, clientY: B.y });
   t.api.tick(performance.now(), 0.05);
   assert.equal(L(t).jar, 2, 'not yet: a moment over the sink first');
-  t.api.tick(performance.now() + 400, 0.05);
+  t.api.tick(performance.now() + 900, 0.05);
   assert.equal(L(t).jar, 0);
   t.fire('pointerup', { clientX: B.x, clientY: B.y });
   assert.equal(t.save().sink, 'jar', 'let go over the empty sink, it stands in the sink');
@@ -311,7 +342,7 @@ await check('liquid volume: let go on the counter, a container stays; on another
   const t = await load();
   const before = t.api.inspect().spots.mug;
   const A = t.screen(t.tg('mug'));
-  const want = new V3(before[0] - 0.1, before[1] - 0.35, t.api.inspect().carry.mug);
+  const want = new V3(before[0] + 0.05, before[1] - 0.25, t.api.inspect().carry.mug);
   const B = t.screen(want);
   t.fire('pointerdown', { clientX: A.x, clientY: A.y });
   t.fire('pointermove', { clientX: B.x, clientY: B.y });

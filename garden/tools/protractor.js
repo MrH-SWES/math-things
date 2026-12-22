@@ -4,14 +4,20 @@
 // The room's quarter turn stands it up, so +z faces the viewer. Angles are degrees,
 // counterclockwise from pointing right, as on a protractor; 0 is at the right end of the baseline.
 //
-// The protractor is bead metal: a band one sixth of its radius wide carrying one engraved scale, a bar
-// along the baseline, and a hub. It is five degree-widths thick; each arm is one degree wide and rests on its face. Arms of cube enamel turn about
-// its centre. Each arm is exactly one degree thick: an arm at mark d fills the degree from d to d + 1,
-// so the first arm, at 0, lies flush on the baseline, and the angle between two arms is the number of
-// one-degree slices from one to the other. The arms are black enamel, white enamel and brass. An arm reaches the arc; the ray switch carries every arm on
-// past it as a ray. There can be up to three arms. Where there are two or more, each angle between
-// neighbours is shaded, and the optional measure reads each part and the whole.
+// The protractor is bead metal, its scale printed dark on a white enamel inlay, with a bar along the
+// baseline and a hub. It is five degree-widths thick. Arms of cube enamel turn about its centre. Each arm
+// is exactly one degree thick: an arm at mark d fills the degree from d to d + 1, so the angle between two
+// arms is the number of one-degree slices from one to the other. An arm stops short of the numbers and
+// ends in a bead to pull; past the scale a small flag in its colour stands at its mark, and a hairline joins
+// the two, so the number it points to is never covered. The ray switch carries every arm on past the arc.
+//
+// It opens with an angle already on it, two arms with the space between them shaded, because one arm lying
+// along the baseline looked like part of the frame and nobody could tell what to do (Will, Oct 21; his app
+// audit, Dec 22). Pull a bead, or tap a number and the nearest arm swings to it. Arms come in black, brass
+// and then white, up to three; each angle between neighbours is shaded, and the optional measure reads
+// each part and the whole.
 import * as THREE from 'three';
+import { refuse } from '../kit.js';
 
 const V3 = THREE.Vector3;
 // Radius and centre match The Dial's face (radius 4, centred on the origin), so a protractor can stand
@@ -25,9 +31,15 @@ export const BOX = 4.6;
 export const RAY = 2.2; // a ray reaches this many radii
 export const MAX_ARMS = 3;
 export const LAST = 179; // an arm at 179 fills the last degree, 179 to 180
-// Arms in order: black enamel, white enamel, then brass (Will, Dec 19).
+// Black enamel, white enamel and brass (Will, Dec 19). They come out black, brass, then white: white was
+// hard to see as the second arm once the room had pale walls.
 export const ARM_COLOURS = [0x1d1d1f, 0xf5f5f7, 0xc9a24a];
-const ARM_NAMES = ['black', 'white', 'brass'];
+const ARM_NAMES = ['black', 'white', 'brass'],
+  ARM_ORDER = [0, 2, 1];
+const OPENS = [30, 80]; // the angle it opens with
+const ARM_END = R - BAND - 0.1, // an arm stops short of the numbers
+  BEAD_R = 0.25,
+  FLAG = 0.34; // and its flag stands this far out past the scale
 const ARM_Z = 0.004, // arms lie flush on the face, in front of the engraving
   ARM_DEPTH = ONE;
 const SHADE = 0x4169e1;
@@ -132,27 +144,34 @@ export function mount(ctx) {
       Y = (y) => (R - y) * PPU;
     const at = (d, r) => [X(r * Math.cos(rad(d))), Y(r * Math.sin(rad(d)))];
     g.clearRect(0, 0, cv.width, cv.height);
+    // the white inlay the scale is printed on
+    g.fillStyle = '#fbfaf7';
+    g.beginPath();
+    g.arc(X(0), Y(0), (R - 0.03) * PPU, Math.PI, 0);
+    g.arc(X(0), Y(0), (R - BAND + 0.03) * PPU, 0, Math.PI, true);
+    g.closePath();
+    g.fill();
     g.lineCap = 'round';
-    g.strokeStyle = 'rgba(38,40,46,0.82)';
+    g.strokeStyle = 'rgba(22,24,30,0.92)';
     for (let d = 0; d <= 180; d++) {
-      const len = d % 10 === 0 ? 0.42 : d % 5 === 0 ? 0.3 : 0.2; // of the band
+      const len = d % 10 === 0 ? 0.36 : d % 5 === 0 ? 0.28 : 0.18; // of the band
       const [x1, y1] = at(d, R - 0.02),
         [x2, y2] = at(d, R - len * BAND);
-      g.lineWidth = (d % 10 === 0 ? 0.022 : 0.012) * PPU;
+      g.lineWidth = (d % 10 === 0 ? 0.028 : 0.013) * PPU;
       g.beginPath();
       g.moveTo(x1, y1);
       g.lineTo(x2, y2);
       g.stroke();
     }
-    g.fillStyle = 'rgba(30,32,38,0.9)';
+    g.fillStyle = '#15171c';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     for (let d = 0; d <= 180; d += 10) {
-      const [x, y] = at(d, R - 0.72 * BAND);
+      const [x, y] = at(d, R - 0.67 * BAND);
       g.save();
       g.translate(x, y);
       g.rotate(rad(90 - d));
-      g.font = `800 ${0.34 * BAND * PPU}px Lexend, system-ui, sans-serif`;
+      g.font = `800 ${0.43 * BAND * PPU}px Lexend, system-ui, sans-serif`;
       g.fillText(String(d), 0, 0);
       g.restore();
     }
@@ -180,28 +199,37 @@ export function mount(ctx) {
   shades.renderOrder = 3;
   group.add(shades);
 
-  // ── ARMS ── a prism one degree wide, from the centre to the arc (or out to a ray's length)
-  function armGeometry(length) {
-    const s = new THREE.Shape();
-    s.moveTo(0, 0);
-    s.lineTo(length, 0);
-    s.lineTo(length * Math.cos(rad(1)), length * Math.sin(rad(1)));
-    s.lineTo(0, 0);
+  // ── ARMS ── a prism one degree wide from the centre to just short of the numbers, its bead, a hairline
+  // over the scale on the very mark, and its flag beyond (or, as a ray, all the way on)
+  function slice(from, to) {
+    const s = new THREE.Shape(),
+      c = Math.cos(rad(1)),
+      n = Math.sin(rad(1));
+    s.moveTo(from, 0);
+    s.lineTo(to, 0);
+    s.lineTo(to * c, to * n);
+    s.lineTo(from * c, from * n);
+    s.closePath();
     return new THREE.ExtrudeGeometry(s, { depth: ARM_DEPTH, bevelEnabled: false });
   }
-  const shortGeo = armGeometry(R),
-    longGeo = armGeometry(R * RAY);
+  const armGeo = slice(0, ARM_END),
+    flagGeo = slice(R + 0.02, R + FLAG),
+    rayGeo = slice(R + 0.02, R * RAY),
+    hairGeo = new THREE.BoxGeometry(R - ARM_END + 0.04, 0.014, 0.01).translate((R + ARM_END) / 2, 0.007, ARM_DEPTH / 2),
+    beadGeo = new THREE.SphereGeometry(BEAD_R, 32, 20).translate((ARM_END - BEAD_R * 0.6) * Math.cos(rad(0.5)), (ARM_END - BEAD_R * 0.6) * Math.sin(rad(0.5)), ARM_DEPTH / 2);
 
   // ── STATE ──
-  let arms = []; // { mark, colour, mesh }
+  let arms = []; // { mark, colour, mesh, tip, shown }
   let rays = false,
     recordOn = false,
     touched = false,
     lastArm = null,
+    swinging = false, // an arm is on its way to a mark that was tapped
     pulseFrom = performance.now();
 
   function addArmAt(mark, colour) {
-    const a = { mark, colour, mesh: mesh(rays ? longGeo : shortGeo, armMats[colour]) };
+    const a = { mark, colour, shown: mark, mesh: mesh(armGeo, armMats[colour]), tip: mesh(rays ? rayGeo : flagGeo, armMats[colour]) };
+    a.mesh.add(a.tip, mesh(hairGeo, armMats[colour], false), mesh(beadGeo, armMats[colour]));
     a.mesh.position.z = ARM_Z + colour * 0.002;
     group.add(a.mesh);
     arms.push(a);
@@ -222,7 +250,7 @@ export function mount(ctx) {
   function addArm() {
     if (arms.length >= MAX_ARMS) return null;
     const used = new Set(arms.map((a) => a.colour));
-    const colour = [0, 1, 2].find((c) => !used.has(c));
+    const colour = ARM_ORDER.find((c) => !used.has(c));
     lastArm = addArmAt(freeMark(), colour);
     buzz(6);
     changed();
@@ -231,7 +259,7 @@ export function mount(ctx) {
   function dropArm() {
     if (arms.length <= 1) return;
     // the newest colour goes first, so black stays to the end
-    const a = arms.reduce((m, o) => (o.colour > m.colour ? o : m));
+    const a = arms.reduce((m, o) => (ARM_ORDER.indexOf(o.colour) > ARM_ORDER.indexOf(m.colour) ? o : m));
     group.remove(a.mesh);
     arms = arms.filter((o) => o !== a);
     if (lastArm === a) lastArm = arms[arms.length - 1];
@@ -239,28 +267,31 @@ export function mount(ctx) {
   }
   function setRays(on) {
     rays = on;
-    for (const a of arms) a.mesh.geometry = rays ? longGeo : shortGeo;
+    for (const a of arms) a.tip.geometry = rays ? rayGeo : flagGeo;
     changed();
   }
   function reset() {
     for (const a of arms) group.remove(a.mesh);
     arms = [];
-    lastArm = addArmAt(0, 0);
     rays = false;
-    for (const a of arms) a.mesh.geometry = shortGeo;
+    OPENS.forEach((mark, i) => (lastArm = addArmAt(mark, ARM_ORDER[i])));
     changed();
   }
 
   // ── DRAWING ──
   function show() {
-    for (const a of arms) a.mesh.rotation.z = rad(a.mark);
+    for (const a of arms) {
+      if (reduced() || !swinging) a.shown = a.mark;
+      a.mesh.rotation.z = rad(a.shown);
+    }
     const m = measure(arms.map((a) => a.mark));
+    const seen = arms.map((a) => a.shown).sort((x, y) => x - y);
     // shade each angle between neighbours, from the far edge of one arm to the near edge of the next
     const pos = [];
     for (let i = 1; i < m.sorted.length; i++) {
-      const from = m.sorted[i - 1] + 1,
-        to = m.sorted[i];
-      if (to <= from) continue;
+      const from = seen[i - 1] + 1,
+        to = seen[i];
+      if (to <= from + 0.01) continue;
       const geo = new THREE.RingGeometry(0.42, R - BAND, Math.max(4, Math.ceil((to - from) / 2)), 1, rad(from), rad(to - from));
       const p = geo.toNonIndexed().attributes.position.array;
       for (let k = 0; k < p.length; k++) pos.push(p[k]);
@@ -343,24 +374,53 @@ export function mount(ctx) {
     }
     return best;
   }
-  let drag = null;
+  // The mark under a point on the scale: the number it is on or beside, or else the degree itself.
+  function markAt(cx, cy) {
+    group.updateMatrixWorld(true);
+    const p = facePoint(cx, cy);
+    if (!p || p.y < -BASE) return null;
+    const r = Math.hypot(p.x, p.y);
+    if (r < R - BAND - 0.02 || r > R + FLAG) return null;
+    const a = Math.max(0, Math.min(180, (Math.atan2(p.y, p.x) * 180) / Math.PI));
+    const ten = Math.round(a / 10) * 10;
+    return Math.min(LAST, Math.abs(a - ten) <= 3 ? ten : Math.round(a));
+  }
+  // A tap on the scale swings the nearest arm there.
+  function swingTo(mark) {
+    if (arms.some((a) => a.mark === mark)) return refuse(ctx, arms.find((a) => a.mark === mark).mesh);
+    const arm = arms.reduce((m, a) => (Math.abs(a.mark - mark) < Math.abs(m.mark - mark) ? a : m));
+    arm.mark = mark;
+    lastArm = arm;
+    swinging = !reduced();
+    calm();
+    buzz(6);
+    changed();
+  }
+  function calm() {
+    touched = true;
+    armMats.forEach((m) => (m.emissiveIntensity = 0));
+  }
+  let drag = null,
+    tapped = null;
   on('pointerdown', (e) => {
     if (drag) return;
+    const mark = markAt(e.clientX, e.clientY);
+    tapped = mark === null ? null : { mark, id: e.pointerId, x: e.clientX, y: e.clientY };
     const arm = armAt(e.clientX, e.clientY);
     if (!arm) return;
     const p = facePoint(e.clientX, e.clientY);
     drag = { arm, id: e.pointerId, grab: angleOf(p) - arm.mark };
     lastArm = arm;
-    touched = true;
-    armMats.forEach((m) => (m.emissiveIntensity = 0));
+    calm();
     ui.activeElement?.blur?.();
   });
   on('pointermove', (e) => {
+    if (tapped && e.pointerId === tapped.id && Math.hypot(e.clientX - tapped.x, e.clientY - tapped.y) > 6) tapped = null;
     if (!drag) {
-      if (e.pointerType === 'mouse') canvas.style.cursor = armAt(e.clientX, e.clientY) ? 'grab' : '';
+      if (e.pointerType === 'mouse') canvas.style.cursor = armAt(e.clientX, e.clientY) ? 'grab' : markAt(e.clientX, e.clientY) !== null ? 'pointer' : '';
       return;
     }
-    if (e.pointerId !== drag.id) return;
+    if (e.pointerId !== drag.id || tapped) return;
     const p = facePoint(e.clientX, e.clientY);
     if (!p || Math.hypot(p.x, p.y) < 0.2) return;
     const mark = Math.max(0, Math.min(LAST, Math.round(angleOf(p) - drag.grab)));
@@ -373,8 +433,13 @@ export function mount(ctx) {
   const end = (e) => {
     if (drag && e.pointerId === drag.id) drag = null;
   };
-  on('pointerup', end);
-  on('pointercancel', end);
+  on('pointerup', (e) => {
+    const t = tapped;
+    tapped = null;
+    end(e);
+    if (t && t.id === e.pointerId && t.mark !== lastArm?.mark) swingTo(t.mark);
+  });
+  on('pointercancel', (e) => ((tapped = null), end(e)));
   on('pointerleave', () => {
     canvas.style.cursor = '';
   });
@@ -384,8 +449,7 @@ export function mount(ctx) {
     const turn = { ArrowUp: 1, ArrowLeft: 1, ArrowDown: -1, ArrowRight: -1 }[e.key];
     if (turn && lastArm) {
       lastArm.mark = Math.max(0, Math.min(LAST, lastArm.mark + turn * (e.shiftKey ? 10 : 1)));
-      touched = true;
-      armMats.forEach((m) => (m.emissiveIntensity = 0));
+      calm();
       changed();
     } else if (e.key === '+' || e.key === '=') addArm();
     else if (e.key === '-' || e.key === '_') dropArm();
@@ -397,7 +461,17 @@ export function mount(ctx) {
   reset();
 
   // Until an arm is first turned, the arms glow softly three times to say "turn me".
-  function tick(now) {
+  function tick(now, dt = 0.016) {
+    if (swinging) {
+      let far = 0;
+      for (const a of arms) {
+        a.shown += (a.mark - a.shown) * (1 - Math.exp(-Math.min(dt, 0.05) * 11));
+        far = Math.max(far, Math.abs(a.mark - a.shown));
+      }
+      if (far < 0.05) swinging = false;
+      show();
+      return swinging;
+    }
     if (touched || reduced()) return false;
     const t = (now - pulseFrom) / 2500;
     const k = t < 3 ? Math.sin(Math.PI * (t % 1)) ** 2 : 0;
@@ -413,7 +487,9 @@ export function mount(ctx) {
   const polar = (d, r) => new V3(r * Math.cos(rad(d)), r * Math.sin(rad(d)), ARM_Z + ARM_DEPTH);
   return {
     bounds: () => box,
-    directTap: (x, y) => !!armAt(x, y),
+    // The box matches The Dial's, half of it empty air. Leaning in frames the half circle itself.
+    focusParts: () => [new THREE.Box3(new V3(-R - 0.3, -BASE - 0.1, -THICK), new V3(R + 0.3, R + FLAG + 0.05, ONE + 0.3))],
+    directTap: (x, y) => !!armAt(x, y) || markAt(x, y) !== null,
     save: () => {
       const m = measure(arms.map((a) => a.mark));
       return {
@@ -427,6 +503,8 @@ export function mount(ctx) {
     targets: () => ({
       centre: new V3(0, 0, ARM_Z + ARM_DEPTH),
       ...Object.fromEntries(arms.map((a, i) => ['arm' + i, polar(a.mark + 0.5, 0.7 * R)])),
+      // the printed numbers themselves
+      ...Object.fromEntries(Array.from({ length: 19 }, (_, i) => ['n' + i * 10, polar(i * 10, R - 0.6 * BAND)])),
       // every 10° on the arc's inner band, so a test can steer a finger to an exact mark
       ...Object.fromEntries(Array.from({ length: 19 }, (_, i) => ['deg' + i * 10, polar(i * 10 + 0.5, 0.7 * R)])),
     }),

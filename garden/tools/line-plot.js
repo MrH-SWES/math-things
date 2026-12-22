@@ -11,7 +11,7 @@
 // the fulcrum out, the median and IQR or the mean and MAD.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { V3, buzz, refuse, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT, readout, PIC, frac } from '../kit.js';
 
 // Values are kept in eighths of a whole, so halves, fourths and eighths all share one scale.
 export const CUTS = [1, 2, 4, 8],
@@ -41,12 +41,12 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="tools" role="group" aria-label="Cuts in each whole">
 ${button('cutsLess', 'Fewer cuts in each whole', glyph('‹'))}
-<span class="lp-l" id="cutsRead">fourths</span>
+<span class="lp-l" id="cutsRead"></span>
 ${button('cutsMore', 'More cuts in each whole', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Wholes on the line">
 ${button('wholesLess', 'Shorter line', glyph('‹'))}
-<span class="lp-l" id="wholesRead">0 to 2</span>
+<span class="lp-l" id="wholesRead"></span>
 ${button('wholesMore', 'Longer line', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="View">
@@ -57,7 +57,7 @@ ${button('clearBtn', 'Take every mark off', CLEAR)}
 </div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.lp-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 4.4em; text-align: center; }`,
+    RECORD_CSS + `.lp-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 2.8em; text-align: center; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -122,8 +122,8 @@ ${button('clearBtn', 'Take every mark off', CLEAR)}
       pad.userData.pick = { k };
       lineG.add(pad);
     }
-    $('cutsRead').textContent = { 1: 'wholes', 2: 'halves', 4: 'fourths', 8: 'eighths' }[cuts];
-    $('wholesRead').textContent = `0 to ${wholes}`;
+    readout($('cutsRead'), '', cuts === 1 ? 1 : frac(1, cuts), { 1: 'wholes', 2: 'halves', 4: 'fourths', 8: 'eighths' }[cuts]);
+    readout($('wholesRead'), PIC.line, wholes, `0 to ${wholes}`);
     ctx.syncBounds?.(bounds());
   }
   const xTex = (() => {

@@ -51,8 +51,8 @@ const CSS = `.col { display: grid; justify-content: center; position: relative; 
 .chip[style*="color:#FFD700"], .chip[style*="color: rgb(255, 215, 0)"] { text-shadow: 0 0 1px #9E7C00, 0 0 1px #9E7C00; }
 .chip { position: fixed; z-index: 40; pointer-events: none; font-family: 'Lexend', system-ui, sans-serif; font-weight: 900; line-height: 1;
   padding: 0.08em 0.24em; border-radius: 0.24em; background: rgba(255,255,255,.88); box-shadow: 0 4px 14px rgba(0,0,0,.16); }
-.slate .col { background: none; padding: 0; }
-@media (max-width: 800px) { .col { font-size: 20px; } }`;
+.slate .col { background: none; padding: 0; font-size: inherit; }
+@media (max-width: 800px) { .col, .slate .col { font-size: 20px; } }`;
 
 export function mountMachine(ctx, kind) {
   const ADD = kind === 'add';

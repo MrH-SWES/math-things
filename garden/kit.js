@@ -42,6 +42,18 @@ export const box = (w, d, h, r = Math.min(w, d, h) * 0.12, seg = 3) => new Round
 // A lathe from [radius, height] pairs, standing on z = 0.
 export const lathe = (pts, seg = 48) => new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg).rotateX(Math.PI / 2);
 
+// A lid over an answer: a small porcelain cap with a question mark on it. A tap lifts it, and another tap
+// puts it back. Used wherever a number would otherwise do the child's thinking (Will's app audit, Dec 22).
+export function lid(r, pick) {
+  const g = new THREE.Group();
+  const cap = mesh(lathe([[0, 0], [r, 0], [r, 0.05], [r * 0.94, 0.1], [0, 0.12]], 64), porcelain());
+  const mark = decal('?', '#5d6067', r * 1.25, r * 1.25, { w: 128, h: 128, weight: 800, fill: 0.8 });
+  mark.position.z = 0.125;
+  g.add(cap, mark);
+  if (pick) g.traverse((o) => (o.userData.pick = pick));
+  return g;
+}
+
 // Printed text: one canvas per string, cached. Returns a texture with the text centred.
 const texCache = new Map();
 export function textTexture(text, color = '#1D1D1F', { w = 256, h = 128, weight = 800, bg = null, aniso = 4, fill = 0.72 } = {}) {
@@ -196,13 +208,45 @@ export function tweens() {
 // The usual record styling for a native tool: a frosted slate beside the tool.
 export const RECORD_CSS = `.tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .record.kit { padding: 4px 14px; border-radius: 16px; background: #f9f9f8db; border: 1px solid #fff9; box-shadow: 0 2px 6px #463f3210, 0 10px 27px #463f320c; backdrop-filter: blur(16px); }
-.record.kit .rec { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: clamp(18px, 2.4vw, 28px); color: #3a3d42; font-variant-numeric: tabular-nums; min-height: 1.3em; white-space: nowrap; }
+.record.kit .rec { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: clamp(18px, min(2.4vw, 4.2vh), 60px); color: #3a3d42; font-variant-numeric: tabular-nums; min-height: 1.3em; white-space: nowrap; }
 .record.kit .rec .ok { color: #1e9c63; }
+.read { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.read svg { width: 20px; height: 20px; flex: none; }
+.read b { font-weight: 800; font-size: 15px; min-width: 1.2em; text-align: left; }
+.fr { display: inline-flex; flex-direction: column; align-items: center; font: 800 12px/1.12 Lexend, system-ui, sans-serif; vertical-align: middle; }
+.fr i { font-style: normal; padding: 0 3px; }
+.fr i + i { border-top: 1.6px solid currentColor; }
 .tool .glyph { font-weight: 700; font-size: 18px; line-height: 1; font-family: Lexend, system-ui, sans-serif; }
 .tool .glyph.small { font-size: 14px; }`;
 export const EYE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.6-4.6 7-4.6S15 8 15 8s-2.6 4.6-7 4.6S1 8 1 8z"/><circle cx="8" cy="8" r="2.3"/></svg>';
 export const CLEAR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 6.2A5.6 5.6 0 1 1 2.4 9.6"/><path d="M2.2 2.6v3.8h3.8"/></svg>';
 export const NEW = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 6A5.6 5.6 0 1 0 13.6 9.6"/><path d="M13.8 2.4v3.8H10"/><path d="M8 5.6v4.8M5.6 8h4.8"/></svg>';
+// The figure between two steppers: a small picture of what is being counted, then how many. The words go to
+// a screen reader only (No Words, No Directions).
+const pic = (body) => `<svg viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
+export const PIC = {
+  colors: pic('<g stroke="none"><circle cx="5.4" cy="10" r="3.6" fill="#DC143C"/><circle cx="10.6" cy="10" r="3.6" fill="#4169E1"/><circle cx="8" cy="5.4" r="3.6" fill="#FFD700"/></g>'),
+  bead: pic('<circle cx="8" cy="8" r="5.4"/><path d="M5.4 7A3 3 0 0 1 8 5"/>'),
+  columns: pic('<path d="M1.6 14.2h12.8"/><path d="M3 14V8.6h2.4V14M6.8 14V4h2.4v10M10.6 14V6.8H13V14"/>'),
+  step: pic('<rect x="3" y="5" width="10" height="6" rx="1.4"/>'),
+  seat: pic('<circle cx="8" cy="8" r="5.4" stroke-dasharray="2.6 1.7"/>'),
+  radius: pic('<circle cx="8" cy="8" r="6"/><path d="M8 8h6"/><circle cx="8" cy="8" r="0.7" fill="currentColor"/>'),
+  wedge: pic('<circle cx="8" cy="8" r="6"/><path d="M8 8V2M8 8l5.2-3"/>'),
+  line: pic('<path d="M1 10h14M2 7v6M8 8.4v3.2M14 7v6"/>'),
+  hops: pic('<path d="M1 12h14M1.8 12a3.1 4.4 0 0 1 6.2 0 3.1 4.4 0 0 1 6.2 0"/>'),
+  cut: pic('<path d="M1 10h14M2 6v8M14 6v8M6 8v4M10 8v4"/>'),
+  wide: pic('<path d="M1.6 8h12.8M4.4 5.2 1.6 8l2.8 2.8M11.6 5.2 14.4 8l-2.8 2.8"/>'),
+  deep: pic('<path d="M3 13 13 3M3 9v4h4M9 3h4v4"/>'),
+  tall: pic('<path d="M8 1.6v12.8M5.2 4.4 8 1.6l2.8 2.8M5.2 11.6 8 14.4l2.8-2.8"/>'),
+  parts: pic('<circle cx="8" cy="8" r="6"/><path d="M8 2v12M2 8h12"/>'),
+};
+export const frac = (n, d) => `<span class="fr"><i>${n}</i><i>${d}</i></span>`;
+export function readout(el, picture, figure, label) {
+  el.classList.add('read');
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', label);
+  el.innerHTML = `${picture}<b>${figure}</b>`;
+}
 export const glyph = (s, small = false) => `<span class="glyph${small ? ' small' : ''}" aria-hidden="true">${s}</span>`;
 export const button = (id, label, inner, pressed) =>
   `<button class="tool" id="${id}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`} aria-label="${label}" title="${label}">${inner}</button>`;

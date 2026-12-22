@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { DISK_DEPTH, ONE_VOLUME } from '../units.js';
 import { fractionColor } from '../math-things-fractions.js';
-import { V3, buzz, refuse, phys, matte, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, matte, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT, readout, frac } from '../kit.js';
 
 export const DENS = [2, 3, 4, 5, 6, 8, 10, 12];
 export const MAX = 2;
@@ -41,12 +41,12 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="tools" role="group" aria-label="Across the top">
 ${button('aLess', 'Fewer cuts in each whole, across the top', glyph('‹'))}
-<span class="am-d" id="aRead">thirds</span>
+<span class="am-d" id="aRead"></span>
 ${button('aMore', 'More cuts in each whole, across the top', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="Down the side">
 ${button('bLess', 'Fewer cuts in each whole, down the side', glyph('‹'))}
-<span class="am-d" id="bRead">fourths</span>
+<span class="am-d" id="bRead"></span>
 ${button('bMore', 'More cuts in each whole, down the side', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="View">
@@ -56,7 +56,7 @@ ${button('clearBtn', 'Start over', CLEAR)}
 </div>
 <div class="record kit off" id="record"><div class="rec" id="rec"></div></div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.am-d { align-self: center; font: 700 14px ${FONT}; min-width: 5.2em; text-align: center; color: #3a3d42; }`,
+    RECORD_CSS + `.am-d { align-self: center; font: 700 14px ${FONT}; min-width: 2.2em; text-align: center; color: #3a3d42; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -197,8 +197,8 @@ ${button('clearBtn', 'Start over', CLEAR)}
     relabel(prodTag, line(f.a, f.b), '#1D1D1F', { weight: 800 });
     prodTag.position.set(L / 2, -L - 0.55, 0.02);
     for (const t of [tagA, tagB, prodTag]) t.visible = state.record;
-    $('aRead').textContent = NAMES[f.a.d];
-    $('bRead').textContent = NAMES[f.b.d];
+    readout($('aRead'), '', frac(1, f.a.d), NAMES[f.a.d]);
+    readout($('bRead'), '', frac(1, f.b.d), NAMES[f.b.d]);
     $('aLess').disabled = f.a.d === DENS[0];
     $('aMore').disabled = f.a.d === DENS[DENS.length - 1];
     $('bLess').disabled = f.b.d === DENS[0];

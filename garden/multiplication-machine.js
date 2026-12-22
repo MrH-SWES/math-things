@@ -52,8 +52,8 @@ const CSS = `.col { display: grid; justify-content: center; position: relative; 
 .chip[style*="color:#FFD700"], .chip[style*="color: rgb(255, 215, 0)"] { text-shadow: 0 0 1px #9E7C00, 0 0 1px #9E7C00; }
 .chip { position: fixed; z-index: 40; pointer-events: none; font-family: 'Lexend', system-ui, sans-serif; font-weight: 900; line-height: 1;
   padding: 0.08em 0.24em; border-radius: 0.24em; background: rgba(255,255,255,.88); box-shadow: 0 4px 14px rgba(0,0,0,.16); }
-.slate .col { background: none; padding: 0; }
-@media (max-width: 800px) { .col { font-size: 20px; } }`;
+.slate .col { background: none; padding: 0; font-size: inherit; }
+@media (max-width: 800px) { .col, .slate .col { font-size: 20px; } }`;
 
 // ── PLACE VALUE ── ones red, tens blue, hundreds gold, thousands green, ten-thousands orange
 const PLACE = [0xdc143c, 0x4169e1, 0xffd700, 0x4cbb17, 0xff7f00];
@@ -530,7 +530,11 @@ export function mountMultiplication(ctx) {
         text.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0.3);
         text.visible = false;
         board.add(text);
-        cellSlabs.push({ r, j, q: r + j, s, text, at: new V3((x0 + x1) / 2, (y0 + y1) / 2, 0) });
+        const ask = label('?', 2.9, '#a2a5ab');
+        ask.position.copy(text.position);
+        ask.visible = false;
+        board.add(ask);
+        cellSlabs.push({ r, j, q: r + j, s, text, ask, at: new V3((x0 + x1) / 2, (y0 + y1) / 2, 0) });
       }
     LY.boardTop = railTop[1] + 8.5;
     LY.boardLeft = Math.min(railLeft[0] - 2 - 4.5, cellsLeft);
@@ -562,6 +566,9 @@ export function mountMultiplication(ctx) {
     return new V3(o.x + o.w / 2, o.top - 5, 1.5);
   };
 
+  // The boxes whose numbers have been asked for
+  const asked = new Set();
+
   // ── LOOK: only what is due is open ──
   function lockLook() {
     const d = S.due;
@@ -571,7 +578,10 @@ export function mountMultiplication(ctx) {
       c.s.edges.material.color.set(due || done ? PLACE[c.q] : 0x5aa9e6);
       c.s.edges.material.opacity = due ? 1 : done ? 0.7 : 0.45;
       c.s.veilTo = due || done ? 0 : 0.45;
-      c.text.visible = done;
+      // A box's own answer waits behind a question mark until it is tapped for, and goes away with the eye.
+      const key = `${c.r},${c.j}`;
+      c.text.visible = done && showRec && asked.has(key);
+      c.ask.visible = done && showRec && !asked.has(key);
       c.due = due;
     }
     for (const L of lanes) {
@@ -743,6 +753,7 @@ export function mountMultiplication(ctx) {
   function start(a, b) {
     S = M.createProblem(a, b);
     hist = [];
+    asked.clear();
     $('na').value = a;
     $('nb').value = b;
     planLayout();
@@ -892,6 +903,15 @@ export function mountMultiplication(ctx) {
   const same = (a, b) => a && b && a.act === b.act && a.p === b.p && a.r === b.r && a.j === b.j;
   function tapCell(r, j) {
     const c = cellSlabs.find((c2) => c2.r === r && c2.j === j);
+    if (S.cells[r][j] && showRec) {
+      // a finished box: show what it comes to, or put the question mark back
+      const key = `${r},${j}`;
+      asked.has(key) ? asked.delete(key) : asked.add(key);
+      vibrate(5);
+      say(asked.has(key) ? `${M.cellValue(S, r, j)}.` : 'Covered.');
+      lockLook();
+      return requestRender();
+    }
     move({ act: 'cell', r, j }, c?.s);
   }
   function tapLane(q, part = 'w') {
@@ -959,6 +979,7 @@ export function mountMultiplication(ctx) {
     showRec = !showRec;
     $('eye').setAttribute('aria-pressed', String(showRec));
     drawRecord();
+    lockLook();
     requestRender();
   });
   bindColorToggle($('pv'));
@@ -1125,6 +1146,7 @@ export function mountMultiplication(ctx) {
       a: S.a,
       b: S.b,
       rec: showRec,
+      asked: [...asked].sort(),
       due: { ...S.due },
       phase: S.phase,
       bins: { w: S.W.slice(), p0: S.P[0].slice(), p1: S.P[1].slice(), a: S.A.slice() },

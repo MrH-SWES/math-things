@@ -7,7 +7,7 @@
 // middle of the table, where it becomes the total. Take a bead off and the total steps back. Add or take
 // away places to change how many the table holds.
 import * as THREE from 'three';
-import { V3, buzz, refuse, phys, mesh, decal, relabel, pointer, gestures, reduced, RECORD_CSS, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, lid, refuse, phys, mesh, decal, relabel, pointer, gestures, reduced, RECORD_CSS, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
 
 export const MIN_SEATS = 1,
   MAX_SEATS = 20;
@@ -26,18 +26,18 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="tools" role="group" aria-label="Beads">
 ${button('removeGuest', 'Take a bead away', glyph('−'))}
-<span class="ct-l">beads</span>
+<span class="ct-l read" role="img" aria-label="Beads">${PIC.bead}</span>
 ${button('addGuest', 'Add a bead', glyph('+'))}
 </div>
 <div class="tools" role="group" aria-label="Places">
 ${button('removeSeat', 'Take a place away', glyph('−'))}
-<span class="ct-l" id="seatRead">10 places</span>
+<span class="ct-l" id="seatRead"></span>
 ${button('addSeat', 'Add a place', glyph('+'))}
 </div>
 <div class="tools" role="group" aria-label="Table">${button('resetGuests', 'Clear the table', CLEAR)}</div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.ct-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 4.6em; text-align: center; }`,
+    RECORD_CSS + `.ct-l { align-self: center; font: 700 13px ${FONT}; color: #3a3d42; min-width: 3.2em; text-align: center; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -59,6 +59,19 @@ ${button('addSeat', 'Add a place', glyph('+'))}
   const total = decal('0', '#AEAEB2', 1.6, 1.3, { weight: 800 });
   total.position.z = H + 0.005;
   group.add(total);
+  total.userData.pick = { total: true };
+  // The total waits under a lid until someone asks for it, so the counting is the child's to do.
+  let covered = true;
+  const cover = lid(0.82, { total: true });
+  cover.position.z = H;
+  group.add(cover);
+  function setCover(on) {
+    covered = on;
+    drawTotal();
+    say(on ? 'The total is covered.' : `${guests}.`);
+    buzz(5);
+    requestRender();
+  }
   const socketsG = new THREE.Group(),
     beadsG = new THREE.Group();
   group.add(socketsG, beadsG);
@@ -103,6 +116,8 @@ ${button('addSeat', 'Add a place', glyph('+'))}
     relabel(total, String(n), n ? '#1D1D1F' : '#AEAEB2', { weight: 800 });
     const k = n < 10 ? 1 : 0.82;
     total.scale.setScalar(k * (1 + pulse * 0.08));
+    total.visible = !covered;
+    cover.visible = covered;
   }
   function render() {
     drawSockets();
@@ -112,7 +127,7 @@ ${button('addSeat', 'Add a place', glyph('+'))}
     $('removeGuest').disabled = guests <= 0;
     $('addSeat').disabled = seats >= MAX_SEATS;
     $('removeSeat').disabled = seats <= Math.max(MIN_SEATS, guests);
-    $('seatRead').textContent = `${seats} place${seats === 1 ? '' : 's'}`;
+    readout($('seatRead'), PIC.seat, seats, `${seats} place${seats === 1 ? '' : 's'}`);
     requestRender();
   }
   const say = (t) => (live.textContent = t);
@@ -133,7 +148,7 @@ ${button('addSeat', 'Add a place', glyph('+'))}
     buzz(6);
     if (reduced()) {
       render();
-      return say(`${guests}. ${guests} bead${guests === 1 ? '' : 's'} at the table.`);
+      return say(covered ? 'One more bead.' : `${guests}. ${guests} bead${guests === 1 ? '' : 's'} at the table.`);
     }
     const node = beadAt(index);
     group.add(node);
@@ -144,7 +159,7 @@ ${button('addSeat', 'Add a place', glyph('+'))}
     if (guests <= 0 || anim) return anim || refuse(ctx, socketsG);
     const index = --guests;
     buzz(4);
-    say(`${guests} bead${guests === 1 ? '' : 's'} at the table.`);
+    say(covered ? 'One bead fewer.' : `${guests} bead${guests === 1 ? '' : 's'} at the table.`);
     if (reduced()) return render();
     const node = beadAt(index);
     group.add(node);
@@ -153,6 +168,7 @@ ${button('addSeat', 'Add a place', glyph('+'))}
   }
   function resetGuests() {
     if (guests <= 0 || anim) return;
+    covered = true;
     if (reduced()) {
       guests = 0;
       render();
@@ -180,14 +196,14 @@ ${button('addSeat', 'Add a place', glyph('+'))}
   // ── POINTER ── tap an empty place to seat the next bead; tap a bead to take the last one away
   const ptr = pointer(ctx);
   const grabAt = (x, y) => {
-    const o = ptr.pick(x, y, [...beadsG.children, ...socketsG.children]);
+    const o = ptr.pick(x, y, [...beadsG.children, ...socketsG.children, covered ? cover : total]);
     return o ? { ...o.userData.pick } : null;
   };
   gestures(ctx, {
     grab: (e) => grabAt(e.clientX, e.clientY),
     hover: (e) => !!grabAt(e.clientX, e.clientY),
     start: () => false,
-    tap: (g) => (g.bead != null || g.seat < guests ? removeGuest() : addGuest()),
+    tap: (g) => (g.total ? setCover(!covered) : g.bead != null || g.seat < guests ? removeGuest() : addGuest()),
   });
   // + and − (or ↑ ↓) seat and take away beads; [ and ] change the places; Delete clears the table
   on('keydown', (e) => {
@@ -225,6 +241,13 @@ ${button('addSeat', 'Add a place', glyph('+'))}
           a.t0 = now;
           drawBeads();
           drawSockets();
+          if (covered) {
+            // counting is still the child's: no number comes up from the place
+            anim = null;
+            say('One more bead.');
+            render();
+            return true;
+          }
           relabel(label, String(a.index + 1), '#7A5A1E', { weight: 800 });
           label.visible = true;
         }
@@ -282,7 +305,7 @@ ${button('addSeat', 'Add a place', glyph('+'))}
       }
       return true;
     },
-    save: () => ({ seats, guests, total: anim && anim.kind === 'in' ? anim.index : guests, moving: !!anim }),
+    save: () => ({ seats, guests, total: anim && anim.kind === 'in' ? anim.index : guests, covered, moving: !!anim }),
     targets: () => {
       const t = { middle: new V3(0, 0, H) };
       for (let i = 0; i < seats; i++) {

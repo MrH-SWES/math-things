@@ -77,7 +77,7 @@ export function mount(ctx) {
 <span class="op" id="opZ" aria-hidden="true">×</span>
 <input class="f" id="fz" data-axis="z" type="text" inputmode="numeric" pattern="[0-9]*" value="1" aria-label="Height, in layers" autocomplete="off" spellcheck="false">
 <span class="op" id="opEq" aria-hidden="true">=</span>
-<span class="res" id="recRes">0</span>
+<button class="res" id="recRes" aria-label="Show the total" title="Show the total">?</button>
 </div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
@@ -129,7 +129,7 @@ export function mount(ctx) {
   const cellKey = (code, x, y, z) => code * KEY_SHAPE + x + y * 128 + z * 16384;
 
   // ── STATE ──
-  const state = { n: 4, rows: 3, layers: 2, mode: 'solid', pv: false, record: true, separate: false };
+  const state = { n: 4, rows: 3, layers: 2, mode: 'solid', pv: false, record: true, total: false, separate: false };
   let sep = 0; // animated layer separation
 
   // Effective dimensions: the mode decides which axes are allowed to have depth.
@@ -1301,8 +1301,12 @@ export function mount(ctx) {
       sizeFactor(el);
     }
     const total = fmt(a * b * c);
-    if (recRes.textContent !== total) {
-      recRes.textContent = total;
+    // The total waits behind a question mark until someone taps it, so there is something to work out.
+    const shown = state.total ? total : '?';
+    if (recRes.textContent !== shown) {
+      recRes.textContent = shown;
+      recRes.setAttribute('aria-label', state.total ? `${total} in all. Cover it` : 'Show the total');
+      recRes.title = state.total ? 'Cover the total' : 'Show the total';
       if (before) pop(recRes);
     }
     clearTimeout(liveTimer);
@@ -1310,11 +1314,15 @@ export function mount(ctx) {
       live.textContent = single
         ? String(a)
         : state.mode === 'grid'
-          ? `${a} by ${b} array. ${a * b} cubes.`
-          : `${a} by ${b} by ${c} prism. ${a * b * c} cubes.`;
+          ? `${a} by ${b} array.${state.total ? ` ${a * b} cubes.` : ''}`
+          : `${a} by ${b} by ${c} prism.${state.total ? ` ${a * b * c} cubes.` : ''}`;
     }, 400);
   }
 
+  recRes.addEventListener('click', () => {
+    state.total = !state.total;
+    updateRecord(true);
+  });
   for (const ax of AXES) {
     const el = factorEls[ax];
     // Every click selects the whole factor, so typing replaces it (otherwise the
@@ -1472,7 +1480,9 @@ export function mount(ctx) {
       if (prismHit(ray) || pickBead(x, y, ray)) return true;
       const { a, b } = eff(),
         { min, max } = contentBox();
-      const tray = new THREE.Box3(min, new V3(max.x, b + 0.15, 0.08));
+      // With the ruler up the back edge, the floor between it and the front one is the tool's too: a tap in
+      // the middle used to fall through and open the room's menu.
+      const tray = new THREE.Box3(min, new V3(max.x, canY() ? max.y : b + 0.15, 0.08));
       if (ray.intersectsBox(tray)) return true;
       if (canY() && ray.intersectsBox(new THREE.Box3(min, new V3(0, max.y, 0.08)))) return true;
       return canZ() && ray.intersectsBox(new THREE.Box3(new V3(a, -1, 0), new V3(a + 1.4, 0, max.z)));

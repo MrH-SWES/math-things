@@ -70,7 +70,7 @@ await check('drag a piece onto a pan, and from pan to pan', async () => {
   assert.deepEqual(t.save().left, ['n10']);
 });
 
-await check('fractions: 1/2 + 1/4 + 1/4 balances a whole; the record writes it', async () => {
+await check('fractions are bars cut from one whole: 1/2 + 1/4 + 1/4 is as long as 1 and balances it; the record writes it', async () => {
   const t = await load('balance-scale');
   t.press('set-fractions');
   t.tap('f2');
@@ -82,6 +82,9 @@ await check('fractions: 1/2 + 1/4 + 1/4 balances a whole; the record writes it',
   const s = t.save();
   assert.equal(s.leftTotal, '1');
   assert.equal(s.balanced, true);
+  near(t.tg('L1').y, t.tg('L0').y, 1e-9, 'one row');
+  near(t.tg('L2').y, t.tg('L0').y, 1e-9, 'one row');
+  near(t.tg('L2').x - t.tg('L0').x, 1.44 * (0.25 + 0.25 + 0.125), 1e-9, 'end to end, no gaps');
   assert.match(t.el('rec').innerHTML, /1<\/span><span class="ok">=<\/span><span>1/);
 });
 
@@ -109,9 +112,13 @@ await check('x: the teacher sets x; 2x + 1 balances 7 only at x = 3', async () =
   t.tap('panR');
   t.tap('n5');
   t.tap('n2');
+  assert.equal(t.el('xRead').textContent, 'x = ?', 'what x is waits to be worked out');
+  while (t.save().x > 2) t.press('xDown');
   assert.equal(t.save().balanced, false);
   t.press('xUp');
-  t.press('xUp');
+  assert.equal(t.el('xRead').textContent, 'x = ?');
+  t.press('xRead');
+  assert.equal(t.el('xRead').textContent, 'x = 3', 'until someone taps it');
   assert.equal(t.save().x, 3);
   assert.equal(t.save().balanced, true);
 });

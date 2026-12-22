@@ -7,9 +7,11 @@
 // the decimal points). Numbers lie in lanes on a tray as strips of digit tiles. The back lane is the
 // reference number, fixed with its ones in the sixth column, and a brass rail runs down the tray just
 // right of that column, where the decimal point goes. The other strips start out of line; slide each
-// one left or right, a whole column at a time, until its ones tile (with its little stud) sits against
-// the rail. A strip never slides off the tray. Supports, as in the original's teacher panel: the rail,
-// place colours, column guides, marked ones and a magnet that pulls a strip home when it is close.
+// one left or right, a whole column at a time, until its ones tile sits against the rail; the rail lights
+// beside every row that is right, and nothing keeps score in words. A strip never slides off the tray.
+// Supports, as in the original's teacher panel: the rail, place colours, column guides, marked ones and a
+// magnet that pulls a strip home when it is close. It opens with the rail alone, so a child has to find
+// the ones by place and not by matching colours; the teacher adds the rest.
 import * as THREE from 'three';
 import { V3, buzz, refuse, phys, enamel, matte, mesh, box, decal, pointer, gestures, tweens, RECORD_CSS, button, glyph, FONT, NEW } from '../kit.js';
 
@@ -88,21 +90,20 @@ ${button('nextBtn', 'New number set', NEW)}
 </div>
 <div class="tools" role="group" aria-label="Supports">
 ${button('s-rail', 'Anchor rail', glyph('|'), true)}
-${button('s-colors', 'Place colours', '<svg viewBox="0 0 16 16" aria-hidden="true" style="stroke:none"><rect x="1" y="4" width="4.4" height="8" rx="1" fill="#4169E1"/><rect x="5.8" y="4" width="4.4" height="8" rx="1" fill="#DC143C"/><rect x="10.6" y="4" width="4.4" height="8" rx="1" fill="#64D2FF"/></svg>', true)}
+${button('s-colors', 'Place colours', '<svg viewBox="0 0 16 16" aria-hidden="true" style="stroke:none"><rect x="1" y="4" width="4.4" height="8" rx="1" fill="#4169E1"/><rect x="5.8" y="4" width="4.4" height="8" rx="1" fill="#DC143C"/><rect x="10.6" y="4" width="4.4" height="8" rx="1" fill="#64D2FF"/></svg>', false)}
 ${button('s-guides', 'Column guides', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v12M8 2v12M12 2v12" stroke-dasharray="1.6 1.6"/></svg>', false)}
-${button('s-marks', 'Mark the ones', '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/><circle cx="8" cy="11" r="1.3" fill="currentColor"/></svg>', true)}
-${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v6a5 5 0 0 0 10 0V2M3 5h3M10 5h3"/></svg>', true)}
+${button('s-marks', 'Mark the ones', '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/><circle cx="8" cy="11" r="1.3" fill="currentColor"/></svg>', false)}
+${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v6a5 5 0 0 0 10 0V2M3 5h3M10 5h3"/></svg>', false)}
 </div>
 </div>
 <div class="typer lu-typer"><input id="custom" autocomplete="off" placeholder="23.4, 6.08; 41, 7.5" aria-label="Your own numbers: a set per line or separated by semicolons, then Enter"></div>
-<div class="record kit" id="record"><div class="rec" id="rec"></div></div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
     RECORD_CSS + `.lu-typer input { font: 600 17px ${FONT}; width: 14em; padding: 8px 12px; border-radius: 14px; border: 1px solid #0001; background: #fffd; color: #1d1d1f; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
 
-  const state = { set: Math.floor(Math.random() * SETS.length), custom: null, ci: 0, s: { rail: true, colors: true, guides: false, marks: true, magnet: true } };
+  const state = { set: Math.floor(Math.random() * SETS.length), custom: null, ci: 0, s: { rail: true, colors: false, guides: false, marks: false, magnet: false } };
   let strips = [];
 
   // ── MATERIALS ──
@@ -110,6 +111,7 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
   const laneMat = matte(0xe9e8e4, 0.7);
   const anchorLane = matte(0xe2e8f2, 0.7);
   const brass = phys(0xd2a43c, { metalness: 0.9, roughness: 0.3 });
+  const lit = phys(0xffcf4d, { metalness: 0.2, roughness: 0.35, emissive: 0xffb300, emissiveIntensity: 0.95 });
   const guideMat = new THREE.MeshBasicMaterial({ color: 0x9a978f, transparent: true, opacity: 0.55 });
   const neutral = enamel(0xf7f6f2);
   const tileMats = new Map();
@@ -120,7 +122,7 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
     guides = new THREE.Group(),
     pieces = new THREE.Group();
   group.add(trayG, guides, pieces);
-  const rail = mesh(box(0.08, 1, 0.18, 0.03), brass);
+  const rail = new THREE.Group(); // one length of brass a lane, so each can light by itself
   group.add(rail);
   const anim = tweens();
   const nums = () => (state.custom ? state.custom[state.ci] : SETS[state.set]);
@@ -144,8 +146,14 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
       g.position.set(c + 0.5, -D / 2, 0.012);
       guides.add(g);
     }
-    rail.scale.y = D + 0.3;
-    rail.position.set(ANCHOR + 1, -D / 2, 0.09);
+    rail.clear();
+    rail.position.set(ANCHOR + 1, 0, 0.09);
+    nums().forEach((_, row) => {
+      const cap = (row === 0 ? 0.15 : 0) + (row === nums().length - 1 ? 0.15 : 0);
+      const m = mesh(box(0.08, LANE + cap, 0.18, 0.03), brass);
+      m.position.y = laneY(row) + (row === 0 ? 0.075 : 0) - (row === nums().length - 1 ? 0.075 : 0);
+      rail.add(m);
+    });
   }
 
   // ── STRIPS ── a row of enamel digit tiles; the ones tile carries a stud; a brass point before the tenths
@@ -223,7 +231,12 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
   function changed(speak = true) {
     const k = lined(),
       n = strips.length;
-    $('rec').innerHTML = k === n ? `<span class="ok">All ${n} ones lined up</span>` : `<span>${k} of ${n} ones lined up</span>`;
+    strips.forEach((s, row) => {
+      const on = s.slot === ANCHOR,
+        m = rail.children[row];
+      m.material = on ? lit : brass;
+      m.scale.x = on ? 1.6 : 1;
+    });
     requestRender();
     if (speak) {
       clearTimeout(changed.t);
@@ -327,7 +340,7 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
     focusElevation: 1.0,
     zero: () => new V3(0, 0, 0),
     directTap: (x, y) => !!grabAt(x, y),
-    save: () => ({ numbers: strips.map((s) => s.n), slots: strips.map((s) => s.slot), lined: lined(), supports: { ...state.s }, custom: !!state.custom }),
+    save: () => ({ numbers: strips.map((s) => s.n), slots: strips.map((s) => s.slot), lined: lined(), lit: rail.children.map((m) => m.material === lit), supports: { ...state.s }, custom: !!state.custom }),
     targets: () => {
       const t = {};
       for (const s of strips) {

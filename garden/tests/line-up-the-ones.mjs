@@ -24,13 +24,14 @@ await check('your own numbers: sets by line or semicolon, with checks', () => {
   assert.match(parseSets('7').error, /2–8/);
   assert.match(parseSets('1234567, 2').error, /6 digits/);
 });
-await check('slide each strip home: drag, tap and the arrow keys; the magnet catches a near miss', async () => {
+await check('slide each strip home: drag, tap and the arrow keys; the rail lights row by row', async () => {
   const t = await load('line-up-the-ones');
   let s = t.save();
   const n = s.numbers.length;
   // row 1 by drag: from its ones tile to the anchor column
   t.drag('s1', `c${ANCHOR}r1`);
   assert.equal(t.save().slots[1], ANCHOR);
+  assert.deepEqual(t.save().lit.slice(0, 3), [true, true, false], 'the rail lights beside the rows that are right');
   // row 2 by taps
   for (let i = 0; i < 6 && t.save().slots[2] !== ANCHOR; i++) t.tap('s2');
   assert.equal(t.save().slots[2], ANCHOR);
@@ -41,15 +42,17 @@ await check('slide each strip home: drag, tap and the arrow keys; the magnet cat
   }
   s = t.save();
   assert.equal(s.lined, n, JSON.stringify(s));
-  assert.match(t.el('rec').innerHTML, /All/);
+  assert.ok(s.lit.every(Boolean), 'the whole rail is lit');
+  assert.ok(!t.html().includes('id="rec"'), 'no score in words');
 });
-await check('custom numbers go on the tray; supports switch', async () => {
+await check('it opens with the rail alone; custom numbers go on the tray; supports switch', async () => {
   const t = await load('line-up-the-ones');
+  assert.deepEqual(t.save().supports, { rail: true, colors: false, guides: false, marks: false, magnet: false });
   t.el('custom').value = '23.4, 6.08, 105';
   t.el('custom').onkeydown({ key: 'Enter' });
   assert.deepEqual(t.save().numbers, ['23.4', '6.08', '105']);
   t.press('s-colors');
   t.press('s-guides');
-  assert.deepEqual(t.save().supports, { rail: true, colors: false, guides: true, marks: true, magnet: true });
+  assert.deepEqual(t.save().supports, { rail: true, colors: true, guides: true, marks: false, magnet: false });
 });
 done();

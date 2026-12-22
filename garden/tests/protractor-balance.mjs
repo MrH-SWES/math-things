@@ -156,12 +156,27 @@ if (want('protractor')) {
   const { R, RAY, MAX_ARMS, LAST, measure } = await import(pathToFileURL(root + 'tools/protractor.js').href);
   const tg = (t, k) => t.api.targets()[k];
 
-  await check('protractor: starts with one black arm at 0, no rays, no measure', async () => {
+  await check('protractor: opens with an angle on it: black at 30, brass at 80; no rays, no measure', async () => {
     const t = await load('protractor');
     const s = t.save();
-    assert.deepEqual(s.arms, [{ mark: 0, colour: 'black' }]);
-    assert.deepEqual([s.parts, s.whole, s.rays, s.record], [[], 0, false, false]);
+    assert.deepEqual(s.arms, [{ mark: 30, colour: 'black' }, { mark: 80, colour: 'brass' }]);
+    assert.deepEqual([s.parts, s.whole, s.rays, s.record], [[50], 50, false, false]);
+    t.press('dropArm');
     assert.equal(t.els.get('dropArm').disabled, true);
+  });
+
+  await check('protractor: tap a number and the nearest arm swings to it', async () => {
+    const t = await load('protractor');
+    t.tap(tg(t, 'n110'));
+    assert.deepEqual(t.save().arms.map((a) => a.mark), [30, 110], 'brass was nearer');
+    t.tap(tg(t, 'n40'));
+    assert.deepEqual(t.save().arms.map((a) => a.mark), [40, 110], 'black was nearer');
+    assert.equal(t.save().whole, 70);
+    t.tap(tg(t, 'n110'));
+    assert.deepEqual(t.save().arms.map((a) => a.mark), [40, 110], 'already there');
+    t.tap(tg(t, 'n0'));
+    t.tap(tg(t, 'n180'));
+    assert.deepEqual(t.save().arms.map((a) => a.mark), [0, LAST], 'the ends too');
   });
 
   await check('protractor: measure counts one-degree slices between arms', async () => {
@@ -169,16 +184,12 @@ if (want('protractor')) {
     assert.deepEqual(measure([70, 0, 30]), { sorted: [0, 30, 70], parts: [30, 40], whole: 70 });
   });
 
-  await check('protractor: a new arm is white, then brass; never more than three', async () => {
+  await check('protractor: a third arm is white; never more than three', async () => {
     const t = await load('protractor');
     t.press('addArm');
-    let s = t.save();
-    assert.equal(s.arms.length, 2);
-    assert.equal(s.arms[1].colour, 'white');
-    assert.ok(s.arms[1].mark > 60 && s.arms[1].mark < 120, 'lands mid-scale: ' + s.arms[1].mark);
-    t.press('addArm');
-    s = t.save();
-    assert.equal(s.arms[2].colour, 'brass');
+    const s = t.save();
+    assert.equal(s.arms[2].colour, 'white');
+    assert.ok(s.arms[2].mark > 110 && s.arms[2].mark < 150, 'lands in the widest open stretch: ' + s.arms[2].mark);
     assert.equal(t.els.get('addArm').disabled, true);
     t.press('addArm');
     assert.equal(t.save().arms.length, MAX_ARMS);
@@ -191,11 +202,10 @@ if (want('protractor')) {
 
   await check('protractor: dragging an arm turns it to whole degrees on the scale', async () => {
     const t = await load('protractor');
-    t.press('addArm');
     t.drag(tg(t, 'arm1'), tg(t, 'deg40'), 10);
     let s = t.save();
     assert.equal(s.arms[1].mark, 40);
-    assert.deepEqual([s.parts, s.whole], [[40], 40]);
+    assert.deepEqual([s.parts, s.whole], [[10], 10]);
     // the black arm turns too
     t.drag(tg(t, 'arm0'), tg(t, 'deg10'), 10);
     s = t.save();
@@ -208,7 +218,7 @@ if (want('protractor')) {
   await check('protractor: three arms read as parts and a whole', async () => {
     const t = await load('protractor');
     t.press('addArm');
-    t.press('addArm');
+    t.drag(tg(t, 'arm0'), tg(t, 'deg0'), 10);
     t.drag(tg(t, 'arm1'), tg(t, 'deg30'), 10);
     t.drag(tg(t, 'arm2'), tg(t, 'deg70'), 10);
     const s = t.save();
@@ -221,7 +231,6 @@ if (want('protractor')) {
 
   await check('protractor: rays reach past the arc, and the angle stays the same', async () => {
     const t = await load('protractor');
-    t.press('addArm');
     t.drag(tg(t, 'arm1'), tg(t, 'deg60'), 10);
     const before = t.save();
     const box0 = t.api.bounds().clone();
@@ -238,7 +247,6 @@ if (want('protractor')) {
 
   await check('protractor: keys turn the last arm touched; reset starts again', async () => {
     const t = await load('protractor');
-    t.press('addArm');
     t.drag(tg(t, 'arm1'), tg(t, 'deg50'), 10);
     const key = (k, shiftKey = false) => (t.events.keydown || []).forEach((fn) => fn({ key: k, shiftKey, preventDefault() {} }));
     key('ArrowUp');
@@ -247,7 +255,7 @@ if (want('protractor')) {
     key('+');
     assert.equal(t.save().arms.length, 3);
     t.press('resetBtn');
-    assert.deepEqual(t.save().arms, [{ mark: 0, colour: 'black' }]);
+    assert.deepEqual(t.save().arms, [{ mark: 30, colour: 'black' }, { mark: 80, colour: 'brass' }]);
   });
 
   await check('protractor: a tap on bare face is not an arm', async () => {
