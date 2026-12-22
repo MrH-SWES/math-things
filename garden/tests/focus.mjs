@@ -323,6 +323,13 @@ async function run(width, height, touch) {
         await drag((await tool(id)).targets.p0, targets.g3_2);
         assert.equal((await tool(id)).state.segments, 1);
         break;
+      case 'puzzle-cube': {
+        const q0 = (await tool(id)).state.q;
+        await drag(targets.stand, { x: targets.stand.x + 120, y: targets.stand.y });
+        assert.notDeepEqual((await tool(id)).state.q, q0);
+        assert.ok((await tool(id)).state.solved);
+        break;
+      }
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

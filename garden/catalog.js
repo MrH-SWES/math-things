@@ -17,7 +17,7 @@ export const sections = [
 export const upperSections = [
   ['Tiles and lines', ['algebra-tiles', 'inequalities', 'double-number-line']],
   ['Shapes and solids', ['nets', 'circles', 'crossing-lines', 'slicing-solids', 'euclids-playground']],
-  ['Chance and puzzles', ['chance-lab']],
+  ['Chance and puzzles', ['chance-lab', 'puzzle-cube']],
 ];
 export const upperIds = new Set(upperSections.flatMap(([, ids]) => ids));
 const sectionOf = Object.fromEntries([...sections, ...upperSections].flatMap(([name, ids]) => ids.map((id) => [id, name])));
@@ -83,6 +83,7 @@ export const catalog = [
   ['slicing-solids', 'Slicing Solids', 0],
   ['chance-lab', 'Chance Lab', 0],
   ['euclids-playground', 'Euclid’s Playground', 0],
+  ['puzzle-cube', 'Puzzle Cube', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({
