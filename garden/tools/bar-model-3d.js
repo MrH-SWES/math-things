@@ -797,7 +797,9 @@ export function mount(ctx) {
   }
   const shakeX = (t0, now) => {
     const t = (now - t0) / 380;
-    return t >= 0 && t < 1 && !REDUCED ? 0.4 * Math.sin(t * 34) * (1 - t) : 0;
+    if (t < 0 || t >= 1) return 0;
+    // with reduced motion a "no" is one slow nudge, never nothing
+    return REDUCED ? 0.2 * Math.sin(t * Math.PI) : 0.4 * Math.sin(t * 34) * (1 - t);
   };
   const dropCurve = (t) => (t < 0.62 ? 1 - Math.pow(t / 0.62, 2) : -0.06 * Math.sin(((t - 0.62) / 0.38) * Math.PI));
 

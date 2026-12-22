@@ -8,7 +8,7 @@
 // every bead with its pair, (3, 4). The join threads the beads left to right, so a pattern reads as a
 // path. The grid can grow to 0–20, or open to four quadrants, −10 to 10 on both axes.
 import * as THREE from 'three';
-import { V3, buzz, phys, mesh, box, decal, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph } from '../kit.js';
+import { V3, buzz, refuse, phys, mesh, box, decal, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph } from '../kit.js';
 
 export const MAX_POINTS = 30;
 const num = (v) => (v < 0 ? '−' + -v : String(v));
@@ -170,7 +170,7 @@ ${button('clearBtn', 'Take every point off', CLEAR)}
       if (active === p) active = null;
       buzz(3);
       say(`${pair(p)} taken off. ${pts.length} points.`);
-    } else if (pts.length >= MAX_POINTS) return buzz([4, 30, 4]);
+    } else if (pts.length >= MAX_POINTS) return refuse(ctx, beadsG);
     else {
       const q = { x, y };
       pts.push(q);
@@ -180,15 +180,17 @@ ${button('clearBtn', 'Take every point off', CLEAR)}
     }
     draw();
   }
+  // the points a smaller grid would lose shake where they are
+  const inTheWay = (lost) => refuse(ctx, ...pts.flatMap((p, i) => (lost(p) ? [beadsG.children[i]] : [])));
   $('recordBtn').onclick = () => ((record = !record), draw());
   $('joinBtn').onclick = () => ((joinOn = !joinOn), draw());
   $('quadBtn').onclick = () => {
     // −10 to 10 on both axes; going back to one quadrant can't drop points with a negative coordinate
     if (LO) {
-      if (pts.some((p) => p.x < 0 || p.y < 0)) return buzz([4, 30, 4]);
+      if (pts.some((p) => p.x < 0 || p.y < 0)) return inTheWay((p) => p.x < 0 || p.y < 0);
       LO = 0;
     } else {
-      if (pts.some((p) => p.x > 10 || p.y > 10)) return buzz([4, 30, 4]);
+      if (pts.some((p) => p.x > 10 || p.y > 10)) return inTheWay((p) => p.x > 10 || p.y > 10);
       LO = -10;
       N = 10;
     }
@@ -199,8 +201,8 @@ ${button('clearBtn', 'Take every point off', CLEAR)}
   };
   $('sizeBtn').onclick = () => {
     // the grid can't shrink out from under a point
-    if (LO) return buzz([4, 30, 4]);
-    if (N === 20 && pts.some((p) => p.x > 10 || p.y > 10)) return buzz([4, 30, 4]);
+    if (LO) return refuse(ctx, $('sizeBtn'));
+    if (N === 20 && pts.some((p) => p.x > 10 || p.y > 10)) return inTheWay((p) => p.x > 10 || p.y > 10);
     N = N === 10 ? 20 : 10;
     cur = { x: Math.min(cur.x, N), y: Math.min(cur.y, N) };
     buildTile();

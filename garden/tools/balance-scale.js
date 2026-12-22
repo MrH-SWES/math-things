@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import { DISK_RADIUS } from '../units.js';
 import { fractionColor } from '../math-things-fractions.js';
 import { DECIMAL_UNIT_COLORS } from '../decimal-geometry.js';
-import { V3, buzz, reduced, phys, enamel, steel, darkSteel, matte, mesh, box, lathe, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, NEW, glyph, button } from '../kit.js';
+import { V3, buzz, refuse, reduced, phys, enamel, steel, darkSteel, matte, mesh, box, lathe, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, NEW, glyph, button } from '../kit.js';
 
 // ── THE MATH ── exact sums: every value is a fraction n/d (money in cents, decimals in hundredths)
 const gcd = (a, b) => {
@@ -630,13 +630,13 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
   };
   function tapStock(key) {
     if (state.set === 'mystery') {
-      if (guess.list.length >= 20) return buzz([4, 30, 4]);
+      if (guess.list.length >= 20) return refuse(ctx, guessPile);
       const it = makeItem(key);
       guess.list.push(it);
       layoutGuess();
     } else {
       const it = makeItem(key);
-      if (!addTo(state.active, it)) return buzz([4, 30, 4]);
+      if (!addTo(state.active, it)) return refuse(ctx, pans[state.active].group);
       lastItem = it;
     }
     buzz(5);

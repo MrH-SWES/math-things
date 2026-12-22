@@ -4,19 +4,20 @@ import * as THREE from 'three';
 
 // The desk holds one five-frame, one ten-frame or two ten-frames, as in the source.
 // A ten-frame is two rows of five. Counters already down stay down, filling the
-// new frames in order, as long as they all fit.
+// new frames in order, as long as they all fit. The second counter is teal, the Hundred Chart's chip: silver
+// in a silver frame read as an empty seat (Will's app audit, Dec 22).
 export const LAYOUTS = [[10, 10], [5], [10]];
 const LAYOUT_NAMES = ['two ten-frames', 'one five-frame', 'one ten-frame'];
 
 const CSS = `
 .swatch { width: 22px; height: 22px; border-radius: 50%; display: block; }
 .swatch.red { background: radial-gradient(circle at 33% 28%, #fff6, #fff0 60%), linear-gradient(135deg, #ff3b30, #dc143c 50%, #8b0000); box-shadow: inset 0 -1px 2px #0005; }
-.swatch.bead { background: radial-gradient(circle at 33% 28%, #fffe, #fff3 40%, #fff0 65%), linear-gradient(135deg, #efefef, #d0d0d0 25%, #a8a8a8 50%, #c0c0c0 75%, #e0e0e0); box-shadow: inset 0 -1px 2px #0004; }
+.swatch.teal { background: radial-gradient(circle at 33% 28%, #fff6, #fff0 60%), linear-gradient(135deg, #1fb5aa, #12948b 50%, #0a5f59); box-shadow: inset 0 -1px 2px #0005; }
 .counter { min-width: 40px; }
 .counter[aria-pressed='true'] { box-shadow: 0 0 0 2px #1d1d1f33, 0 1px 4px #30251b23; }
 .record { padding: 3px 12px; border-radius: 16px; background: #f9f9f8db; border: 1px solid #fff9; box-shadow: 0 2px 6px #463f3210, 0 10px 27px #463f320c; backdrop-filter: blur(16px); pointer-events: auto; }
 .rec-expr .r { color: #dc143c; }
-.rec-expr .b { color: #636366; }
+.rec-expr .b { color: #0d7a72; }
 .rec-expr .t { color: #1d1d1f; }
 `;
 
@@ -26,7 +27,7 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="tools" role="group" aria-label="Counter colour">
 <button class="tool counter active" id="redBtn" data-color="red" aria-label="Red counters" title="Red counters" aria-pressed="true"><i class="swatch red"></i></button>
-<button class="tool counter" id="beadBtn" data-color="bead" aria-label="Silver counters" title="Silver counters" aria-pressed="false"><i class="swatch bead"></i></button>
+<button class="tool counter" id="tealBtn" data-color="teal" aria-label="Teal counters" title="Teal counters" aria-pressed="false"><i class="swatch teal"></i></button>
 </div>
 <div class="tools" role="group" aria-label="Frames and record">
 <button class="tool" id="framesBtn" aria-label="Frames" title="Frames"><svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><g id="framesGlyph" fill="none" stroke="currentColor" stroke-width="1.5"></g></svg></button>
@@ -46,13 +47,13 @@ export function mount(ctx) {
   const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ── THE MATH ──
-  // spots[i] is null, 'red' or 'bead'. Spots run through the frames in order, row by row.
+  // spots[i] is null, 'red' or 'teal'. Spots run through the frames in order, row by row.
   const state = { layout: 0, color: 'red', record: false, spots: Array(20).fill(null) };
   const capacity = (layout) => LAYOUTS[layout].reduce((a, b) => a + b, 0);
   const counts = () => {
     const red = state.spots.filter((c) => c === 'red').length,
-      bead = state.spots.filter((c) => c === 'bead').length;
-    return { red, bead, total: red + bead };
+      teal = state.spots.filter((c) => c === 'teal').length;
+    return { red, teal, total: red + teal };
   };
 
   // ── GEOMETRY ──
@@ -81,13 +82,7 @@ export function mount(ctx) {
   const grooveMat = new THREE.MeshStandardMaterial({ color: 0x6c7079, roughness: 0.7 });
   const counterMat = {
     red: new THREE.MeshPhysicalMaterial({ color: 0xdc143c, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.15 }),
-    bead: new THREE.MeshPhysicalMaterial({
-      color: 0xe9eaee,
-      roughness: 0.3,
-      metalness: 0.35,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.2,
-    }),
+    teal: new THREE.MeshPhysicalMaterial({ color: 0x12948b, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.15 }),
   };
   const diskPoints = Array.from({length: DISK_ARC}, (_, i) => {
     const a = 2 * Math.PI * i / DISK_ARC;
@@ -186,16 +181,16 @@ export function mount(ctx) {
   function announce() {
     const c = counts();
     live.textContent = c.total
-      ? `${c.red} red, ${c.bead} silver, ${c.total} in all`
+      ? `${c.red} red, ${c.teal} teal, ${c.total} in all`
       : 'No counters';
   }
   function refresh(speak = true) {
     const c = counts();
     const rec = ui.getElementById('recExpr');
-    if (c.red && c.bead)
-      rec.innerHTML = `<span class="r">${c.red}</span> <span class="op">+</span> <span class="b">${c.bead}</span> <span class="op">=</span> <span class="t">${c.total}</span>`;
+    if (c.red && c.teal)
+      rec.innerHTML = `<span class="r">${c.red}</span> <span class="op">+</span> <span class="b">${c.teal}</span> <span class="op">=</span> <span class="t">${c.total}</span>`;
     else if (c.red) rec.innerHTML = `<span class="r">${c.total}</span>`;
-    else if (c.bead) rec.innerHTML = `<span class="b">${c.total}</span>`;
+    else if (c.teal) rec.innerHTML = `<span class="b">${c.total}</span>`;
     else rec.textContent = '0';
     ui.getElementById('record').hidden = !state.record;
     const next = (state.layout + 1) % LAYOUTS.length;
@@ -261,7 +256,7 @@ export function mount(ctx) {
   }
   function setColor(color) {
     state.color = color;
-    for (const b of [ui.getElementById('redBtn'), ui.getElementById('beadBtn')]) {
+    for (const b of [ui.getElementById('redBtn'), ui.getElementById('tealBtn')]) {
       b.classList.toggle('active', b.dataset.color === color);
       b.setAttribute('aria-pressed', String(b.dataset.color === color));
     }
@@ -275,7 +270,7 @@ export function mount(ctx) {
   }
 
   ui.getElementById('redBtn').addEventListener('click', () => setColor('red'));
-  ui.getElementById('beadBtn').addEventListener('click', () => setColor('bead'));
+  ui.getElementById('tealBtn').addEventListener('click', () => setColor('teal'));
   ui.getElementById('framesBtn').addEventListener('click', changeFrames);
   ui.getElementById('recordBtn').addEventListener('click', () => setRecord(!state.record));
   ui.getElementById('clearBtn').addEventListener('click', clearAll);
@@ -304,18 +299,42 @@ export function mount(ctx) {
   }
   let down = null;
   on('pointerdown', (e) => {
-    down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, multi: !!down };
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, multi: !!down, stroke: null };
   });
   on('pointerup', (e) => {
     const d = down;
     down = null;
-    if (!d || d.id !== e.pointerId || d.multi) return;
+    if (!d || d.id !== e.pointerId || d.multi || d.stroke) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && performance.now() - d.t < 600) toggleSpot(spotAt(e.clientX, e.clientY));
   });
   on('pointercancel', () => {
+    // a second finger took the gesture for the room: put back what the swipe had changed
+    for (const [i, was] of down?.stroke?.done ?? []) {
+      const now = state.color;
+      if (was) state.color = was;
+      toggleSpot(i);
+      state.color = now;
+    }
     down = null;
   });
+  // A swipe fills every empty seat it crosses, or clears each full one if it starts on a counter.
+  function stroke(e) {
+    if (!down || down.id !== e.pointerId || down.multi) return;
+    if (!down.stroke) {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8) return;
+      const first = spotAt(down.x, down.y);
+      down.stroke = { fill: first < 0 || !state.spots[first], done: [] };
+      over(first);
+    }
+    over(spotAt(e.clientX, e.clientY));
+  }
+  const over = (i) => {
+    if (i < 0 || !!state.spots[i] === down.stroke.fill) return;
+    down.stroke.done.push([i, state.spots[i]]);
+    toggleSpot(i);
+  };
   on('pointermove', (e) => {
+    stroke(e);
     if (e.pointerType === 'mouse') canvas.style.cursor = spotAt(e.clientX, e.clientY) >= 0 ? 'pointer' : 'grab';
   });
   // + puts a counter of the chosen colour on the first empty spot; − takes the last one off.

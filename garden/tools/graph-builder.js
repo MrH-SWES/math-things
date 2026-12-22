@@ -9,7 +9,7 @@
 // step is worth (1, 2, 5 or 10) and how many columns there are (2 to 6). The picture view stacks one
 // stamped picture per step, and a half picture for half of one. The eye writes each column's count.
 import * as THREE from 'three';
-import { V3, buzz, phys, aluminium, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, aluminium, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
 
 export const SCALES = [1, 2, 5, 10],
   STEPS = 10;
@@ -171,11 +171,13 @@ ${button('clearBtn', 'Empty every column', CLEAR)}
           const h = yOf(v);
           const bar = mesh(box(BAR, 0.6, h, Math.min(0.06, h / 3)), phys(CATS[i].color, { roughness: 0.3, clearcoat: 0.8 }));
           bar.position.set(x, BOARD_Y - 0.4, h / 2);
+          bar.userData.col = i;
           colsG.add(bar);
         }
         // the white cap: grab it to raise or lower the bar
         const cap = mesh(box(BAR - 0.16, 0.66, 0.1, 0.05), phys(0xffffff, { roughness: 0.35, clearcoat: 0.6 }));
         cap.position.set(x, BOARD_Y - 0.4, yOf(v) + 0.05);
+        cap.userData.col = i;
         colsG.add(cap);
       } else {
         // one picture per scale, standing up the column; a half picture for half of one
@@ -185,6 +187,7 @@ ${button('clearBtn', 'Empty every column', CLEAR)}
           const s = stamp(i, STEP * 0.47, k === whole, 0.14);
           s.rotation.x = Math.PI / 2;
           s.position.set(x, BOARD_Y - 0.15, (k + 0.5) * STEP);
+          s.userData.col = i;
           colsG.add(s);
         }
       }
@@ -235,7 +238,10 @@ ${button('clearBtn', 'Empty every column', CLEAR)}
     if (id === 'scale-' || id === 'scale+') {
       const next = SCALES[si + (id === 'scale+' ? 1 : -1)];
       // a smaller scale can't hold what is already graphed
-      if (!next || vals.slice(0, n).some((v) => v > next * STEPS || v % unitOf(next))) return buzz([4, 30, 4]);
+      if (!next) return refuse(ctx, $(id === 'scale+' ? 'scaleMore' : 'scaleLess'));
+      const stuck = vals.slice(0, n).flatMap((v, i) => (v > next * STEPS || v % unitOf(next) ? [i] : []));
+      // the columns that don't fit the new step shake their heads
+      if (stuck.length) return refuse(ctx, ...colsG.children.filter((m) => stuck.includes(m.userData.col)));
       scale = next;
     } else if (id === 'cols+') {
       if (n >= CATS.length) return;

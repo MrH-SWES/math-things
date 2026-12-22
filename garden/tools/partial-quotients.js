@@ -932,7 +932,9 @@ export function mount(ctx) {
   }
   const shakeX = (t0, now) => {
     const t = (now - t0) / 380;
-    return t >= 0 && t < 1 && !REDUCED ? 0.3 * Math.sin(t * 34) * (1 - t) : 0;
+    if (t < 0 || t >= 1) return 0;
+    // with reduced motion a "no" is one slow nudge, never nothing
+    return REDUCED ? 0.15 * Math.sin(t * Math.PI) : 0.3 * Math.sin(t * 34) * (1 - t);
   };
   const easeLand = (t) => {
     const c = 1.6;

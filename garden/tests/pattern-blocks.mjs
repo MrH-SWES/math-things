@@ -44,12 +44,19 @@ await check('tap a well: a block comes out on the mat and is picked; drag it nea
   near(s[1].x - s[0].x, 1, 1e-6, 'side by side');
   near(s[1].y - s[0].y, 0, 1e-6, 'lined up');
 });
-await check('a block never lands on another; pulled back to the wells it is put away', async () => {
+await check('a block let go on another stays there, propped up, until it is nudged or the way clears; pulled back to the wells it is put away', async () => {
   const t = await load('pattern-blocks');
   t.api.put('hexagon', 4, 2);
   t.api.put('triangle', -4, 2);
   t.drag('p1', 'p0');
-  near(t.save().pieces[1].x, -4, 1e-9, 'slid back');
+  near(t.save().pieces[1].x, 4, 0.05, 'it stays where it was let go');
+  assert.equal(t.save().pieces[1].loose, true, 'propped up, not lying flat');
+  assert.ok(t.tg('p1').z > t.tg('p0').z + 0.25, 'on top of the hexagon');
+  t.drag('p1', new V3(5.7, 2.6, 0.62));
+  assert.equal(t.save().pieces[1].loose, undefined, 'nudged off, it lies flat again');
+  t.drag('p1', 'p0');
+  t.drag('p0', new V3(-3, 1, 0.3));
+  assert.equal(t.save().pieces[1].loose, undefined, 'and it drops flat when the hexagon is taken from under it');
   t.drag('p1', 'w_thin');
   assert.equal(t.save().pieces.length, 1);
   t.drag('w_rhombus', 'mid');
@@ -76,7 +83,7 @@ await check('turn by the bead in 30° steps; R and Shift+R; the eye shows angles
   t.press('prevOutline');
   assert.equal(t.save().outline, 'bridge');
 });
-await check('fill the hexagon outline with two trapezoids; a block across its rim is refused', async () => {
+await check('fill the hexagon outline with two trapezoids; a block across its rim stays propped there until nudged in', async () => {
   const t = await load('pattern-blocks');
   t.press('nextOutline');
   const o = OUTLINES[1];
@@ -89,7 +96,14 @@ await check('fill the hexagon outline with two trapezoids; a block across its ri
   near(p.x, 0, 1e-3, 'centred');
   t.api.put('square', 4, 3);
   t.drag('p1', new V3(1, 0, 0.3));
-  near(t.save().pieces[1].x, 4, 1e-9, 'refused across the rim');
+  near(t.save().pieces[1].x, 1, 0.05, 'left where it was let go');
+  assert.equal(t.save().pieces[1].loose, true, 'propped across the rim');
+  t.api.put('trapezoid', 4, 3, 180);
+  t.drag('p2', new V3(0, 0, 0.3));
+  assert.equal(t.save().pieces[2].loose, true, 'let go in the middle, it covers part of the top half');
+  t.drag('p2', new V3(0.05, -H() / 2 + 0.05, t.tg('p2').z));
+  assert.equal(t.save().pieces[2].loose, undefined, 'one nudge and the bottom half takes it');
+  near(t.save().pieces[2].y, -Math.sqrt(3) / 4, 1e-3, 'the hexagon is whole');
 });
 function H() { return Math.sqrt(3) / 2; }
 await check('keys: 1–6 take a block, Tab picks, arrows slide, Delete puts away', async () => {

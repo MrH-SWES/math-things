@@ -543,10 +543,10 @@ export function mount(ctx) {
     if (r.g) group.remove(r.g);
   }
   const anims = [];
-  const settle = (r) => !reduced() && anims.push({ r, t0: performance.now(), kind: 'drop' });
+  const settle = (r) => !reduced() && anims.push({ r, t0: performance.now() });
   function shake(r) {
     buzz([4, 30, 4]);
-    if (!reduced() && r) anims.push({ r, t0: performance.now(), kind: 'shake' });
+    if (r?.g) ctx.refuse?.(r.g);
   }
 
   // Lay n pieces of kind k on tray t: onto the end of its rows of that kind with room first, then in
@@ -660,6 +660,7 @@ export function mount(ctx) {
     const p = plan(t, k, 1);
     if (!p) {
       buzz([4, 30, 4]);
+      ctx.refuse?.(...runs.filter((r) => r.tray === t).map((r) => r.g)); // the money in the way
       live.textContent = `The ${TRAYS[t].name} is full.`;
       return false;
     }
@@ -997,18 +998,17 @@ export function mount(ctx) {
     e.preventDefault();
   });
 
-  // ── MOTION ── a laid piece drops the last centimetre and settles; a refused one shakes
+  // ── MOTION ── a laid piece drops the last centimetre and settles (a refused one shakes: ctx.refuse)
   function tick(now) {
     if (!anims.length) return false;
     for (let a = anims.length - 1; a >= 0; a--) {
-      const { r, t0, kind } = anims[a],
-        t = Math.min(1, (now - t0) / (kind === 'drop' ? 170 : 260));
+      const { r, t0 } = anims[a],
+        t = Math.min(1, (now - t0) / 170);
       if (!r.g || !runs.includes(r) || r.held) {
         anims.splice(a, 1);
         continue;
       }
-      if (kind === 'drop') r.g.position.z = MAT + 0.12 * (1 - t) * (1 - t);
-      else r.g.position.x = r.x + 0.05 * Math.sin(t * Math.PI * 6) * (1 - t);
+      r.g.position.z = MAT + 0.12 * (1 - t) * (1 - t);
       if (t >= 1) {
         r.g.position.set(r.x, r.y, MAT);
         anims.splice(a, 1);

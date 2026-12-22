@@ -414,6 +414,55 @@ function placePanel(t) {
   el.style.scale = Math.min(1, max / (w || 1), tall / (h || 1));
 }
 
+// One shared "no" (Will's app audit, Dec 22). A refused piece shakes its head where it is: a few
+// pixels each way whatever its size or distance, along the screen. The offset is put on only while
+// the frame is drawn, so the tool's own positions, picking and saved state never feel it. With
+// reduced motion it is one slow nudge.
+const refusals = [];
+const REFUSAL = 420;
+function refuse(...targets) {
+  const slow = reduced.matches;
+  for (const target of targets.flat()) {
+    if (!target) continue;
+    if (target instanceof Element) {
+      const x = slow ? [0, 5, 0] : [0, -7, 7, -5, 4, 0];
+      target.animate?.({ translate: x.map((n) => n + 'px 0') }, { duration: REFUSAL, easing: 'ease-in-out' });
+      continue;
+    }
+    if (!target.isObject3D) continue;
+    const at = refusals.findIndex((r) => r.object === target);
+    if (at >= 0) refusals.splice(at, 1);
+    refusals.push({ object: target, begin: performance.now(), slow });
+  }
+  if (refusals.length) dirty = true;
+}
+function nudged(now) {
+  const right = new V3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const reach = clamp(Math.min(innerWidth, innerHeight) * 0.012, 6, 14);
+  const rest = [];
+  for (let i = refusals.length - 1; i >= 0; i--) {
+    const { object, begin, slow } = refusals[i];
+    const k = (now - begin) / REFUSAL;
+    if (k >= 1 || !object.parent) {
+      refusals.splice(i, 1);
+      changed = dirty = true; // one last frame, at rest, with its shadow
+      continue;
+    }
+    const world = object.getWorldPosition(new V3());
+    const depth = Math.max(camera.near, -world.clone().applyMatrix4(camera.matrixWorldInverse).z);
+    const pixel = (2 * depth) / (innerHeight * camera.projectionMatrix.elements[5]);
+    const swing = slow ? Math.sin(Math.PI * k) * 0.8 : Math.sin(k * Math.PI * 5) * (1 - k * 0.6);
+    rest.push([object, object.position.clone()]);
+    object.position.copy(object.parent.worldToLocal(world.addScaledVector(right, swing * reach * pixel)));
+  }
+  return () => {
+    for (const [object, position] of rest) {
+      object.position.copy(position);
+      object.updateMatrixWorld();
+    }
+  };
+}
+
 // The groups are the persistence boundary. Parking retains the complete model,
 // including in-flight pieces, undo history, pending input and random choices.
 async function mount(spec) {
@@ -482,6 +531,7 @@ async function mount(spec) {
       t.changed = true;
       invalidate();
     },
+    refuse,
     // A new problem can replace the whole tray in one keystroke. Keep
     // picking and the support in step even before the next render.
     syncBounds(box) {
@@ -901,6 +951,7 @@ function loop(now) {
   busy = 0;
   last = now;
   if (!owner && controls.advance(now)) dirty = true;
+  if (refusals.length) dirty = true;
   const all = live();
   for (const t of all) {
     if (focus && t !== focus.tool) continue;
@@ -962,7 +1013,9 @@ function draw(all, moving = false) {
     bounds.union(local.clone().applyMatrix4(t.group.matrixWorld));
     parts.push([local, t.group.matrixWorld]);
   }
+  const settle = refusals.length ? nudged(performance.now()) : null;
   room.render(bounds, reach, parts, { moving, changed: fresh });
+  settle?.();
   // A court rising or sinking keeps drawing until it settles.
   if (room.settling()) dirty = true;
   for (const t of all) if (t.out && !t.animating) project(t);

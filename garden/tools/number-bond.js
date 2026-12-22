@@ -3,7 +3,7 @@
 // the same enamel counter as Plates & Bags, on a one-unit pitch.
 //
 // The teaching move: part, part, whole. Two part dishes hang from the whole on bond bars.
-// Tap a part to put a counter in it (red on the left, silver on the right); tap a counter, or
+// Tap a part to put a counter in it (red on the left, teal on the right); tap a counter, or
 // drag it out, to take it away. The whole always holds both parts together, reds first,
 // in rows of five, over a faint 10 that the counters cover as the whole fills. When the
 // whole is 10 the record a + b = 10 turns green. At most 15 counters in all; past that a part
@@ -68,8 +68,8 @@ export function mount(ctx) {
   const enamel = (color) =>
     new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12 });
   const redMat = enamel(RED);
-  // The original's second part is a silver bead: brushed and bright, not dark chrome.
-  const silverMat = new THREE.MeshPhysicalMaterial({ color: 0xe8e8ec, metalness: 0.18, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 });
+  // The second part is teal, the Hundred Chart's chip. The original's silver bead faded into the white dish.
+  const tealMat = enamel(0x12948b);
   const inkMat = enamel(INK);
   const bondMat = enamel(BOND);
   const ceramicMat = new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, color: 0xfbfaf7, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.1 });
@@ -133,7 +133,7 @@ export function mount(ctx) {
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.12, R + 0.12, 0.34, 40).rotateX(Math.PI / 2), hitMat);
     hit.position.z = 0.17;
     g.add(body, rim, hit);
-    g.userData = { hit, shake: 0 };
+    g.userData = { hit };
     return g;
   }
   const whole = dish(R_W, inkMat, 0.075);
@@ -243,10 +243,10 @@ export function mount(ctx) {
 
   // ── STATE ── the parts are the model; the whole is always both parts together
   const P = [[], []]; // counters in each part, in the order they went in
-  const W = [[], []]; // the whole's reds and silvers
+  const W = [[], []]; // the whole's reds and teals
   const dying = [];
   let order = []; // which part each counter went into, for Backspace
-  const mats = [redMat, silverMat];
+  const mats = [redMat, tealMat];
   const total = () => P[0].length + P[1].length;
 
   function layout() {
@@ -269,6 +269,8 @@ export function mount(ctx) {
     $('vW').textContent = w;
     const solved = w === TARGET;
     $('eq').classList.toggle('solved', solved);
+    // nothing is written until there is something in the dishes
+    $('record').classList.toggle('off', !recordOn || !w);
     if (solved && !wasSolved) {
       buzz([10, 40, 16]);
       live.textContent = `${a} and ${b} make ${TARGET}.`;
@@ -278,14 +280,13 @@ export function mount(ctx) {
 
   function add(s) {
     if (total() >= CAP) {
-      parts[s].userData.shake = performance.now(); // "uh uh": the desk is full
       buzz([4, 30, 4]);
-      requestRender();
+      ctx.refuse?.(parts[s]); // "uh uh": the desk is full
       return false;
     }
     const n = P[s].length + 1;
     P[s].push(makeCounter(mats[s], slot(PART[s], n - 1, n)));
-    // its twin in the whole appears where it belongs: reds first, then silvers
+    // its twin in the whole appears where it belongs: reds first, then teals
     const j = s === 0 ? W[0].length : W[0].length + W[1].length;
     W[s].push(makeCounter(mats[s], slot(WHOLE, j, total())));
     order.push(s);
@@ -324,7 +325,7 @@ export function mount(ctx) {
   $('bRec').onclick = () => {
     recordOn = !recordOn;
     $('bRec').setAttribute('aria-pressed', recordOn);
-    $('record').classList.toggle('off', !recordOn);
+    $('record').classList.toggle('off', !recordOn || !total());
   };
   on('keydown', (e) => {
     const k = e.key;
@@ -426,17 +427,6 @@ export function mount(ctx) {
         group.remove(dying[k]);
         dying.splice(k, 1);
       }
-    for (const p of parts) {
-      const u = p.userData;
-      let x = 0;
-      if (u.shake) {
-        const t = (now - u.shake) / 400;
-        x = t < 1 && !reduced() ? Math.sin(t * Math.PI * 4) * 0.12 * (1 - t) : 0;
-        if (t >= 1) u.shake = 0;
-        busy = true;
-      }
-      p.position.x = PART[parts.indexOf(p)].x + x;
-    }
     return busy;
   }
 

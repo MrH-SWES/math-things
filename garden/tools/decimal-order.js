@@ -8,10 +8,11 @@
 // are dealt onto the table in front of the board (hundreds down to thousandths). Drag each card into a
 // row, at any column: the student lines the decimal points up and puts the rows in order. Dropping onto
 // a row that is taken slides the cards below (or above) along to make room, as in the original. Ghost
-// zeros fill each card out to hundreds and thousandths in faint print (0.4 next to 0.400); place colours
+// zeros fill each card on the board out to hundreds and thousandths in faint print (0.4 next to 0.400);
+// a card still on the table shows only itself, so nothing prints across its neighbour. Place colours
 // tint each digit. Type a decimal (up to three digits each side) to make a card of your own.
 import * as THREE from 'three';
-import { V3, buzz, phys, enamel, matte, mesh, box, decal, pointer, gestures, tweens, RECORD_CSS, button, glyph, FONT, CLEAR } from '../kit.js';
+import { V3, buzz, refuse, phys, enamel, matte, mesh, box, decal, pointer, gestures, tweens, RECORD_CSS, button, glyph, FONT, CLEAR } from '../kit.js';
 
 export const COLS = 15,
   ROWS = 5,
@@ -83,7 +84,8 @@ export function insert(rows, card, to) {
 const ROW = 1.25;
 const CARD_D = 0.95,
   CARD_H = 0.05;
-const STAGE_Y = -ROWS * ROW - 1.4; // the table in front of the board, cards' centre line
+const TABLE_TOP = -ROWS * ROW - 0.3, // the table in front of the board: its back edge, and a line of cards
+  LINE = 1.06;
 
 export function mount(ctx) {
   const { group, on, requestRender } = ctx;
@@ -127,15 +129,27 @@ ${button('colorBtn', 'Place-value colours', '<svg viewBox="0 0 16 16" aria-hidde
       group.add(t);
     }
   }
-  const table = mesh(box(COLS + 0.4, 2.3, 0.08, 0.04), tableMat, false);
-  table.position.set(COLS / 2, STAGE_Y, -0.04);
+  // The table is deep enough for the cards waiting on it: three lines always, a fourth if it's needed.
+  const table = new THREE.Group();
   group.add(table);
+  let lines = 0;
+  const tableFront = () => TABLE_TOP - lines * LINE - 0.15;
+  function setTable(n) {
+    if (n === lines) return;
+    lines = n;
+    table.clear();
+    const d = TABLE_TOP - tableFront();
+    const m = mesh(box(COLS + 0.4, d, 0.08, 0.04), tableMat, false);
+    m.position.set(COLS / 2, TABLE_TOP - d / 2, -0.04);
+    table.add(m);
+  }
   const pieces = new THREE.Group();
   group.add(pieces);
   const anim = tweens();
 
   // ── A CARD ── the active slots on white enamel; ghost zeros printed faintly beyond its ends
-  function cardModel(val) {
+  // (only on the board, and only where the board has a column for them)
+  function cardModel(val, col) {
     const g = new THREE.Group();
     const s = slots(val),
       f = firstActive(val),
@@ -146,7 +160,7 @@ ${button('colorBtn', 'Place-value colours', '<svg viewBox="0 0 16 16" aria-hidde
     s.forEach((slot, i) => {
       const x = i - f + 0.5;
       const inside = i >= f && i < f + n;
-      if (!inside && !(state.zeros && slot.ghost)) return;
+      if (!inside && !(state.zeros && slot.ghost && col !== null && col + i - f >= 0 && col + i - f < COLS)) return;
       if (slot.c === 'dec' && slot.ghost && !inside) return;
       const ch = slot.ghost ? (slot.c === 'dec' ? '.' : '0') : slot.v;
       const color = slot.ghost ? '#c3c3c8' : state.color ? COLOR[slot.c] : '#1d1d1f';
@@ -158,42 +172,46 @@ ${button('colorBtn', 'Place-value colours', '<svg viewBox="0 0 16 16" aria-hidde
     return g;
   }
   function makeCard(val) {
-    const c = { val, row: -1, col: 0, model: cardModel(val) };
+    const c = { val, row: -1, col: 0, model: cardModel(val, null), worn: '' };
     c.model.userData.pick = { card: c };
     pieces.add(c.model);
     return c;
   }
+  // Reprint any card whose colours, zeros or place have changed.
   function redress() {
     for (const c of cards) {
+      const col = c.row < 0 ? null : c.col,
+        wear = `${state.color} ${state.zeros && col}`;
+      if (c.worn === wear) continue;
+      c.worn = wear;
       const p = c.model.position.clone();
       pieces.remove(c.model);
-      c.model = cardModel(c.val);
+      c.model = cardModel(c.val, col);
       c.model.userData.pick = { card: c };
       c.model.position.copy(p);
       pieces.add(c.model);
     }
     requestRender();
   }
-  // Waiting cards line up on the table, two rows if they must.
-  function home(c) {
-    if (c.row >= 0) return new V3(c.col, -(c.row + 0.5) * ROW, 0.012);
-    const waiting = cards.filter((k) => k.row < 0);
-    const i = waiting.indexOf(c);
-    let x = 0.3,
-      y = STAGE_Y + 0.5;
-    for (let k = 0; k < i; k++) {
-      const w = waiting[k].model.userData.n + 0.5;
-      x += w;
-      if (x + waiting[k + 1].model.userData.n > COLS) (x = 0.3), (y -= 1.05);
-    }
-    return new V3(x, y, 0.012);
-  }
+  // Waiting cards line up on the table, each in the first line that still has room for it.
   function lay(animate = true) {
+    redress();
+    const ends = [];
+    const seat = (c) => {
+      if (c.row >= 0) return new V3(c.col, -(c.row + 0.5) * ROW, 0.012);
+      const n = c.model.userData.n;
+      let k = ends.findIndex((x) => x + n <= COLS);
+      if (k < 0) k = ends.push(0.15) - 1;
+      const at = new V3(ends[k], TABLE_TOP - (k + 0.5) * LINE - 0.08, 0.012);
+      ends[k] += n + 0.35;
+      return at;
+    };
     for (const c of cards) {
-      const to = home(c);
+      const to = seat(c);
       if (animate) anim.add(c.model, to, 220);
       else c.model.position.copy(to);
     }
+    setTable(Math.max(3, ends.length));
     requestRender();
   }
   function changed(msg) {
@@ -222,7 +240,7 @@ ${button('colorBtn', 'Place-value colours', '<svg viewBox="0 0 16 16" aria-hidde
   const fromEntry = () => {
     const v = readEntry(entry.value);
     if (!String(entry.value).trim()) return;
-    if (!v || cards.length >= MAX_CARDS) return buzz([4, 30, 4]);
+    if (!v || cards.length >= MAX_CARDS) return refuse(ctx, entry);
     cards.push(makeCard(v));
     entry.value = '';
     lay();
@@ -279,7 +297,7 @@ ${button('colorBtn', 'Place-value colours', '<svg viewBox="0 0 16 16" aria-hidde
         changed(`${c.val} back on the table.`);
       } else {
         const free = grid.indexOf(null);
-        if (free < 0) return buzz([4, 30, 4]);
+        if (free < 0) return refuse(ctx, c.model);
         place(c, free, 7 - (3 - firstActive(c.val)));
         changed(`${c.val} in row ${free + 1}.`);
       }
@@ -298,7 +316,7 @@ ${button('colorBtn', 'Place-value colours', '<svg viewBox="0 0 16 16" aria-hidde
   dealCards();
 
   return {
-    bounds: () => new THREE.Box3(new V3(-0.2, STAGE_Y - 1.15, -0.1), new V3(COLS + 0.2, 0.15, 0.5)),
+    bounds: () => new THREE.Box3(new V3(-0.2, tableFront(), -0.1), new V3(COLS + 0.2, 0.15, 0.5)),
     focusElevation: 1.0,
     zero: () => new V3(0, 0, 0),
     directTap: (x, y) => !!grabAt(x, y),
@@ -314,7 +332,7 @@ ${button('colorBtn', 'Place-value colours', '<svg viewBox="0 0 16 16" aria-hidde
       const t = {};
       cards.forEach((c, i) => (t['card' + i] = c.model.position.clone().add(new V3(Math.min(1, c.model.userData.n) / 2, 0, CARD_H + 0.01))));
       for (let r = 0; r < ROWS; r++) for (let col = 0; col < COLS; col++) t[`r${r}c${col}`] = new V3(col + 0.5, -(r + 0.5) * ROW, 0.02);
-      t.table = new V3(COLS - 1.5, STAGE_Y - 0.6, 0.02);
+      t.table = new V3(COLS - 1.5, TABLE_TOP - 1.6, 0.02);
       return t;
     },
     deal: dealCards,

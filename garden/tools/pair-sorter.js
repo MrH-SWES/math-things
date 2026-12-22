@@ -9,7 +9,7 @@
 // in two rows on a board, one bead of each pair above the other, the leftover beside them, with the
 // skip count over the columns (2, 4, 6 … +1) and the sentence 11 = 5 + 5 + 1.
 import * as THREE from 'three';
-import { V3, buzz, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, tweens, RECORD_CSS, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, tweens, RECORD_CSS, CLEAR, button, glyph, FONT } from '../kit.js';
 
 export const PAIR_SLOTS = 10;
 const BEAD_R = 0.26;
@@ -217,7 +217,7 @@ ${button('resetBtn', 'Start over', CLEAR)}
     if (!complete || split) return;
     const right = count % 2 ? 'odd' : 'even';
     if (kind !== right) {
-      buzz([20, 40, 20]);
+      refuse(ctx, plaques.find((p) => p.userData.kind === kind));
       live.textContent = 'Look again at the pills.';
       return;
     }

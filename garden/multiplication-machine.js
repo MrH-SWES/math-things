@@ -22,7 +22,8 @@
 // ten-thousand, a tower 10 m tall.
 
 import { installPlaceValue, placeInk, explodeAttrs } from './place-value.js';
-import { CUBE_EDGE as CUBE, INSET as G } from './units.js';
+import { CUBE_EDGE as CUBE, INSET as G, FLATS_VIEW } from './units.js';
+import { machineParts } from './focus.js';
 import * as M from './multiplication-model.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -1004,7 +1005,9 @@ export function mountMultiplication(ctx) {
   // ── ANIMATION ──
   const shakeX = (t0, now) => {
     const t = (now - t0) / 380;
-    return t >= 0 && t < 1 && !REDUCED ? 0.45 * Math.sin(t * 34) * (1 - t) : 0;
+    if (t < 0 || t >= 1) return 0;
+    // with reduced motion a "no" is one slow nudge, never nothing
+    return REDUCED ? 0.225 * Math.sin(t * Math.PI) : 0.45 * Math.sin(t * 34) * (1 - t);
   };
   let previousFrame;
   function stepWorld(now, dt) {
@@ -1111,6 +1114,8 @@ export function mountMultiplication(ctx) {
     // The factor's ones on the rail are the tool's unit cubes
     unitMeshes: () => railPieces.filter((r) => r.q === 0).map((r) => r.mesh),
     faceForward: true,
+    ...FLATS_VIEW,
+    focusParts: () => machineParts(bounds),
     launchBounds: () => bounds.clone(),
     prepare() {
       for (const t of tokenList()) ctx.sizeHandle(t.g, 3.5, 30, t.pulse, true);

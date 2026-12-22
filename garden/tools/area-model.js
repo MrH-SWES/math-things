@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { DISK_DEPTH, ONE_VOLUME } from '../units.js';
 import { fractionColor } from '../math-things-fractions.js';
-import { V3, buzz, phys, matte, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, matte, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
 
 export const DENS = [2, 3, 4, 5, 6, 8, 10, 12];
 export const MAX = 2;
@@ -218,7 +218,7 @@ ${button('clearBtn', 'Start over', CLEAR)}
   }
   function change(side, dir) {
     const r = recut(f[side], dir);
-    if (!r) return buzz([4, 30, 4]);
+    if (!r) return refuse(ctx, $(side + (dir > 0 ? 'More' : 'Less')));
     f[side] = r;
     buzz(6);
     draw();

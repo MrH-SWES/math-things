@@ -298,7 +298,7 @@ ${CHIPS.map((c, k) => `<button class="tool bin" id="bin${k}" data-k="${k}" aria-
   for (let k = 0; k <= COVER; k++) $('bin' + k).onclick = () => choose(k);
   function turn(d) {
     const next = state.page + d;
-    if (next < 0 || next >= PAGES) return (buzz([4, 30, 4]), false);
+    if (next < 0 || next >= PAGES) return (buzz([4, 30, 4]), ctx.refuse?.($(d < 0 ? 'pagePrev' : 'pageNext')), false);
     state.page = next;
     cells = pages[next] ??= blank();
     drawPage();

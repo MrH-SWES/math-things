@@ -18,7 +18,7 @@ assert.equal(bars.choose(5,1),true);
 let v = bars.view();
 assert.deepEqual(v.ratio,{n:2,d:5});
 assert.deepEqual(v.rows.filter(x=>[5,6,10,15].includes(x.d)),[
-  {n:2,d:5,exact:true},{n:2,d:6,exact:false},{n:4,d:10,exact:true},{n:6,d:15,exact:true},
+  {n:2,d:5,exact:true},{n:0,d:6,exact:false},{n:4,d:10,exact:true},{n:6,d:15,exact:true},
 ]);
 bars.add(20);
 assert.deepEqual(bars.view().rows.at(-1),{d:20,n:8,exact:true});
@@ -28,6 +28,14 @@ bars.setLinked(false);
 bars.choose(6,2);
 assert.equal(bars.view().rows.find(r=>r.d===6).n,3);
 assert.equal(bars.view().rows.find(r=>r.d===15).n,6);
+// 3/4 never fills the halves: they stay empty and the line cuts through the second half.
+const three = newFractionBars([1,2,4,8]);
+three.choose(4,2);
+assert.deepEqual(three.view().rows,[{d:1,n:1,exact:true},{d:2,n:0,exact:false},{d:4,n:3,exact:true},{d:8,n:6,exact:true}]);
+three.add(3);
+assert.deepEqual(three.view().rows.find(r=>r.d===3),{d:3,n:0,exact:false});
+three.choose(4,2); // tap the third fourth again: back to 2/4
+assert.deepEqual(three.view().rows.find(r=>r.d===2),{d:2,n:1,exact:true});
 bars.reset();
 assert.deepEqual(bars.view().rows,[{n:1,d:1,exact:true}]);
 const step = newFractionBars([1,5,10]);
@@ -77,6 +85,7 @@ try{
   const pick = d => button(BAR,'[data-denominator="'+d+'"]');
   const presets = await button(BAR,'[data-denominator]').evaluateAll(buttons=>buttons.map(b=>Number(b.dataset.denominator)));
   assert.deepEqual(presets,QUICK_DENOMINATORS);
+  await press(button(BAR,'#more-bars'));
   for (const d of [100,5]) await press(pick(d));
   assert.deepEqual((await read(BAR)).state.rows.map(r=>r.d),[1,5,100]);
   assert.equal(await pick(100).isDisabled(),true);
@@ -100,7 +109,7 @@ try{
   const marked=(await read(BAR)).state;
   assert.deepEqual(marked.ratio,{n:2,d:5});
   assert.deepEqual(marked.rows.filter(x=>[5,6,10,15].includes(x.d)),[
-    {n:2,d:5,exact:true},{n:2,d:6,exact:false},{n:4,d:10,exact:true},{n:6,d:15,exact:true},
+    {n:2,d:5,exact:true},{n:0,d:6,exact:false},{n:4,d:10,exact:true},{n:6,d:15,exact:true},
   ]);
   await press(button(BAR,'#add-piece'));
   const advanced=(await read(BAR)).state;
@@ -111,7 +120,7 @@ try{
   await button(BAR,'#bar-denominator').fill('20');
   await press(button(BAR,'#add-bar'));
   assert.deepEqual((await read(BAR)).state.rows.at(-1),{n:12,d:20,exact:true});
-  console.log('PASS: real segment tap fills 2/5, 4/10, 6/15 and marks 2/6 approximate.');
+  console.log('PASS: real segment tap fills 2/5, 4/10, 6/15 and leaves sixths alone.');
   await summon(ARRAY);
   const original=(await read(ARRAY)).state;
   await press(button(ARRAY,'#maskBtn'));

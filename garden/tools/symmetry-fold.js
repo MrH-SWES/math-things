@@ -9,7 +9,7 @@
 // While folded, pencil on the folded half goes on its back, so unfolding shows the mirror image. The hand
 // slides shapes; one let go near the middle settles there.
 import * as THREE from 'three';
-import { V3, buzz, phys, porcelain, aluminium, mesh, box, pointer, gestures, tweens, reduced, RECORD_CSS, CLEAR, button, glyph } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, aluminium, mesh, box, pointer, gestures, tweens, reduced, RECORD_CSS, CLEAR, button, glyph } from '../kit.js';
 
 export const L = 6; // the sheet's side, in Garden units
 const H3 = Math.sqrt(3) / 2;
@@ -259,7 +259,7 @@ ${button('clearBtn', 'A new sheet', CLEAR)}
     requestRender();
   };
   function addShape(k) {
-    if (s !== 1) return buzz([4, 30, 4]);
+    if (s !== 1) return refuse(ctx, hinge); // the folded half is in the way
     // a new shape is drawn across the middle of the crease
     shapes.push({ id: nextShape++, type: k, x: 0, y: 0 });
     repaint();

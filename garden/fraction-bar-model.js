@@ -1,12 +1,20 @@
 // The Sync Equivalents behavior from Fraction Lab, using integer arithmetic.
 export const DEFAULT_DENOMINATORS = [1];
+// The first six are always on offer; the rest wait behind an arrow.
 export const QUICK_DENOMINATORS = [2, 3, 4, 5, 6, 8, 9, 10, 12, 16, 20, 100];
+export const FIRST_DENOMINATORS = 6;
 export const MAX_DENOMINATOR = 100;
 export const MAX_BARS = MAX_DENOMINATOR;
 export function projection(n, d, target) {
   const scaled = n * target;
   return { n: Math.floor((2 * scaled + d) / (2 * d)), exact: scaled % d === 0 };
 }
+// The pieces a bar shows for the amount on the line. A bar whose cuts can't land on it shows none: half of
+// a bar is not 3/4, and neither is a whole one. The line crosses its piece instead (Will's app audit, Dec 22).
+const matched = (ratio, target) => {
+  const p = projection(ratio.n, ratio.d, target);
+  return p.exact ? p.n : 0;
+};
 export function newFractionBars(initial = DEFAULT_DENOMINATORS) {
   let rows = [];
   let selected = null;
@@ -14,7 +22,7 @@ export function newFractionBars(initial = DEFAULT_DENOMINATORS) {
   let linked = true;
   function add(d) {
     if (!Number.isInteger(d) || d < 1 || d > MAX_DENOMINATOR || rows.length >= MAX_BARS) return false;
-    if (!rows.some(row => row.d === d)) rows.push({ d, n: d === 1 ? 1 : ratio && linked ? projection(ratio.n, ratio.d, d).n : 0 });
+    if (!rows.some(row => row.d === d)) rows.push({ d, n: d === 1 ? 1 : ratio && linked ? matched(ratio, d) : 0 });
     rows.sort((a, b) => a.d - b.d);
     selected = d;
     return true;
@@ -43,8 +51,8 @@ export function newFractionBars(initial = DEFAULT_DENOMINATORS) {
     selected = row.d;
     if (linked) {
       ratio = { n, d: row.d };
-      // Keep the whole visible as the measuring reference, not a rounded match.
-      for (const r of rows) if (r.d !== 1) r.n = projection(n, row.d, r.d).n;
+      // Keep the whole visible as the measuring reference.
+      for (const r of rows) if (r.d !== 1 && r !== row) r.n = matched(ratio, r.d);
     }
     return true;
   }

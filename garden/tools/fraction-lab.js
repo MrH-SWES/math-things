@@ -1,9 +1,14 @@
 // Native Garden Fraction Bars, adapted from the Sync Equivalents tab in apps/fraction-lab/index.html.
+//
+// Tap a piece and one line drops through every bar. A bar whose cuts land on the line fills to it (3/4 and
+// 6/8 and 9/12). A bar whose cuts don't is left alone: it stays pale with an empty box over its number, and
+// the line cuts through the piece, so nothing ever says 3/4 is a whole.
 import * as THREE from 'three';
 import { makePane } from '../glass.js';
+import { refuse } from '../kit.js';
 import { DISK_DEPTH, ONE_VOLUME } from '../units.js';
 import { fractionColorAny } from '../math-things-fractions.js';
-import { newFractionBars, QUICK_DENOMINATORS, MAX_BARS, MAX_DENOMINATOR } from '../fraction-bar-model.js';
+import { newFractionBars, QUICK_DENOMINATORS, FIRST_DENOMINATORS, MAX_BARS, MAX_DENOMINATOR } from '../fraction-bar-model.js';
 
 export function mount(ctx) {
   const { group, canvas, on, requestRender } = ctx;
@@ -16,26 +21,40 @@ export function mount(ctx) {
   const V3 = THREE.Vector3;
   const guideZ = DISK_DEPTH + 0.036;
   const planeZ = DISK_DEPTH;
+  // pictures, not words, on every button
+  const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const pick = (d) => `<button type="button" data-denominator="${d}" style="--c:${fractionColorAny(d)}" aria-label="Add 1/${d} bar" title="1/${d}"><span class="u" aria-hidden="true"><b>1</b><i></i><b>${d}</b></span></button>`;
   const ui = ctx.controls(
     `<div class="strip fraction-bars-tools">
-      <button type="button" id="sync-bars" aria-label="Sync equivalent fractions" title="Sync equivalent fractions" aria-pressed="true">Sync</button>
+      <button type="button" id="sync-bars" aria-label="Keep the bars equal" title="Keep the bars equal" aria-pressed="true">${icon('<rect x="3" y="3" width="18" height="5" rx="1.2"/><rect x="3" y="16" width="18" height="5" rx="1.2"/><path d="M14 1v22" stroke-dasharray="2.6 2.2"/>')}</button>
       <button type="button" id="add-piece" aria-label="Add one piece to the selected bar" title="Add one piece">+</button>
-      <button type="button" id="remove-bar" aria-label="Remove selected bar" title="Remove selected bar">Remove bar</button>
+      <button type="button" id="remove-bar" aria-label="Take the selected bar away" title="Take the selected bar away">${icon('<rect x="2.5" y="4" width="19" height="6" rx="1.2"/><path d="M9 4v6M15.3 4v6M8 17h8"/>')}</button>
       <button type="button" id="reset-bars" aria-label="Reset to a single whole bar" title="Reset to one whole">↺</button>
     </div>
     <div class="quantity unit-fraction-buttons" role="group" aria-label="Add a unit fraction bar">
-      ${QUICK_DENOMINATORS.map(d=>`<button type="button" data-denominator="${d}" aria-label="Add 1/${d} bar">1/${d}</button>`).join('')}
-      <div class="custom-denominator">
-        <input type="number" id="bar-denominator" min="1" max="100" step="1" inputmode="numeric" placeholder="1–100" aria-label="Custom denominator (1 to 100)">
-        <button type="button" id="add-bar" aria-label="Add custom denominator bar">Add bar</button>
+      ${QUICK_DENOMINATORS.slice(0, FIRST_DENOMINATORS).map(pick).join('')}
+      <button type="button" id="more-bars" aria-label="More sizes" title="More sizes" aria-expanded="false">${icon('<path d="M6 9l6 6 6-6"/>')}</button>
+      <div class="more-bars" id="moreBars" hidden>
+        ${QUICK_DENOMINATORS.slice(FIRST_DENOMINATORS).map(pick).join('')}
+        <label class="any-bar" title="Any size from 1 to 100"><span class="u" aria-hidden="true"><b>1</b><i></i></span><input type="number" id="bar-denominator" min="1" max="100" step="1" inputmode="numeric" aria-label="Any size, from 1 to 100"></label>
+        <button type="button" id="add-bar" aria-label="Add this bar" title="Add this bar">+</button>
       </div>
     </div>
     <div class="sr-only" id="bar-status" role="status" aria-live="polite"></div>`,
-    `.custom-denominator {grid-column:1 / -1;display:flex;justify-content:center;gap:5px}
-      .custom-denominator input {width:4.1em;font-size:14px;background:#fff9}
-      .fraction-bars-tools :is(#sync-bars,#remove-bar) {font-size:13px;font-weight:700}
-      .unit-fraction-buttons {display:grid;grid-template-columns:repeat(6, minmax(36px, 1fr));gap:3px;padding:5px 7px}
-      .unit-fraction-buttons button {font-size:13px;font-weight:650;padding:0 4px;background:#fff9;color:#26393b}`,
+    `.fraction-bars-tools button {min-width:44px;height:44px}
+      .fraction-bars-tools svg, #more-bars svg {width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      .quantity.unit-fraction-buttons, .more-bars {display:grid;grid-template-columns:repeat(7,44px);gap:4px}
+      .quantity.unit-fraction-buttons {padding:6px}
+      .more-bars {grid-column:1/-1}
+      .unit-fraction-buttons button {min-width:44px;height:44px;padding:0;background:#fff9;color:#26393b;font-weight:700}
+      .unit-fraction-buttons button[data-denominator] {border-bottom:5px solid var(--c)}
+      .u {display:inline-grid;justify-items:center;line-height:1;font:700 15px Lexend,system-ui,sans-serif}
+      .u i {display:block;width:1.4em;height:1.5px;margin:1.5px 0;background:currentColor}
+      .any-bar {display:grid;justify-items:center;align-content:center;grid-column:span 2;height:44px;border-radius:10px;background:#fff9;color:#26393b}
+      .any-bar .u {margin-bottom:1px;font-size:13px}
+      .any-bar .u b {font-weight:700}
+      .any-bar input {width:3.6em;min-height:22px;height:22px;font-size:15px;background:#fff;box-shadow:inset 0 0 0 1.5px #26393b55}
+      @media (max-width:360px) { .quantity.unit-fraction-buttons, .more-bars {grid-template-columns:repeat(7,40px)} .unit-fraction-buttons button {min-width:40px} }`,
   );
   const pane = makePane();
   group.add(pane.group);
@@ -65,7 +84,7 @@ export function mount(ctx) {
     mesh.castShadow = mesh.receiveShadow = true;
     marks.add(mesh);
   }
-  function label(value, y, emphasis, approximate) {
+  function label(value, y, emphasis, unmatched) {
     const cv = document.createElement('canvas');
     cv.width = 320;
     cv.height = 112;
@@ -73,8 +92,17 @@ export function mount(ctx) {
     g.font = (emphasis ? '800' : '650') + ' 66px Lexend, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = approximate ? '#655e56' : '#26393b';
-    g.fillText(value, 160, 56, 303);
+    g.fillStyle = unmatched ? '#8a847c' : '#26393b';
+    if (unmatched) {
+      // an empty box over the number: no count of these pieces makes the amount
+      const w = g.measureText(value)?.width ?? 0, x = 160 - (w + 54) / 2;
+      g.strokeStyle = '#8a847c';
+      g.lineWidth = 5;
+      g.setLineDash?.([9, 7]);
+      g.strokeRect(x + 2, 32, 44, 48);
+      g.textAlign = 'left';
+      g.fillText(value, x + 54, 56, 220);
+    } else g.fillText(value, 160, 56, 303);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     const geometry = new THREE.PlaneGeometry(1.84,.64);
@@ -112,7 +140,7 @@ export function mount(ctx) {
       lines.userData.cleanup=()=>geometry.dispose();
       lines.renderOrder=6;
       marks.add(lines);
-      label((r.exact ? '' : '≈ ') + r.n + '/' + r.d,y,r.d===state.selected,!r.exact);
+      label((r.exact ? r.n : '') + '/' + r.d,y,r.d===state.selected,!r.exact);
     }
     if (state.linked && state.ratio && state.ratio.n > 0 && state.ratio.n < state.ratio.d) {
       const marker=new THREE.Mesh(guideGeometry,guideMaterial);
@@ -130,15 +158,22 @@ export function mount(ctx) {
     ui.getElementById('add-bar').disabled=state.rows.length>=MAX_BARS;
     const present = new Set(state.rows.map(r=>r.d));
     for (const button of ui.querySelectorAll('[data-denominator]')) button.disabled=present.has(Number(button.dataset.denominator));
-    if (tell) ui.getElementById('bar-status').textContent=state.rows.map(r=>(r.exact?'':'Approximately ')+r.n+' over '+r.d).join(', ');
+    if (tell) ui.getElementById('bar-status').textContent=state.rows.map(r=>r.exact?r.n+' over '+r.d:'no number over '+r.d+' matches').join(', ');
     requestRender();
   }
   const number = ui.getElementById('bar-denominator');
+  const more = ui.getElementById('more-bars');
+  more.onclick = () => {
+    const open = ui.getElementById('moreBars').hidden;
+    ui.getElementById('moreBars').hidden = !open;
+    more.setAttribute('aria-expanded', String(open));
+    more.querySelector('path').setAttribute('d', open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6');
+  };
   const addCustom = () => {
     const d = Number(number.value);
     if (!Number.isInteger(d) || d<1 || d>MAX_DENOMINATOR) {
       ui.getElementById('bar-status').textContent='Choose a whole-number denominator from 1 to 100.';
-      return;
+      return refuse(ctx, number.parentElement);
     }
     if (model.add(d)) {number.value='';rebuild();}
   };

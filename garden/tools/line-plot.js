@@ -11,7 +11,7 @@
 // the fulcrum out, the median and IQR or the mean and MAD.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { V3, buzz, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
 
 // Values are kept in eighths of a whole, so halves, fourths and eighths all share one scale.
 export const CUTS = [1, 2, 4, 8],
@@ -159,6 +159,7 @@ ${button('clearBtn', 'Take every mark off', CLEAR)}
         const m = mesh(tileGeo, mats);
         m.position.set(xOf(e), 0, 0.1 + T / 2 + i * T);
         m.userData.pick = { k: Math.round((e * cuts) / 8), top: i === c - 1 };
+        m.userData.at = e;
         marksG.add(m);
       }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.26, 32), new THREE.MeshBasicMaterial({ color: 0x007aff, transparent: true, opacity: 0.6 }));
@@ -169,7 +170,7 @@ ${button('clearBtn', 'Take every mark off', CLEAR)}
     ctx.syncBounds?.(bounds());
     $('cutsLess').disabled = cuts === CUTS[0];
     $('cutsMore').disabled = cuts === CUTS.at(-1);
-    $('wholesLess').disabled = wholes <= 1 || [...counts.keys()].some((e) => e > (wholes - 1) * 8);
+    $('wholesLess').disabled = wholes <= 1;
     $('wholesMore').disabled = wholes >= MAX_WHOLES[cuts];
     for (const [id, onOff] of [['boxBtn', boxOn], ['meanBtn', meanOn], ['recordBtn', record]]) $(id).setAttribute('aria-pressed', String(onOff));
     requestRender();
@@ -260,10 +261,12 @@ ${button('clearBtn', 'Take every mark off', CLEAR)}
       live.textContent = (extra ? extra + ' ' : '') + (n ? `${n} marks.` + (record ? ` Total ${mixed(total)}, from ${mixed(lo)} to ${mixed(hi)}.` : '') : 'No marks.');
     }, 350);
   }
+  // the tiles standing in the way of a change, to shake
+  const tilesOf = (stuck) => marksG.children.filter((m) => m.userData.at !== undefined && stuck(m.userData.at));
   function add(k) {
     const e = eighthsAt(k),
       c = counts.get(e) || 0;
-    if (c >= MAX_STACK) return buzz([4, 30, 4]);
+    if (c >= MAX_STACK) return refuse(ctx, ...tilesOf((t) => t === e));
     counts.set(e, c + 1);
     buzz(5);
     drawMarks();
@@ -283,10 +286,10 @@ ${button('clearBtn', 'Take every mark off', CLEAR)}
     const ci = CUTS.indexOf(cuts);
     if (id === 'cuts-' || id === 'cuts+') {
       const next = CUTS[ci + (id === 'cuts+' ? 1 : -1)];
-      if (!next) return buzz([4, 30, 4]);
+      if (!next) return refuse(ctx, $(id === 'cuts+' ? 'cutsMore' : 'cutsLess'));
       // fewer cuts can't drop marks that sit between the new ticks
-      if (next < cuts && [...counts.keys()].some((e) => e % (8 / next))) return buzz([4, 30, 4]);
-      if (wholes > MAX_WHOLES[next]) return buzz([4, 30, 4]);
+      if (next < cuts && [...counts.keys()].some((e) => e % (8 / next))) return refuse(ctx, ...tilesOf((e) => e % (8 / next)));
+      if (wholes > MAX_WHOLES[next]) return refuse(ctx, $('cutsMore'));
       const e = eighthsAt(cursor);
       cuts = next;
       cursor = Math.round((e * cuts) / 8);
@@ -294,7 +297,9 @@ ${button('clearBtn', 'Take every mark off', CLEAR)}
       if (wholes >= MAX_WHOLES[cuts]) return;
       wholes++;
     } else {
-      if (wholes <= 1 || [...counts.keys()].some((e) => e > (wholes - 1) * 8)) return buzz([4, 30, 4]);
+      if (wholes <= 1) return refuse(ctx, $('wholesLess'));
+      const past = tilesOf((e) => e > (wholes - 1) * 8);
+      if (past.length) return refuse(ctx, ...past);
       wholes--;
       cursor = Math.min(cursor, ticks());
     }

@@ -14,7 +14,7 @@
 // decides. Tap a block to move it in or out, or drag it.
 import * as THREE from 'three';
 import { tier } from '../place-value-geometry.js';
-import { V3, buzz, reduced, phys, enamel, matte, mesh, box, decal, relabel, pointer, gestures, tweens, RECORD_CSS, EYE, CLEAR, button, glyph } from '../kit.js';
+import { V3, buzz, refuse, phys, enamel, matte, mesh, box, decal, relabel, pointer, gestures, tweens, RECORD_CSS, EYE, CLEAR, button, glyph } from '../kit.js';
 
 export const MAX = 999999;
 const WORDS = ['one', 'ten', 'hundred', 'thousand', 'ten thousand', 'hundred thousand'];
@@ -283,10 +283,8 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
     buzz(4);
     say('Back on the mat.');
   }
-  const shakes = [];
   function shake(b) {
-    buzz(4);
-    if (!reduced()) shakes.push({ b, t0: performance.now(), x: b.model.position.x, s: tier(b.p).dims.x });
+    refuse(ctx, b.model);
     say('That block stays: it is already a ' + WORDS[b.p] + ' or more.');
     requestRender();
   }
@@ -397,15 +395,6 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
 
   function tick(now) {
     let busy = anim.tick(now);
-    for (let i = shakes.length - 1; i >= 0; i--) {
-      const s = shakes[i],
-        t = (now - s.t0) / 280;
-      if (t >= 1) {
-        s.b.model.position.x = s.x;
-        shakes.splice(i, 1);
-      } else s.b.model.position.x = s.x + Math.sin(t * Math.PI * 6) * (1 - t) * 0.06 * s.s;
-      busy = true;
-    }
     return busy;
   }
 

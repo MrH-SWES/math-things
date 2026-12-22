@@ -2,14 +2,14 @@
 // Coordinates are local to ctx.group: x across, y away from the viewer, z up.
 //
 // The teaching move (K.MD.3, 1.MD.4): sort objects into categories, count each, and put the categories
-// in order by count. A ceramic dish holds a well of mixed glass beads in the middle and a ring of clear
-// tubes around it, one for each colour, each with a coloured foot. Drag a bead into the tube of its own
+// in order by count. A ceramic dish holds a well of mixed glass beads in the middle and clear tubes around
+// its far side, one for each colour, each with a coloured foot, so no tube stands between a child and the beads. Drag a bead into the tube of its own
 // colour and it drops in and stacks; a bead let go anywhere else rolls back into the well. When every
 // bead is sorted, the tubes come free: stand them in the rack beside the dish, from fewest to most. A
-// tube in its right place glows green at the foot, a wrong one red; when all are right the rack lights
-// up in turn. The tubes then make a bar graph of the sort. 3 to 5 colours, 6 up to 7 beads a colour.
+// tube in its right place gets a gold ring on top of the rack; a wrong one shakes its head. When all are
+// right the rings light up in turn and a check appears in front of each. (Gold, because two of the tubes are red and green.) The tubes then make a bar graph of the sort. 3 to 5 colours, 6 up to 7 beads a colour.
 import * as THREE from 'three';
-import { V3, buzz, phys, porcelain, mesh, box, pointer, gestures, reduced, RECORD_CSS, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, pointer, gestures, reduced, RECORD_CSS, CLEAR, button, glyph, FONT } from '../kit.js';
 
 export const COLORS = { red: '#DC143C', blue: '#4169E1', yellow: '#FFD700', green: '#4CBB17', orange: '#FF9F0A' };
 export const BASE = Object.keys(COLORS);
@@ -20,7 +20,7 @@ const TUBE_R = 0.32,
 const DISH_R = 3.5,
   WELL_R = 1.45,
   RING_R = 2.65;
-const RACK = { x: 5.6, gap: 0.95 };
+const RACK = { x: 5.6, gap: 1.05, top: 0.3, seat: 0.14 }; // a tube's foot sits `seat` up, in its hole
 // how many beads of each colour: at least one each, the rest spread at random, never more than 7 a colour
 export function makePool(colors, total, rand = Math.random) {
   const counts = new Array(colors).fill(1);
@@ -78,6 +78,7 @@ ${button('moreBeads', 'More beads', glyph('›'))}
     slots = [],
     phase = 1,
     done = false,
+    checks = [],
     glowAt = 0;
 
   // ── THE DISH AND THE RACK ──
@@ -90,7 +91,7 @@ ${button('moreBeads', 'More beads', glyph('›'))}
   group.add(dish, well);
   const rackG = new THREE.Group();
   group.add(rackG);
-  const wood = phys(0xb98552, { roughness: 0.45, clearcoat: 0.5 });
+  const wood = phys(0x6f4a2c, { roughness: 0.45, clearcoat: 0.5 }); // walnut, so gold shows on it
   const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.0, transparent: true, opacity: 0.22, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide });
   const beadMats = Object.fromEntries(BASE.map((c) => [c, phys(COLORS[c], { roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06 })]));
   const beadGeo = new THREE.SphereGeometry(BEAD_R, 24, 16);
@@ -102,13 +103,19 @@ ${button('moreBeads', 'More beads', glyph('›'))}
   function buildRack() {
     rackG.clear();
     const w = nColors * RACK.gap + 0.5;
-    const plank = mesh(box(w, 1.1, 0.3, 0.1), wood);
-    plank.position.set(RACK.x, 0, 0.15);
+    const plank = mesh(box(w, 1.7, RACK.top, 0.1), wood);
+    plank.position.set(RACK.x, -0.25, RACK.top / 2);
     rackG.add(plank);
+    checks = [];
     for (let i = 0; i < nColors; i++) {
-      const hole = new THREE.Mesh(new THREE.CircleGeometry(TUBE_R + 0.05, 32), new THREE.MeshStandardMaterial({ color: 0x5c3d22, roughness: 0.8 }));
-      hole.position.set(rackX(i), 0, 0.302);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(TUBE_R + 0.05, 32), new THREE.MeshStandardMaterial({ color: 0x2e1d10, roughness: 0.8 }));
+      hole.position.set(rackX(i), 0, RACK.top + 0.002);
       rackG.add(hole);
+      const check = decal('✓', '#FFD60A', 0.62, 0.62, { weight: 900 });
+      check.position.set(rackX(i), -0.76, RACK.top + 0.006);
+      check.visible = false;
+      rackG.add(check);
+      checks.push(check);
     }
   }
   function tubeMesh(color) {
@@ -120,8 +127,9 @@ ${button('moreBeads', 'More beads', glyph('›'))}
     foot.position.z = 0.08;
     const lip = mesh(new THREE.TorusGeometry(TUBE_R, 0.025, 8, 32), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.1, transparent: true, opacity: 0.5 }), false);
     lip.position.z = TUBE_H;
-    const glow = new THREE.Mesh(new THREE.RingGeometry(TUBE_R + 0.08, TUBE_R + 0.22, 40), new THREE.MeshBasicMaterial({ color: 0x34c759, transparent: true, opacity: 0.85 }));
-    glow.position.z = 0.01;
+    // a gold ring that rests on top of the rack, round the tube
+    const glow = new THREE.Mesh(new THREE.TorusGeometry(TUBE_R + 0.125, 0.05, 12, 48), new THREE.MeshBasicMaterial({ color: 0xffd60a, toneMapped: false }));
+    glow.position.z = RACK.top - RACK.seat + 0.05;
     glow.visible = false;
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(TUBE_R + 0.25, TUBE_R + 0.25, TUBE_H, 12).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false }));
     pad.position.z = TUBE_H / 2;
@@ -148,8 +156,8 @@ ${button('moreBeads', 'More beads', glyph('›'))}
     slots = new Array(nColors).fill(null);
     buildRack();
     BASE.slice(0, nColors).forEach((c, i) => {
-      // the ring starts at the front of the dish and goes round
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / nColors;
+      // from the dish's left side round the back to its right: the front stays open over the beads
+      const a = Math.PI * 1.08 - (Math.PI * 1.16 * i) / (nColors - 1);
       const t = { color: c, count: 0, home: { x: Math.cos(a) * RING_R, y: Math.sin(a) * RING_R }, slot: null };
       t.m = tubeMesh(c);
       t.m.position.set(t.home.x, t.home.y, 0);
@@ -195,24 +203,20 @@ ${button('moreBeads', 'More beads', glyph('›'))}
     for (const t of tubes) {
       t.slot = slots.indexOf(t);
       if (t.slot < 0) t.slot = null;
-      if (t.slot != null) t.m.position.set(rackX(t.slot), 0, 0.14);
+      if (t.slot != null) t.m.position.set(rackX(t.slot), 0, RACK.seat);
       else t.m.position.set(t.home.x, t.home.y, 0);
       carry(t);
     }
-    // a tube in its right place glows green at the foot, a wrong one red
+    // a tube in its right place gets its gold ring
     const want = order();
-    for (const t of tubes) {
-      const g = t.m.userData.glow;
-      g.visible = t.slot != null;
-      if (g.visible) g.material.color.set(t.count === want[t.slot] ? 0x34c759 : 0xff3b30);
-    }
+    for (const t of tubes) t.m.userData.glow.visible = t.slot != null && t.count === want[t.slot];
     const right = slots.every((t, i) => t && t.count === want[i]);
     if (right && !done) {
       done = true;
       glowAt = performance.now();
       buzz([10, 60, 10, 60, 20]);
       live.textContent = 'In order, fewest to most: ' + slots.map((t) => `${t.count} ${t.color}`).join(', ') + '.';
-      if (reduced()) for (const t of slots) t.m.userData.glow.material.color.set(0xffd700);
+      if (reduced()) checks.forEach((c) => (c.visible = true));
     }
     requestRender();
   }
@@ -276,12 +280,14 @@ ${button('moreBeads', 'More beads', glyph('›'))}
         // anywhere else it rolls back into the well
         const s = wellSpot();
         g.bead.m.position.set(s.x, s.y, BEAD_R + 0.01);
-        if (t) buzz([4, 30, 4]);
+        // the wrong tube shakes its head, with everything already in it
+        if (t) refuse(ctx, t.m, ...beads.filter((b) => b.tube === t).map((b) => b.m));
         return requestRender();
       }
       const i = slotNear(p);
       if (i > -1) (slots = insertAt(slots, i, g.tube)), buzz(6);
       placeTubes();
+      if (g.tube.slot != null && !g.tube.m.userData.glow.visible) refuse(ctx, g.tube.m, ...beads.filter((b) => b.tube === g.tube).map((b) => b.m));
     },
     tap: () => {},
   });
@@ -301,12 +307,14 @@ ${button('moreBeads', 'More beads', glyph('›'))}
     directTap: (x, y) => !!grabAt(x, y),
     tick(now) {
       if (!done || reduced() || !glowAt) return false;
-      // the rack lights up one tube at a time, left to right, then all of them shine
+      // the rack lights up one tube at a time, left to right: its ring swells and its check appears
       const t = now - glowAt;
-      slots.forEach((tube, i) => tube && t > i * 520 && tube.m.userData.glow.material.color.set(0xffd700));
-      const k = Math.max(0, (t - slots.length * 520) / 1000);
-      slots.forEach((tube) => tube && (tube.m.userData.glow.scale.setScalar(1 + 0.25 * Math.sin(k * Math.PI * 2) * Math.exp(-k))));
-      if (t > slots.length * 520 + 3000) return (glowAt = 0), true;
+      slots.forEach((tube, i) => {
+        const k = (t - i * 520) / 520;
+        if (k > 0) checks[i].visible = true;
+        tube.m.userData.glow.scale.setScalar(1 + 0.14 * Math.sin(Math.min(1, Math.max(0, k)) * Math.PI));
+      });
+      if (t > slots.length * 520) return (glowAt = 0), true;
       return true;
     },
     save: () => ({

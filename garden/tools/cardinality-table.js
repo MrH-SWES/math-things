@@ -7,7 +7,7 @@
 // middle of the table, where it becomes the total. Take a bead off and the total steps back. Add or take
 // away places to change how many the table holds.
 import * as THREE from 'three';
-import { V3, buzz, phys, mesh, decal, relabel, pointer, gestures, reduced, RECORD_CSS, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, mesh, decal, relabel, pointer, gestures, reduced, RECORD_CSS, CLEAR, button, glyph, FONT } from '../kit.js';
 
 export const MIN_SEATS = 1,
   MAX_SEATS = 20;
@@ -128,7 +128,7 @@ ${button('addSeat', 'Add a place', glyph('+'))}
   };
   const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   function addGuest() {
-    if (guests >= seats || anim) return buzz([4, 30, 4]);
+    if (guests >= seats || anim) return anim || refuse(ctx, beadsG);
     const index = guests++;
     buzz(6);
     if (reduced()) {
@@ -141,7 +141,7 @@ ${button('addSeat', 'Add a place', glyph('+'))}
     render();
   }
   function removeGuest() {
-    if (guests <= 0 || anim) return buzz([4, 30, 4]);
+    if (guests <= 0 || anim) return anim || refuse(ctx, socketsG);
     const index = --guests;
     buzz(4);
     say(`${guests} bead${guests === 1 ? '' : 's'} at the table.`);
@@ -164,7 +164,8 @@ ${button('addSeat', 'Add a place', glyph('+'))}
   }
   function changeSeats(d) {
     const n = seats + d;
-    if (anim || n < Math.max(MIN_SEATS, guests) || n > MAX_SEATS) return buzz([4, 30, 4]);
+    if (anim) return;
+    if (n < Math.max(MIN_SEATS, guests) || n > MAX_SEATS) return refuse(ctx, n < guests ? beadsG : socketsG);
     seats = n;
     buzz(4);
     render();

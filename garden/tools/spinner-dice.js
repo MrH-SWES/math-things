@@ -9,7 +9,7 @@
 // through its settings; × puts it away. Roll all uses every maker at once, and the eye adds them up.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { V3, buzz, phys, aluminium, mesh, box, decal, relabel, textTexture, pointer, gestures, reduced, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, aluminium, mesh, box, decal, relabel, textTexture, pointer, gestures, reduced, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
 
 export const KINDS = {
   spinner: [2, 3, 4, 5, 6, 8, 10].map((n) => ({ n, faces: n === 10 ? [...Array(10).keys()] : [...Array(n)].map((_, i) => i + 1) })),
@@ -248,7 +248,7 @@ ${button('clearBtn', 'Start over with two cubes', CLEAR)}
     $('addSpinner').disabled = $('addCube').disabled = $('addCards').disabled = devices.length >= MAX_DEVICES;
   }
   function add(kind, set = 0) {
-    if (devices.length >= MAX_DEVICES) return buzz([4, 30, 4]), null;
+    if (devices.length >= MAX_DEVICES) return refuse(ctx, devG), null;
     const d = { id: nextId++, kind, set, value: kind === 'cube' ? KINDS.cube[set].faces[0] : null, angle: 0, deck: null };
     devices.push(d);
     build(d);

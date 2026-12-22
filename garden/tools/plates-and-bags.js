@@ -100,9 +100,7 @@ export function mount(ctx) {
 .ans small { font-size: 0.45em; color: #86868b; font-weight: 800; }
 .pop { animation: pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
 @keyframes pop { 50% { transform: scale(1.14); } }
-.shake { animation: shake 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
-@keyframes shake { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
-@media (prefers-reduced-motion: reduce) { .pop, .shake { animation: none; } }`,
+@media (prefers-reduced-motion: reduce) { .pop { animation: none; } }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -699,16 +697,12 @@ export function mount(ctx) {
     update();
   }
   function shake(obj) {
-    if (!obj) return;
-    obj.userData.shake = performance.now();
-    requestRender();
+    if (obj) ctx.refuse?.(obj);
   }
   // "Uh uh": what cannot go around wiggles in place.
   function wiggle(ids) {
-    const now = performance.now();
-    ids.forEach((i) => (counters[i].userData.wig = now));
+    ctx.refuse?.(...ids.map((i) => counters[i]));
     buzz([4, 30, 4]);
-    requestRender();
   }
   function addTo(g) {
     const p = pileOf(S.P);
@@ -808,7 +802,7 @@ export function mount(ctx) {
       if (b.dataset.k === 'N') N = Math.min(40, Math.max(D, N + d));
       else D = Math.min(9, Math.max(2, Math.min(N, D + d)));
       if (N !== n0 || D !== d0) newProblem();
-      else pop(b.parentElement.querySelector('span'), 'shake');
+      else ctx.refuse?.(b.parentElement);
     });
 
   // ── POINTER ── the Garden hands this tool every pointer that starts on it
@@ -941,12 +935,6 @@ export function mount(ctx) {
         }
         busy = true;
       }
-      if (u.wig) {
-        const t = (now - u.wig) / 420;
-        u.body.position.x = t < 1 && !reduced() ? Math.sin(t * Math.PI * 5) * 0.09 * (1 - t) : 0;
-        if (t >= 1) u.wig = 0;
-        busy = true;
-      }
     }
     const reveal = (m) => {
       const u = m.userData,
@@ -958,14 +946,7 @@ export function mount(ctx) {
       else busy = true;
       m.visible = u.cur > 0.01;
       m.position.z = (u.cur - 1) * 0.9;
-      let x = 0,
-        rock = 0;
-      if (u.shake) {
-        const t = (now - u.shake) / 400;
-        x = t < 1 && !reduced() ? Math.sin(t * Math.PI * 4) * 0.12 * (1 - t) : 0;
-        if (t >= 1) u.shake = 0;
-        busy = true;
-      }
+      let rock = 0;
       if (u.rock) {
         const t = (now - u.rock) / 1000;
         rock = t < 1 && !reduced() ? Math.sin(t * Math.PI * 4) * 0.07 : 0;
@@ -986,9 +967,7 @@ export function mount(ctx) {
         }
         m.position.copy(u.pos);
         m.position.z += (u.cur - 1) * 0.9;
-        u.inner.position.x = x;
       } else {
-        for (const child of m.children) child.position.x = x;
         m.rotation.y = rock;
       }
     };

@@ -14,7 +14,7 @@
 //     the top number's pieces sit in the lanes; the bottom number is drawn as hollow outlines to fill
 //     tap a column's lane  → that many pieces lift into the outlines (taken away, they turn to glass) and what
 //                            is left drops below the line; its count is written in the answer row
-//     not enough           → "uh uh"; the puck above the next column with pieces calls "pick me"
+//     not enough           → "uh uh"; the puck under the next column with pieces calls "pick me"
 //     tap that puck        → one piece breaks into ten of the place to its right: that column's digit is crossed
 //                            out and its new count written above it, and the receiving column's too
 //
@@ -22,7 +22,8 @@
 // Same pieces, glass and pucks as Fair Share. 1 unit = one unit cube's cell. Screen-aligned: X right, Y up.
 
 import { installPlaceValue, placeInk, explodeAttrs } from './place-value.js';
-import { CUBE_EDGE as CUBE, INSET as G } from './units.js';
+import { CUBE_EDGE as CUBE, INSET as G, FLATS_VIEW } from './units.js';
+import { machineParts } from './focus.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -116,9 +117,9 @@ export function mountMachine(ctx, kind) {
   TOP.s = y;
   y -= 10 + PAD;
   const SUM_BOT = y;
-  // Addition's pucks sit under the answer row (where the ten is made); subtraction's above the lanes
-  // (where the borrowing is written).
-  const PUCK_Y = ADD ? SUM_BOT - 2.9 : TOP.a + PAD + 2.9;
+  // The pucks sit along the front edge, under the answer row. A standing flat hides whatever is behind it,
+  // so a puck behind the hundreds could not be found (Will's app audit, Dec 22).
+  const PUCK_Y = SUM_BOT - 2.9;
 
   // ── MATERIALS ── ones red, tens blue, hundreds gold, thousands green (the place-value palette)
   const PLACE = [0xdc143c, 0x4169e1, 0xffd700, 0x4cbb17];
@@ -155,6 +156,8 @@ export function mountMachine(ctx, kind) {
   }
   const MAT = PLACE.map((c) => enamelMaterial(c));
   const TAKEN = PLACE.map((c) => enamelMaterial(c, true));
+  // A flat stands up through the frost over a waiting column, so it goes pale itself.
+  const WAITING = PLACE.map((c) => enamelMaterial(new THREE.Color(c).lerp(new THREE.Color(0xf6f4f0), 0.6)));
   const metalMat = new THREE.MeshPhysicalMaterial({ color: 0xc4c6cb, metalness: 1, roughness: 0.3, anisotropy: 0.6 });
 
   // Local origin at a piece's top-left cell corner, so seams fall on whole units
@@ -288,6 +291,11 @@ export function mountMachine(ctx, kind) {
   function puckIcon(p) {
     return makeTex(`puck:${kind}:${p}`, 256, 256, (g) => {
       g.clearRect(0, 0, 256, 256);
+      // A white face in a metal rim, so the picture reads whatever the metal happens to reflect
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.arc(128, 128, 126, 0, 7);
+      g.fill();
       const r = (x, y2, w, h, c) => {
         g.fillStyle = c;
         g.beginPath();
@@ -324,8 +332,8 @@ export function mountMachine(ctx, kind) {
         }
       };
       const arrow = () => {
-        g.strokeStyle = 'rgba(0,0,0,0.45)';
-        g.lineWidth = 9;
+        g.strokeStyle = 'rgba(0,0,0,0.62)';
+        g.lineWidth = 11;
         g.lineCap = 'round';
         g.lineJoin = 'round';
         g.beginPath();
@@ -606,8 +614,8 @@ export function mountMachine(ctx, kind) {
     barS.to.set((left - 5.2) / 2, LINE_Y, 0.2);
     barS.wTo = 5.2 - left;
     signS.to.set(left - 3, TOP.b - 5, 0.4);
-    const hiY = ADD ? TOP.c + PAD + 0.5 : PUCK_Y + 2.3;
-    const loY = ADD ? PUCK_Y - 2.3 : SUM_BOT - 0.5;
+    const hiY = (ADD ? TOP.c : TOP.a) + PAD + 0.5;
+    const loY = PUCK_Y - 2.3;
     const tall = S.T === 2 ? 10.2 : 9; // a standing flat (or a carried cube) is ten deep
     bounds = new THREE.Box3(new V3(left - 5.6, loY, -0.5), new V3(0.5, hiY, tall));
     lockLook();
@@ -644,6 +652,9 @@ export function mountMachine(ctx, kind) {
         s.veilTo = part === 'm' && !open && !S.done[p] && W >= 0 ? 0.55 : 0;
       }
     }
+    for (const p of [2, 3])
+      for (const pc of ['c', 'a', 'b'].flatMap((r) => R[p][r]))
+        if (pc.mesh.material === MAT[p] || pc.mesh.material === WAITING[p]) pc.mesh.material = lanes[p].slabs.m.veilTo ? WAITING[p] : MAT[p];
     for (const t of tokens) if (t) t.dimTo = canPuck(t.p) ? 0 : 1;
     $('undo').disabled = !S.hist.length;
     $('reset').disabled = !S.hist.length;
@@ -1209,7 +1220,9 @@ export function mountMachine(ctx, kind) {
   }
   const shakeX = (t0, now) => {
     const t = (now - t0) / 380;
-    return t >= 0 && t < 1 && !REDUCED ? 0.45 * Math.sin(t * 34) * (1 - t) : 0;
+    if (t < 0 || t >= 1) return 0;
+    // with reduced motion a "no" is one slow nudge, never nothing
+    return REDUCED ? 0.225 * Math.sin(t * Math.PI) : 0.45 * Math.sin(t * 34) * (1 - t);
   };
 
   let previousFrame;
@@ -1338,6 +1351,8 @@ export function mountMachine(ctx, kind) {
     bounds: () => bounds,
     unitMeshes: () => R[0].a.map((pc) => pc.mesh),
     faceForward: true,
+    ...FLATS_VIEW,
+    focusParts: () => machineParts(bounds),
     // Largest tray including the final carry. Keep the room steady for
     // the entire problem sequence, even going from 7 + 5 to 999 + 999.
     launchBounds() {
@@ -1353,7 +1368,8 @@ export function mountMachine(ctx, kind) {
       return b;
     },
     prepare() {
-      for (const t of tokenList()) ctx.sizeHandle(t.g, 3.5, 30, t.pulse, true);
+      // big enough to read its picture on any screen, and never smaller than a fingertip
+      for (const t of tokenList()) ctx.sizeHandle(t.g, 3.5, Math.max(46, 3.7 / ctx.unitsPerPixel(t.g.position)), t.pulse, true);
     },
     save: () => ({
       kind,

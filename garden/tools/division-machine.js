@@ -11,7 +11,7 @@
 // pieces are wedges), rods and water (a litre jar poured out evenly into glass tanks). Dividend 1–12,
 // divisor 1–9.
 import * as THREE from 'three';
-import { V3, buzz, reduced, phys, enamel, steel, darkSteel, matte, mesh, box, lathe, decal, relabel, pointer, RECORD_CSS, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, reduced, phys, enamel, steel, darkSteel, matte, mesh, box, lathe, decal, relabel, pointer, RECORD_CSS, button, glyph, FONT } from '../kit.js';
 
 export const LIMITS = { dividend: [1, 12], divisor: [1, 9] };
 export const SHAPES = ['slab', 'puck', 'rod', 'water'];
@@ -426,7 +426,7 @@ ${button('runBtn', 'Pull the lever', glyph('▶'))}
     if (state.running) return;
     const [lo, hi] = LIMITS[key === 'a' ? 'dividend' : 'divisor'];
     const n = Math.max(lo, Math.min(hi, state[key] + d));
-    if (n === state[key]) return buzz([4, 30, 4]);
+    if (n === state[key]) return refuse(ctx, $(key === 'a' ? 'divRead' : 'dsrRead'));
     state[key] = n;
     reset();
   };

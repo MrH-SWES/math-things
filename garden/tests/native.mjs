@@ -152,7 +152,7 @@ if (want('ten-frame')) {
     assert.deepEqual(LAYOUTS, [[10, 10], [5], [10]]);
     const t = await load('ten-frame');
     const s = t.save();
-    assert.deepEqual([s.layout, s.color, s.record, s.red, s.bead, s.total], [0, 'red', false, 0, 0, 0]);
+    assert.deepEqual([s.layout, s.color, s.record, s.red, s.teal, s.total], [0, 'red', false, 0, 0, 0]);
     assert.equal(s.spots.length, 20);
     assert.ok(s.spots.every((c) => c === null));
     assert.equal(Object.keys(t.api.targets()).length, 20);
@@ -174,17 +174,17 @@ if (want('ten-frame')) {
     const t = await load('ten-frame');
     t.tap(spot(t, 0));
     assert.deepEqual([t.save().spots[0], t.save().total], ['red', 1]);
-    t.press('beadBtn');
-    assert.equal(t.save().color, 'bead');
-    assert.equal(t.els.get('beadBtn').getAttribute('aria-pressed'), 'true');
+    t.press('tealBtn');
+    assert.equal(t.save().color, 'teal');
+    assert.equal(t.els.get('tealBtn').getAttribute('aria-pressed'), 'true');
     assert.equal(t.els.get('redBtn').getAttribute('aria-pressed'), 'false');
     t.tap(spot(t, 7));
     t.tap(spot(t, 12));
     let s = t.save();
-    assert.deepEqual([s.red, s.bead, s.total, s.spots[0], s.spots[7], s.spots[12]], [1, 2, 3, 'red', 'bead', 'bead']);
+    assert.deepEqual([s.red, s.teal, s.total, s.spots[0], s.spots[7], s.spots[12]], [1, 2, 3, 'red', 'teal', 'teal']);
     t.tap(spot(t, 7)); // pluck, whatever colour is chosen
     s = t.save();
-    assert.deepEqual([s.spots[7], s.red, s.bead, s.total], [null, 1, 1, 2]);
+    assert.deepEqual([s.spots[7], s.red, s.teal, s.total], [null, 1, 1, 2]);
     t.press('redBtn');
     t.tap(spot(t, 12)); // an occupied spot is never overwritten by the other colour
     assert.deepEqual([t.save().spots[12], t.save().total], [null, 1]);
@@ -204,7 +204,7 @@ if (want('ten-frame')) {
     t.tap(spot(t, 1));
     t.tap(spot(t, 2));
     assert.match(rec().innerHTML, /^<span class="r">3<\/span>$/);
-    t.press('beadBtn');
+    t.press('tealBtn');
     t.tap(spot(t, 3));
     t.tap(spot(t, 4));
     const text = rec().innerHTML.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
@@ -212,14 +212,14 @@ if (want('ten-frame')) {
     t.press('recordBtn');
     assert.equal(box().hidden, true);
     assert.equal(t.save().total, 5, 'hiding the numbers changed the math');
-    assert.match(t.els.get('live').textContent, /3 red, 2 silver, 5 in all/);
+    assert.match(t.els.get('live').textContent, /3 red, 2 teal, 5 in all/);
   });
 
   await check('ten-frame: changing frames keeps counters in order and only to a size that holds them', async () => {
     const t = await load('ten-frame');
     t.press('redBtn');
     for (const i of [2, 5, 11]) t.tap(spot(t, i));
-    t.press('beadBtn');
+    t.press('tealBtn');
     for (const i of [8, 15]) t.tap(spot(t, i));
     const before = t.save();
     assert.equal(before.total, 5);
@@ -260,14 +260,14 @@ if (want('ten-frame')) {
   await check('ten-frame: clear takes every counter off and leaves the choices alone', async () => {
     const t = await load('ten-frame');
     t.press('recordBtn');
-    t.press('beadBtn');
+    t.press('tealBtn');
     for (let i = 0; i < 12; i++) t.tap(spot(t, i));
     assert.equal(t.save().total, 12);
     t.press('framesBtn');
     assert.equal(t.save().layout, 0, 'twelve fit no smaller frame');
     t.press('clearBtn');
     const s = t.save();
-    assert.deepEqual([s.total, s.layout, s.color, s.record], [0, 0, 'bead', true]);
+    assert.deepEqual([s.total, s.layout, s.color, s.record], [0, 0, 'teal', true]);
     assert.ok(s.spots.every((c) => c === null));
     assert.equal(t.group.children[1].children.length, 0, 'no counter meshes linger');
   });
@@ -314,10 +314,22 @@ if (want('ten-frame')) {
     assert.equal(t.save().spots[13], 'red');
   });
 
-  await check('ten-frame: a drag, a second finger or a cancel is not a tap', async () => {
+  await check('ten-frame: a swipe fills the seats it crosses, and from a counter it clears them', async () => {
     const t = await load('ten-frame');
-    t.drag(spot(t, 2), spot(t, 9));
-    assert.equal(t.save().total, 0);
+    t.drag(spot(t, 0), spot(t, 4), 30);
+    assert.deepEqual(t.save().spots.slice(0, 6), ['red', 'red', 'red', 'red', 'red', null]);
+    t.drag(spot(t, 1), spot(t, 3), 30);
+    assert.deepEqual(t.save().spots.slice(0, 5), ['red', null, null, null, 'red']);
+    // a second finger takes the pair for the room: the swipe is put back
+    const a = t.at(spot(t, 5)), b = t.at(spot(t, 7));
+    t.fire('pointerdown', { clientX: a.x, clientY: a.y });
+    t.fire('pointermove', { clientX: b.x, clientY: b.y });
+    t.fire('pointercancel', {});
+    assert.equal(t.save().total, 2);
+  });
+
+  await check('ten-frame: a second finger or a cancel is not a tap', async () => {
+    const t = await load('ten-frame');
     const { x, y } = t.at(spot(t, 4));
     t.fire('pointerdown', { clientX: x, clientY: y });
     t.fire('pointercancel', {});
@@ -333,9 +345,9 @@ if (want('ten-frame')) {
     const t = await load('ten-frame');
     t.fire('keydown', { key: '+' });
     t.fire('keydown', { key: '+' });
-    t.press('beadBtn');
+    t.press('tealBtn');
     t.fire('keydown', { key: '+' });
-    assert.deepEqual(t.save().spots.slice(0, 4), ['red', 'red', 'bead', null]);
+    assert.deepEqual(t.save().spots.slice(0, 4), ['red', 'red', 'teal', null]);
     t.fire('keydown', { key: '-' });
     assert.deepEqual(t.save().spots.slice(0, 3), ['red', 'red', null]);
   });

@@ -8,7 +8,7 @@
 // pair are printed; the eye prints the rest, and the reader's two values at its ends. Both lines are
 // 1.2 m long whatever their count, so more spaces means closer ticks, as in the original.
 import * as THREE from 'three';
-import { V3, buzz, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, steel, mesh, box, decal, relabel, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
 
 export const L = 12;
 const Y_TOP = 1.0,
@@ -155,7 +155,7 @@ ${button('clearBtn', 'Start over', CLEAR)}
   };
   function act(k, up) {
     const v = st[k] + (up ? 1 : -1);
-    if (v < LIMITS[k][0] || v > LIMITS[k][1]) return buzz([4, 30, 4]);
+    if (v < LIMITS[k][0] || v > LIMITS[k][1]) return refuse(ctx, $(k + (up ? 'More' : 'Less')));
     st[k] = v;
     // the reader stays on a mark: on the lines, and on a cut
     st.pos = Math.min(st.n, Math.round(st.pos * st.cuts) / st.cuts);

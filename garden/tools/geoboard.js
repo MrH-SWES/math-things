@@ -9,7 +9,7 @@
 // to unhook it. Pull a band back over the bin to put it away. The eye shows each band's perimeter (when
 // every side runs along the grid) and area (in halves as well), and marks its right angles.
 import * as THREE from 'three';
-import { V3, buzz, phys, aluminium, mesh, box, decal, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph } from '../kit.js';
+import { V3, buzz, refuse, phys, aluminium, mesh, box, decal, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph } from '../kit.js';
 
 export const N = 11; // pegs per side
 export const COLORS = ['#3A3D42', '#1F7A7A', '#7A3B6E', '#9A6A2F', '#5F6B2F', '#555B78'];
@@ -276,7 +276,7 @@ ${button('clearBtn', 'Take all the bands off', CLEAR)}
     buzz(6);
   }
   function hookNew() {
-    if (bands.length >= MAX_BANDS) return buzz([4, 30, 4]), null;
+    if (bands.length >= MAX_BANDS) return refuse(ctx, bin), null;
     const b = addBand(newSpot(bands));
     buzz(6);
     changed();
@@ -320,7 +320,7 @@ ${button('clearBtn', 'Take all the bands off', CLEAR)}
     start: (g, e) => {
       const p = ptr.onZ(e.clientX, e.clientY, BAND_Z);
       if (g.bin) {
-        if (bands.length >= MAX_BANDS) return buzz([4, 30, 4]), false;
+        if (bands.length >= MAX_BANDS) return refuse(ctx, bin), false;
         const q = pegAt(p ?? new V3(BIN.x, 0, 0));
         q.r = Math.max(0, q.r);
         g.b = addBand([q, { c: q.c < N - 1 ? q.c + 1 : q.c - 1, r: q.r }]);
@@ -387,7 +387,7 @@ ${button('clearBtn', 'Take all the bands off', CLEAR)}
             g.b.pts.splice(g.v, 1);
             buzz(6);
             changed();
-          } else buzz([4, 30, 4]);
+          } else refuse(ctx, g.b.g);
         } else lastTap = { b: g.b, v: g.v, time: now };
       }
     },

@@ -9,7 +9,7 @@
 // and left or right to turn it; tap it to open it all the way or fold it all the way. The buttons above
 // choose the solid and change its measurements; the eye writes the faces' areas and their total.
 import * as THREE from 'three';
-import { V3, buzz, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, reduced, RECORD_CSS, EYE, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, reduced, RECORD_CSS, EYE, button, glyph, FONT } from '../kit.js';
 
 export const UNIT = 0.5;
 const COLORS = { base: 0xe8e2d6, side: 0x4169e1, end: 0xdc143c, top: 0x4cbb17, tri: 0xff9f0a };
@@ -253,7 +253,7 @@ ${button('recordBtn', 'Show the faces\u2019 areas', EYE, false)}
           D = dims[kind];
         const minV = k === 'S' ? Math.floor(D.B / 2) + 1 : lo;
         const v = D[k] + step;
-        if (v < minV || v > hi) return buzz([4, 30, 4]);
+        if (v < minV || v > hi) return refuse(ctx, $('dim' + i + suffix));
         D[k] = v;
         if (D.S !== undefined && D.S <= D.B / 2) D.S = Math.floor(D.B / 2) + 1;
         buzz(5);

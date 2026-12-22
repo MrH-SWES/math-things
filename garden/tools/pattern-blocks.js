@@ -6,14 +6,15 @@
 // the orange square is the Geoboard's unit square, and the blocks are thick enough to pick up. Six wells
 // at the front hold the hexagon, trapezoid, blue rhombus, triangle, square and tan rhombus. Tap a well
 // and a block comes out in a free spot on the mat; or pull one straight out. Let go of a block near
-// another (or near an outline) and it settles corner to corner; a block never rests on top of another
-// or across an outline's rim. Tap a block for its turning bead, and drag the bead to turn it in 30°
+// another (or near an outline) and it settles corner to corner. Let go where it can't lie flat, on top of
+// another block or across an outline's rim, and it stays right there, propped up, and shakes: nudge it and
+// it drops into place (Will's app audit, Dec 22). Tap a block for its turning bead, and drag the bead to turn it in 30°
 // steps. Press and hold a block, then drag, to lift its whole design. Pull a block back to the wells to
 // put it away. ‹ › change the outline engraved in the middle of the mat (hexagon, large triangle, large
 // rhombus, large square, large hexagon, star, six designs of hexagon cells, staircase, bridge), each
 // one built from whole blocks. The eye shows the selected block's angles.
 import * as THREE from 'three';
-import { V3, buzz, phys, porcelain, mesh, box, decal, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, pointer, gestures, RECORD_CSS, EYE, CLEAR, button, glyph, FONT } from '../kit.js';
 
 const H = Math.sqrt(3) / 2;
 const c30 = Math.cos(Math.PI / 6),
@@ -219,9 +220,9 @@ export function trayBlocked(vs, tray) {
 
 const MAX_PIECES = 120;
 const T = 0.3; // a block's thickness
-const MW = 15,
-  MD = 11; // the mat
-const WELL = { y: -MD / 2 - 1.6, w: 2.55, d: 2.3, gap: 2.75 };
+const MW = 14,
+  MD = 9.6; // the mat: the tallest outline and a finger's width around it
+const WELL = { y: -MD / 2 - 1.36, w: 2.24, d: 1.98, gap: 2.32 };
 const wellX = (k) => (k - 2.5) * WELL.gap;
 
 export function mount(ctx) {
@@ -230,7 +231,7 @@ export function mount(ctx) {
     `<div class="strip">
 <div class="tools" role="group" aria-label="Outline">
 ${button('prevOutline', 'The outline before', glyph('‹'))}
-<span class="pb-o" id="outlineName">no outline</span>
+<span class="pb-o" id="outlineName" role="img" aria-label="No outline"></span>
 ${button('nextOutline', 'The next outline', glyph('›'))}
 </div>
 <div class="tools" role="group" aria-label="View">
@@ -239,7 +240,8 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
 </div>
 </div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
-    RECORD_CSS + `.pb-o { align-self: center; font: 700 14px ${FONT}; min-width: 8.5em; text-align: center; color: #3a3d42; }`,
+    RECORD_CSS + `.pb-o { align-self: center; display: grid; place-items: center; width: 44px; height: 36px; }
+.pb-o svg { width: 40px; height: 32px; overflow: visible; }`,
   );
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
@@ -258,7 +260,8 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
   const cabinet = mesh(box(6 * WELL.gap + 0.4, WELL.d + 0.4, 0.18, 0.08), cabinetMat);
   cabinet.position.set(0, WELL.y, -0.09);
   group.add(cabinet);
-  const wellPads = [];
+  const wellPads = [],
+    wellStacks = {};
   const pieceGeo = {},
     pieceMat = {};
   ORDER.forEach((k, i) => {
@@ -271,6 +274,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
       b.castShadow = true;
       b.position.set(wellX(i) + s * 0.05, WELL.y - s * 0.05, 0.03 + s * T);
       group.add(b);
+      (wellStacks[k] ??= []).push(b);
     }
     const pad = new THREE.Mesh(new THREE.BoxGeometry(WELL.w, WELL.d, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
     pad.position.set(wellX(i), WELL.y, 0.5);
@@ -319,7 +323,15 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
   function drawOutline() {
     trayG.clear();
     const vs = trayVerts();
-    $('outlineName').textContent = OUTLINES[outlineIx]?.name ?? 'no outline';
+    // the outline's own picture; an empty mat when there is none
+    const o = OUTLINES[outlineIx],
+      k = o ? Math.min(38 / o.width, 30 / o.height) : 0;
+    $('outlineName').innerHTML = `<svg viewBox="-20 -16 40 32" aria-hidden="true">${
+      o
+        ? `<path d="M${o.local.map((v) => (v.x * k).toFixed(2) + ' ' + (-v.y * k).toFixed(2)).join('L')}Z" fill="#d6cec1" stroke="#6f604b" stroke-width="1.8" stroke-linejoin="round"/>`
+        : '<rect x="-16" y="-11" width="32" height="22" rx="3" fill="#fff" stroke="#b9bbc1" stroke-width="1.8" stroke-dasharray="3.4 3"/>'
+    }</svg>`;
+    $('outlineName').setAttribute('aria-label', o ? `Outline: ${o.name}` : 'No outline');
     if (!vs.length) return;
     const shape = new THREE.Shape(vs.map((v) => new THREE.Vector2(v.x, v.y)));
     const fill = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: 0xd6cec1, roughness: 0.85 }));
@@ -341,7 +353,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
   group.add(piecesG);
   const pVerts = (p, x = p.x, y = p.y, rot = p.rot) => verts(p.type, x, y, rot);
   function place(p) {
-    p.m.position.set(p.x, p.y, p.lift ?? 0);
+    p.m.position.set(p.x, p.y, (p.lift ?? 0) + (p.up ?? 0));
     p.m.rotation.z = (p.rot * Math.PI) / 180;
   }
   function addPiece(type, x, y, rot = 0) {
@@ -364,15 +376,32 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
     const out = [p];
     for (let i = 0; i < out.length; i++) {
       const vs = pVerts(out[i]);
-      for (const o of pieces) if (!out.includes(o) && Math.hypot(o.x - out[i].x, o.y - out[i].y) < 3 && touching(vs, pVerts(o))) out.push(o);
+      for (const o of pieces) if (!out.includes(o) && !!o.loose === !!p.loose && Math.hypot(o.x - out[i].x, o.y - out[i].y) < 3 && touching(vs, pVerts(o))) out.push(o);
     }
     return out;
   }
   const blockedAt = (p, x, y, rot) => {
     const vs = pVerts(p, x, y, rot);
-    return trayBlocked(vs, trayVerts()) || pieces.some((o) => o !== p && overlaps(vs, pVerts(o)));
+    return trayBlocked(vs, trayVerts()) || pieces.some((o) => o !== p && !o.loose && overlaps(vs, pVerts(o)));
   };
-  const groupBlocked = (g) => g.some((p) => { const vs = pVerts(p); return trayBlocked(vs, trayVerts()) || pieces.some((o) => !g.includes(o) && overlaps(vs, pVerts(o))); });
+  const groupBlocked = (g) => g.some((p) => { const vs = pVerts(p); return trayBlocked(vs, trayVerts()) || pieces.some((o) => !g.includes(o) && !o.loose && overlaps(vs, pVerts(o))); });
+  // A block let go where it can't lie flat stays where the child put it, propped on whatever is under it, and
+  // shakes. It waits there until it is moved, or until what was in its way is gone.
+  function prop(list) {
+    for (const p of list) p.loose = true;
+    refuse(ctx, ...list.map((p) => p.m));
+  }
+  function settle() {
+    for (const p of pieces) if (p.loose && !blockedAt(p, p.x, p.y, p.rot)) p.loose = false;
+    for (const p of pieces) p.up = 0;
+    const under = pieces.filter((p) => !p.loose);
+    for (const p of pieces)
+      if (p.loose) {
+        const vs = pVerts(p);
+        p.up = Math.max(0.06, ...under.filter((o) => overlaps(vs, pVerts(o))).map((o) => o.up + T + 0.02));
+        under.push(p);
+      }
+  }
   // Blocks let go near other blocks or the outline settle corner to corner: the move that lines up the most corners wins.
   function snap(g) {
     const TT = 0.3,
@@ -384,7 +413,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
       pad = TT + 2;
     const bx = { l: Math.min(...xs) - pad, r: Math.max(...xs) + pad, t: Math.min(...ys) - pad, b: Math.max(...ys) + pad };
     const others = pieces
-      .filter((o) => !g.includes(o))
+      .filter((o) => !g.includes(o) && !o.loose)
       .map((o) => ({ o, vs: pVerts(o) }))
       .filter(({ vs }) => vs.some((v) => v.x > bx.l && v.x < bx.r && v.y > bx.t && v.y < bx.b));
     const theirs = others.flatMap(({ o, vs }) => snapPoints(o.type, vs)).concat(outlinePoints());
@@ -441,7 +470,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
   }
   function fromWell(type) {
     const spot = pieces.length < MAX_PIECES && freeSpot(type);
-    if (!spot) return buzz([4, 30, 4]), null;
+    if (!spot) return refuse(ctx, ...wellStacks[type]), null;
     const p = addPiece(type, spot.x, spot.y);
     buzz(6);
     select(p);
@@ -470,7 +499,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
     // straight away from the viewer at 0°, turning counterclockwise with the block
     const hx = p.x - Math.sin(a) * L,
       hy = p.y + Math.cos(a) * L,
-      z = T + 0.15;
+      z = T + 0.15 + (p.up ?? 0);
     bead.position.set(hx, hy, z);
     arm.scale.y = L;
     arm.position.set((p.x + hx) / 2, (p.y + hy) / 2, z);
@@ -485,7 +514,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
       const ua = Math.atan2(A.y - v.y, A.x - v.x),
         ub = Math.atan2(B.y - v.y, B.x - v.x);
       const r = 0.2,
-        zz = T + 0.01;
+        zz = T + 0.01 + (p.up ?? 0);
       const pts = [];
       if (sh.angles[i] === 90) {
         const q = r * 0.8;
@@ -509,7 +538,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
       by /= bl;
       if (bx * (p.x - v.x) + by * (p.y - v.y) < 0) (bx = -bx), (by = -by);
       const tag = decal(`${sh.angles[i]}°`, '#1D1D1F', 0.76, 0.42, { weight: 800 });
-      tag.position.set(v.x - bx * 0.42, v.y - by * 0.42, T + 0.02);
+      tag.position.set(v.x - bx * 0.42, v.y - by * 0.42, T + 0.02 + (p.up ?? 0));
       anglesG.add(tag);
     });
   }
@@ -522,6 +551,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
   // ── RECORD ──
   let liveTimer = 0;
   function changed() {
+    settle();
     pieces.forEach(place);
     drawSelection();
     $('recordBtn').setAttribute('aria-pressed', String(record));
@@ -537,6 +567,8 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
   function changeOutline(dir) {
     outlineIx = (outlineIx + dir + OUTLINES.length) % OUTLINES.length;
     drawOutline();
+    settle();
+    pieces.forEach(place);
     buzz(6);
     live.textContent = OUTLINES[outlineIx] ? `Outline: ${OUTLINES[outlineIx].name}.` : 'No outline.';
     requestRender();
@@ -583,21 +615,20 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
       const q = ptr.onZ(e.clientX, e.clientY, T);
       if (g.bare || !q) return false;
       if (g.well) {
-        if (pieces.length >= MAX_PIECES) return buzz([4, 30, 4]), false;
+        if (pieces.length >= MAX_PIECES) return refuse(ctx, ...wellStacks[g.well]), false;
         g.p = addPiece(g.well, q.x, q.y);
         g.fresh = true;
         g.off = { x: 0, y: 0 };
         buzz(4);
       } else if (g.handle) {
         g.p = selected;
-        g.rot0 = selected.rot;
         return;
       } else g.off = { x: g.p.x - q.x, y: g.p.y - q.y };
       if (g.lifted) {
         g.group = designOf(g.p);
         g.starts = g.group.map((p) => ({ x: p.x, y: p.y }));
         g.q0 = q;
-      } else g.x0 = g.p.x, g.y0 = g.p.y;
+      }
       if (selected && selected !== g.p) select(null);
     },
     move: (g, e) => {
@@ -628,7 +659,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
       const p = g.p;
       if (!p || !pieces.includes(p)) return;
       if (g.handle) {
-        if (blockedAt(p, p.x, p.y, p.rot)) (p.rot = g.rot0), buzz([4, 30, 4]);
+        if (blockedAt(p, p.x, p.y, p.rot)) prop([p]);
         else if (snap([p])) buzz(8);
         return changed();
       }
@@ -645,12 +676,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
         cy = Math.max(-MD / 2 + 0.2, Math.min(MD / 2 - 0.2, p.y)) - p.y;
       list.forEach((o) => ((o.x += cx), (o.y += cy)));
       if (snap(list)) buzz(8);
-      if (g.group ? groupBlocked(list) : blockedAt(p, p.x, p.y, p.rot)) {
-        if (g.fresh) removePiece(p);
-        else if (g.group) list.forEach((o, i) => ((o.x = g.starts[i].x), (o.y = g.starts[i].y)));
-        else (p.x = g.x0), (p.y = g.y0);
-        buzz([4, 30, 4]);
-      }
+      if (g.group ? groupBlocked(list) : blockedAt(p, p.x, p.y, p.rot)) prop(list);
       changed();
     },
     tap: (g) => {
@@ -683,20 +709,21 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
       const g = designOf(p),
         starts = g.map((q) => ({ x: q.x, y: q.y }));
       g.forEach((q) => ((q.x += mv[0]), (q.y += mv[1])));
-      if (groupBlocked(g) || g.some((q) => !inMat(q.x, q.y))) g.forEach((q, i) => ((q.x = starts[i].x), (q.y = starts[i].y))), buzz([4, 30, 4]);
+      if (groupBlocked(g) || g.some((q) => !inMat(q.x, q.y))) g.forEach((q, i) => ((q.x = starts[i].x), (q.y = starts[i].y))), refuse(ctx, ...g.map((q) => q.m));
     } else if (mv) {
       e.preventDefault();
       const step = e.shiftKey ? 1 : 0.25,
         x = p.x + mv[0] * step,
         y = p.y + mv[1] * step;
-      if (blockedAt(p, x, y, p.rot) || !inMat(x, y)) return buzz([4, 30, 4]);
+      // a block already propped up may slide across the others until it finds its place
+      if (!inMat(x, y) || (!p.loose && blockedAt(p, x, y, p.rot))) return refuse(ctx, p.m);
       p.x = x;
       p.y = y;
       if (!e.shiftKey) snap([p]);
     } else if (e.key === 'r' || e.key === 'R') {
       e.preventDefault();
       const rot = (((p.rot + (e.shiftKey ? -30 : 30)) % 360) + 360) % 360;
-      if (blockedAt(p, p.x, p.y, rot)) return buzz([4, 30, 4]);
+      if (!p.loose && blockedAt(p, p.x, p.y, rot)) return refuse(ctx, p.m);
       p.rot = rot;
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
@@ -731,7 +758,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
       return false;
     },
     save: () => ({
-      pieces: pieces.map((p) => ({ type: p.type, x: +p.x.toFixed(4), y: +p.y.toFixed(4), rot: p.rot })),
+      pieces: pieces.map((p) => ({ type: p.type, x: +p.x.toFixed(4), y: +p.y.toFixed(4), rot: p.rot, ...(p.loose && { loose: true }) })),
       outline: OUTLINES[outlineIx]?.name ?? null,
       selected: selected ? pieces.indexOf(selected) : -1,
       record,
@@ -739,7 +766,7 @@ ${button('clearBtn', 'Put every block away', CLEAR)}
     targets: () => {
       const t = { mid: new V3(0, 0, T) };
       ORDER.forEach((k, i) => (t['w_' + k] = new V3(wellX(i), WELL.y, T * 3)));
-      pieces.forEach((p, i) => (t['p' + i] = new V3(p.x, p.y, T)));
+      pieces.forEach((p, i) => (t['p' + i] = new V3(p.x, p.y, T + (p.up ?? 0))));
       trayVerts().forEach((v, i) => (t['o' + i] = new V3(v.x, v.y, T)));
       if (selected) t.handle = bead.position.clone();
       return t;

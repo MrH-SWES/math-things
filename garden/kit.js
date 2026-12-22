@@ -13,6 +13,12 @@ export function buzz(n) {
     if (!reduced() && navigator.vibrate) navigator.vibrate(n);
   } catch (_) {}
 }
+// "No", so it can be seen. A move the math won't allow shakes the thing itself: a piece on the floor, or
+// a button or box in the panel. The buzz is only a phone's extra; a board, an iPad or a Chromebook has none.
+export function refuse(ctx, ...targets) {
+  buzz([4, 30, 4]);
+  ctx.refuse?.(...targets);
+}
 
 // The room's place-value enamel (place-value.js): PLACE[0] ones, [1] tens, [2] hundreds …; tenths and hundredths.
 export const PLACE = ['#DC143C', '#4169E1', '#FFD700', '#4CBB17', '#FF7F00', '#6B3FA0', '#FF00FF'];

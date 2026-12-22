@@ -11,7 +11,7 @@
 // the rail. A strip never slides off the tray. Supports, as in the original's teacher panel: the rail,
 // place colours, column guides, marked ones and a magnet that pulls a strip home when it is close.
 import * as THREE from 'three';
-import { V3, buzz, phys, enamel, matte, mesh, box, decal, pointer, gestures, tweens, RECORD_CSS, button, glyph, FONT, NEW } from '../kit.js';
+import { V3, buzz, refuse, phys, enamel, matte, mesh, box, decal, pointer, gestures, tweens, RECORD_CSS, button, glyph, FONT, NEW } from '../kit.js';
 
 export const COLS = 9,
   ANCHOR = 5;
@@ -260,7 +260,7 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
         return;
       }
       live.textContent = r.error;
-      return buzz([4, 30, 4]);
+      return refuse(ctx, custom);
     }
     state.custom = r.sets;
     state.ci = 0;

@@ -16,7 +16,7 @@
 // the rail to snap it into its place; tap a loose card to snap it, tap a laid card to put it away.
 // Type a number to lay out its cards. Labels name each place under the rail.
 import * as THREE from 'three';
-import { V3, buzz, phys, enamel, matte, mesh, box, decal, relabel, textTexture, pointer, gestures, tweens, FONT, RECORD_CSS, EYE, CLEAR, glyph, button } from '../kit.js';
+import { V3, buzz, refuse, phys, enamel, matte, mesh, box, decal, relabel, textTexture, pointer, gestures, tweens, FONT, RECORD_CSS, EYE, CLEAR, glyph, button } from '../kit.js';
 
 // Exponents −3 … 6 and the original's palette and names.
 export const PLACES = [6, 5, 4, 3, 2, 1, 0, -1, -2, -3];
@@ -349,7 +349,7 @@ ${button('clearBtn', 'Clear the desk', CLEAR)}
       }),
   );
   $('expandBtn').onclick = () => {
-    if (!railCards().length && !state.expanded) return buzz([4, 30, 4]);
+    if (!railCards().length && !state.expanded) return refuse(ctx, $('expandBtn'));
     state.expanded = !state.expanded;
     lay();
     buzz(6);
@@ -368,7 +368,7 @@ ${button('clearBtn', 'Clear the desk', CLEAR)}
   const num = $('num');
   const submit = () => {
     const n = parseFloat(String(num.value).replace(/,/g, ''));
-    if (!layNumber(n)) return buzz([4, 30, 4]);
+    if (!layNumber(n)) return refuse(ctx, num);
     lay();
     buzz(6);
     changed();

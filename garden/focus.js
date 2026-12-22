@@ -1,6 +1,6 @@
 // The shared camera's focus and clip rules, for any tool that wants the room to look
 // at one thing at its own magnitude. Pure math plus two small camera writes.
-import { MathUtils, Vector3 } from 'three';
+import { Box3, MathUtils, Vector3 } from 'three';
 
 // Distance from a perspective camera at which a sphere of this radius fills the narrower field.
 export function frameDistance(radius, fovDeg, aspect, margin = 1.3) {
@@ -54,8 +54,19 @@ export function restorePose(camera, controls, pose, baseMin = pose.minDistance) 
 
 // An open tray, its upright rail and a stack of cubes fill only part
 // of their enclosing box. Use the actual parts for the projected outline.
+// A machine is a low tray with its hundreds standing at the back left. Framing the empty air above
+// the rest of the tray would only make everything smaller.
+export function machineParts({ min, max }) {
+  const low = new Box3(min.clone(), new Vector3(max.x, max.y, Math.min(max.z, 1.4)));
+  const flats = new Box3(
+    new Vector3(min.x + 0.06 * (max.x - min.x), (min.y + max.y) / 2, min.z),
+    new Vector3(min.x + 0.66 * (max.x - min.x), max.y - 0.8, max.z),
+  );
+  return [low, flats];
+}
+
 export function focusBoxes(tool) {
-  const parts = tool.api.surfaces ?? tool.api.solids?.();
+  const parts = tool.api.focusParts?.() ?? tool.api.surfaces ?? tool.api.solids?.();
   return parts?.length > 1 ? parts : [tool.api.bounds()];
 }
 
