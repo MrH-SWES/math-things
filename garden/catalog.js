@@ -7,7 +7,7 @@ export const sections = [
   ['Machines', ['addition-machine', 'subtraction-machine', 'multiplication-machine', 'plates-and-bags', 'fair-share', 'fair-share-estimate', 'partial-quotients']],
   ['Measuring', ['the-dial', 'pan-balance', 'balance-scale', 'liquid-volume', 'money', 'protractor', 'measure-bench', 'bar-model-3d', 'zooming-number-line']],
   ['Number lines', ['number-line', 'fraction-number-line', 'volume-space', 'exponent-understander', 'array-architect-3d', 'division-architect-3d', 'rekenrek', 'ten-frame', 'number-bond', 'multiple-stacks']],
-  ['Base ten', ['place-value-blocks-original', 'hundred-chart', 'place-value-cards', 'rounding-blocks', 'rounding-waves', 'line-up-the-ones', 'decimal-order']],
+  ['Base ten', ['place-value-blocks-original', 'hundred-chart', 'facts-table', 'place-value-cards', 'rounding-blocks', 'rounding-waves', 'line-up-the-ones', 'decimal-order']],
   ['Fractions', ['fraction-lab', 'fraction-pieces', 'fraction-tabletop']],
   ['Geometry', ['polygon-jig']],
 ];
@@ -50,6 +50,7 @@ export const catalog = [
   ['rounding-waves', 'Rounding Waves', 0],
   ['line-up-the-ones', 'Line Up the Ones', 0],
   ['decimal-order', 'Decimal Order', 0],
+  ['facts-table', 'Facts Table', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({

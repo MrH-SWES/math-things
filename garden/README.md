@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 37 Math Things. Thirty-five can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 38 Math Things. Thirty-six can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -71,6 +71,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Rounding Waves | [apps/rounding-waves/index.html](../apps/rounding-waves/index.html) | Type 245, round to tens and drop the ball: it lands balanced on the peak and the breeze pushes it into 250; 3.27 to tenths rolls into 3.3 |
 | Line Up the Ones | [apps/line-up-the-ones/index.html](../apps/line-up-the-ones/index.html) | Slide 6, 193, 82 and 5 under 47 until every ones tile (with its stud) rests against the brass rail; load 23.4, 6.08, 105 and line up the decimal points |
 | Decimal Order | [apps/decimal-order/index.html](../apps/decimal-order/index.html) | Deal five decimals, drag each into a row with its point in the same column, and order them; turn on ghost zeros to read 0.4 as 0.400 |
+| Facts Table | [apps/facts-table/index.html](../apps/facts-table/index.html), on the Hundred Chart's tray | Lay teal chips on the doubles (0, 2, 4 … 20); tap the 5 on the edge to chip the whole 5s column; switch to × and see where the same facts land; cover 7 × 8 |
 
 ### Measuring angles and mass
 
@@ -176,6 +177,10 @@ The place buttons choose which nine cards wait in the drawer in front of the des
 ### Ordering decimals
 
 **Decimal Order** is a board of five rows, fifteen one-unit columns, with a table in front where five decimal cards are dealt (hundreds down to thousandths, all different). Each card is white enamel with one digit a column and the decimal point in a column of its own. Drag a card into a row at any column: the student lines the points up and puts the rows in order. A row that is taken slides the cards below it (or above, when there is no room below) along to make room, as in the original; drag a card off the board to put it back on the table. A tap on a waiting card lays it in the first empty row with its point in the middle column; a tap on a laid card sends it back. **Ghost zeros** print faint zeros out to hundreds and thousandths beyond each card, and **place colours** tint each digit. Type a decimal (up to three digits each side, eight cards at most) and press Enter to add a card. **D** deals, **0** shows ghost zeros. It stacks at its zero, the front-left of the board. `node garden/tests/decimal-order.mjs` checks the cards, the dealer and the row shuffling without a browser. The original app stays at `apps/decimal-order/`.
+
+### Facts to 10 + 10 and 10 × 10
+
+The **Facts Table** is the Hundred Chart's sibling: 0 to 10 each way on an aluminium tray, one porcelain tile a Garden unit, so column *c* spans *c* to *c* + 1. Each tile holds *r* + *c*, or *r* × *c* when the sign button switches to ×; the chips stay put, so a pattern can be seen in both tables. The numbers being added or multiplied sit on a brushed-metal edge a step out, 0–10 along the back and down the left, with the sign in the corner, and a dark groove runs after the 5s. Choose teal, plum or gold and tap or drag across facts (a stroke that starts on a fact without that chip lays it, one that starts on it lifts), or lay brushed-metal covers to hide a fact and recall it; a covered fact takes no chips. Tap an edge number to lay the chip along its whole row or column, and again to lift it. The eye counts each colour. Arrow keys move a blue ring, **Space** lays or lifts, **1**–**4** choose, **X** switches the table. It stacks at its zero, the left edge of the 0 column. `node garden/tests/facts-table.mjs` checks the tool without a browser. The original app stays at `apps/facts-table/`.
 
 ### Working with groups
 

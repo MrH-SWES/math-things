@@ -209,6 +209,10 @@ async function run(width, height, touch) {
         await hit(targets.card0);
         assert.ok((await tool(id)).state.rows.some((r) => r));
         break;
+      case 'facts-table':
+        await hit(targets.f3x4);
+        assert.equal((await tool(id)).state.teal, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
