@@ -312,6 +312,10 @@ async function run(width, height, touch) {
         assert.ok(Math.abs((await tool(id)).state.yaw - y0) > 0.3);
         break;
       }
+      case 'chance-lab':
+        await hit(targets.maker0);
+        assert.equal((await tool(id)).state.trials, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

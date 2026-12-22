@@ -1,6 +1,6 @@
 # Math Things. Tool Garden
 
-The Garden has 59 Math Things. Fifty-seven can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
+The Garden has 60 Math Things. Fifty-eight can sit in the eight floor docks. Zooming Number Line and the loose Place Value Blocks use the whole room. Docked and undocked instruments share one camera and the same world units.
 
 Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2. The file contains the room, instruments, previews, font and Three.js. It works offline. No install, account or server is needed.
 
@@ -96,6 +96,7 @@ The [reconciliation notes](RECONCILIATION.md) describe an earlier checkpoint. Th
 | Circles (Upper Garden) | [apps/circles/index.html](../apps/circles/index.html) | Drag the wheel along its track: the red rim lays down a little past the third blue diameter; switch to wedges and tap them into a row |
 | Crossing Lines (Upper Garden) | [apps/crossing-lines/index.html](../apps/crossing-lines/index.html) | Drag the crossing line's knob to 120°: the red and blue angles swap sizes, and opposite angles stay equal; turn on parallels and both crossings match |
 | Slicing Solids (Upper Garden) | [apps/slicing-solids/index.html](../apps/slicing-solids/index.html) | Choose the pyramid and tilt the cut to 30°: the red cut is a pentagon, and the same pentagon lies on the plate beside it |
+| Chance Lab (Upper Garden) | [apps/chance-lab/index.html](../apps/chance-lab/index.html) | Run the 4-part spinner 1,000 times with the eye on: every bar settles near its dashed line at one in four |
 
 ### Measuring angles and mass
 
@@ -251,6 +252,8 @@ The **Pair Sorter** is a porcelain mat with a dish of crimson beads in the middl
 **Crossing Lines** (Upper Garden) lays two steel rods across a round porcelain board, 80 cm long, crossing in the middle. The four angles at the crossing come in two sizes that add to 180°, and equal angles share a colour, red or blue. Drag the crimson knob at the end of either rod round the board to turn it, in whole degrees; the rods never lie closer than 5° to each other. The parallels button swaps the first rod for a pair of parallel rods, marked with arrowheads, cut by the crossing rod, and both crossings show the same two sizes; the pair's knob sits on the end of the upper rod. The eye writes each angle's size. **Tab** chooses a rod, **←** and **↑** turn it counterclockwise and **→** and **↓** clockwise, and Shift turns it 10° at a time. Its pivot is the middle of the board. `node garden/tests/crossing-lines.mjs` checks the turning, the angle sizes and the parallels without a browser. The original app stays at `apps/crossing-lines/`.
 
 **Slicing Solids** (Upper Garden) stands a solid on a porcelain turntable (a box, a triangular prism lying on its side, a square pyramid, a cylinder, a cone or a sphere, each about 20 cm across) with a pale blue sheet passing through it. What lies below the sheet stays solid, what lies above it turns to glass, and the cut face is red; the same red shape lies on a plate beside the turntable at true size, seen straight on. Drag the sheet up or down to move the cut, and drag the solid or the sheet sideways to turn the solid. The buttons above choose the solid, move the cut in steps of 5% of the way through, and tilt it from level to upright in 15° steps; the sheet stops at the turntable's top. **↑** and **↓** move the cut, **←** and **→** turn the solid, and **[** and **]** tilt the cut. Its pivot is the middle of the turntable. `node garden/tests/slicing-solids.mjs` checks the solids, the cut shapes and the controls without a browser. The original app stays at `apps/slicing-solids/`.
+
+**Chance Lab** (Upper Garden) stands one number maker on a porcelain tray, or two at once: a spinner of 2 to 8 equal parts, a number cube, or a cloth bag of coloured marbles (up to 9 of each of four colours, shown in a little rack at its foot). Run it once, 10, 100 or 1,000 times with the buttons above, or tap the maker to run it once; a single run spins, rolls or draws in full, and a batch gives a quicker turn that lands on its last result. A results board stands behind and shows how often each result came up, as a share of all the trials; with two makers it shows a grid of every pair, darker where a pair came up more. The eye adds each count, a dashed line where the chance says each bar should land, and the number of trials. Changing a maker starts the results over. **Space** runs it once, and **1**, **2**, **3** and **4** run it 1, 10, 100 and 1,000 times. Its pivot is the middle of the tray. `node garden/tests/chance-lab.mjs` checks the makers, their chances, runs and the pair grid without a browser. The original app stays at `apps/chance-lab/`.
 
 ### Working with groups
 
