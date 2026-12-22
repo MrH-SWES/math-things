@@ -190,6 +190,10 @@ async function run(width, height, touch) {
         await hit(targets.n5);
         assert.deepEqual((await tool(id)).state.left, ['n5']);
         break;
+      case 'place-value-cards':
+        await hit(targets.d4);
+        assert.deepEqual((await tool(id)).state.rail, ['4']);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');
