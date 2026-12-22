@@ -143,7 +143,9 @@ try {
   await tap(point);
   await summon(VOL);
   assert.equal((await dockOf(VOL)).k, 0);
-  assert.notDeepEqual((await inspect()).camera, initial);
+  const landed = (await tool(VOL)).rect;
+  assert.ok(landed.l >= 0 && landed.r <= width && landed.top >= 0 && landed.b <= height, 'it lands in view');
+  close(heading((await inspect()).camera), heading(initial), 1e-6, 'and does not turn you');
   await checkPads('direct launch');
   ok('tapping the pad opens its own picker and Volume Space launches directly into that dock');
 
@@ -151,6 +153,10 @@ try {
   const ids = [VOL, LINE, REK, 'ten-frame', 'plates-and-bags', 'fraction-pieces', 'multiple-stacks', 'array-architect-3d'];
   for (const id of ids.slice(1)) {
     await summon(id);
+    assert.ok(await dockOf(id), 'a tool from the menu lands on a dock: ' + id);
+    await press(seatButton(id));
+    await wait(200);
+    assert.equal(await dockOf(id), undefined, 'its dock button lets it go');
     if (id === REK) {
       const upright = await tool(id);
       close(upright.axes.up[2], 1, 1e-8, 'the Rekenrek is upright in world space');
@@ -193,14 +199,16 @@ try {
   ok('hide and show keep every seat, position, camera and math state');
 
 
-  async function step(dir, k) {
+  async function step(dir, k, refit = false) {
     const before = await snapshot();
     const old = (await inspect()).camera;
     await press(bar(dir > 0 ? 'dockLeft' : 'dockRight'));
     await settled();
     const next = (await inspect()).camera;
     assert.equal((await docks()).here, k);
-    close(distance(next), distance(old), distance(old) * 1e-6, 'same zoom');
+    // A smaller ring brings you in once, on the next turn. Turning itself never zooms.
+    if (refit) assert.ok(distance(next) < distance(old) * 1.000001, 'only ever closer to a smaller ring');
+    else close(distance(next), distance(old), distance(old) * 1e-6, 'same zoom');
     close(pitch(next), pitch(old), 1e-6, 'same elevation');
     assert.deepEqual(await snapshot(), before);
   }
@@ -220,13 +228,13 @@ try {
     await page.keyboard.press('g');
     await page.locator('#picker').waitFor({state:'visible'});
   }
-  await press(page.locator('#picker button[data-id="' + parked + '"]'));
+  await press(page.locator('#picker button[data-away="' + parked + '"]'));
   await page.waitForFunction((id) => !window.garden.inspect().tools.some(t => t.id === id), parked);
   assert.equal((await docks()).slots[k].tool, null);
   const here = (await docks()).here;
   const closest = (dir) => Array.from({length: 7}, (_, i) => (here + dir * (i + 1) + 8) % 8).find(i => i !== k);
   const dir = here === (k + 7) % 8 ? 1 : -1;
-  await step(dir, closest(dir));
+  await step(dir, closest(dir), true);
   ok('arrows skip the vacant dock');
 
   await press(bar('dockToggle'));

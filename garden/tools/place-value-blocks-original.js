@@ -46,7 +46,8 @@ export function mount(ctx) {
   // ── THE MATH ──
   // blocks[i] = { id, p, x, y }: tier and the middle of its footprint, in local floor coordinates.
   // selected is the tier being placed (or null). scale is the power the camera last framed.
-  const state = { blocks: [], next: 1, selected: null, scale: 0 };
+  // It opens with a one in hand: an empty floor and nothing chosen gave no way to begin.
+  const state = { blocks: [], next: 1, selected: 0, scale: 0 };
   const byId = (id) => state.blocks.find((b) => b.id === id);
 
   // ── GEOMETRY ── one shared geometry, material and seam set per tier.
@@ -425,6 +426,8 @@ export function mount(ctx) {
 
   return {
     bounds,
+    // With no blocks on the floor there is nothing to tap to bring the tray back.
+    empty: () => !state.blocks.length,
     keepControls: true, // The tray must stay reachable after removing the last block at a zoomed-in location.
     // Each block is its own working surface, so the Garden places other tools beside, not under, them.
     get surfaces() {

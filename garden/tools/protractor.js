@@ -79,7 +79,9 @@ export function mount(ctx) {
   const live = $('live');
 
   // ── MATERIALS ── the Garden's bead metal and cube enamel
-  const beadMat = new THREE.MeshPhysicalMaterial({ color: 0xd8d9dd, metalness: 1, roughness: 0.24, anisotropy: 0.8, clearcoat: 0.4, clearcoatRoughness: 0.2 });
+  // Part matte, like the dock plates. Seen head-on, bare metal mirrors the dark side of the studio
+  // and the printed degrees vanish into it.
+  const beadMat = new THREE.MeshPhysicalMaterial({ color: 0xd8d9dd, metalness: 0.35, roughness: 0.42, anisotropy: 0.8, clearcoat: 0.4, clearcoatRoughness: 0.2 });
   const enamel = (color) =>
     new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, emissive: 0xffffff, emissiveIntensity: 0 });
   const brass = new THREE.MeshPhysicalMaterial({ color: ARM_COLOURS[2], metalness: 0.85, roughness: 0.28, clearcoat: 0.5, clearcoatRoughness: 0.15, emissive: 0xffffff, emissiveIntensity: 0 });

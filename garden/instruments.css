@@ -217,13 +217,30 @@ button[aria-pressed='true'] {
 .rec-expr .f {
   width: 1.4em;
 }
+/* Every written record sits on the same frosted plate. Straight on the dark floor its
+   numbers were near-black on near-black. A tool's own rule still wins over this one. */
+:where(.record:not(.slate, .dial)) {
+  padding: 4px 14px;
+  border: 1px solid #fff9;
+  border-radius: 16px;
+  background: #f9f9f8db;
+  box-shadow:
+    0 2px 6px #463f3210,
+    0 10px 27px #463f320c;
+  backdrop-filter: blur(16px);
+}
+/* A record that is switched off, or has nothing written yet, shows no plate. */
+.record.off,
+.record:has(> :only-child:empty) {
+  visibility: hidden;
+}
 .rec-expr .op,
 .problem .op {
-  color: #97979b;
+  color: #66666c;
   font-weight: 500;
 }
 .rec-expr .res {
-  color: #66666c;
+  color: #4a4a50;
 }
 .rec-expr .hot,
 .rec-expr .dragging {
@@ -527,6 +544,14 @@ select {
   :host([focused]) .accessory {
     flex-direction: row;
   }
+}
+
+/* Standing at a docked tool: only the room's own buttons. The math buttons wait in Focus. */
+:host([compact]:not([focused])) .panel > :is(.steppers, .dock),
+:host([compact]:not([focused])) .panel .toolbar > .strip,
+:host([compact]:not([focused])) .accessory:not(.panel) > :not(.record),
+:host([compact]:not([focused])) :is(.under, .slate, .pin:not(.dial-input), .chip) {
+  display: none;
 }
 
 /* Room: the selected tool's buttons share one panel, pinned top left under

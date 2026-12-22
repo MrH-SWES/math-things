@@ -173,7 +173,8 @@ export function mount(ctx) {
   const wood = (base, line, colour) =>
     new THREE.MeshPhysicalMaterial({ color: colour, map: grain(base, line), roughness: 0.62, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.4 });
   const MATS = {
-    ruler: new THREE.MeshPhysicalMaterial({ color: 0xd9dce1, metalness: 1, roughness: 0.27, anisotropy: 0.8, clearcoat: 0.3, clearcoatRoughness: 0.25 }),
+    // Part matte, so its numbers read along the whole edge from any angle.
+    ruler: new THREE.MeshPhysicalMaterial({ color: 0xd9dce1, metalness: 0.35, roughness: 0.42, anisotropy: 0.8, clearcoat: 0.3, clearcoatRoughness: 0.25 }),
     yardstick: wood('#efd9b0', '#9c6b34', 0xffffff),
     meter: wood('#e8c28a', '#8a5522', 0xffffff),
     tape: new THREE.MeshPhysicalMaterial({ color: 0xf4c21b, metalness: 0.25, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.15 }),

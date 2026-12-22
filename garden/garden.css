@@ -122,6 +122,14 @@ canvas {
     transform: translateY(9px) scale(0.96);
   }
 }
+#picker .choice {
+  position: relative;
+  display: flex;
+}
+#picker .choice > [data-id] {
+  flex: 1;
+  min-width: 0;
+}
 #picker button {
   cursor: pointer;
   position: relative;
@@ -164,18 +172,34 @@ canvas {
 #picker button[aria-pressed='true'] {
   background: #e8e6e1;
 }
-#picker button[aria-pressed='true']::after {
-  content: '−';
+/* A full-size target around a small mark. */
+#picker .away {
   position: absolute;
-  right: 6px;
-  top: 6px;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
+}
+#picker .away::before {
+  content: '−';
   display: grid;
   place-items: center;
-  background: #fff;
-  width: 21px;
-  height: 21px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  font-size: 17px;
+  background: #fff;
+  box-shadow: 0 1px 3px #45372426;
+  font-size: 18px;
+}
+#picker .away:hover,
+#picker .away:focus-visible {
+  background: transparent;
+}
+#picker .away:is(:hover, :focus-visible)::before {
+  background: #303034;
+  color: #fff;
 }
 #picker img {
   width: 100%;
@@ -265,6 +289,9 @@ canvas {
     inset 0 -1.5px 1px #4f545c4d,
     inset 0 0 0 1px #8f949c59,
     0 1px 3px #20232a3d;
+}
+#docks :is(#allTools, #stepBack) {
+  padding: 0 7px;
 }
 #docks button:disabled {
   cursor: default;

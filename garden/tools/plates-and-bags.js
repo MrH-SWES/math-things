@@ -91,12 +91,12 @@ export function mount(ctx) {
 .pb-cmp[hidden], .pb-eq[hidden] { display: none; }
 .pb-row { font-size: clamp(24px, 3vw, 36px); gap: 8px; }
 .pb-row .pi svg { width: 26px; height: 26px; fill: none; stroke: #86868b; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
-.op { color: #aeaeb2; font-weight: 600; margin: 0 0.2em; }
+.op { color: #66666c; font-weight: 600; margin: 0 0.2em; }
 .num { display: flex; flex-direction: column; align-items: center; }
 .num span { min-width: 1.15em; text-align: center; font-variant-numeric: tabular-nums; transition: color 0.3s; }
-.st { width: 44px; min-width: 44px; height: 22px; color: #aeaeb2; border-radius: 6px; padding: 0; }
+.st { width: 44px; min-width: 44px; height: 22px; color: #66666c; border-radius: 6px; padding: 0; }
 .st svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.ans { min-width: 1.5em; padding: 0 0.12em; display: flex; align-items: baseline; justify-content: center; gap: 0.18em; color: #aeaeb2; border-bottom: 0.07em solid currentColor; }
+.ans { min-width: 1.5em; padding: 0 0.12em; display: flex; align-items: baseline; justify-content: center; gap: 0.18em; color: #66666c; border-bottom: 0.07em solid currentColor; }
 .ans small { font-size: 0.45em; color: #86868b; font-weight: 800; }
 .pop { animation: pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
 @keyframes pop { 50% { transform: scale(1.14); } }

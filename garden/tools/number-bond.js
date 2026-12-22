@@ -56,8 +56,8 @@ export function mount(ctx) {
 .nb-eq { display: flex; align-items: center; white-space: nowrap; font-weight: 900; font-size: clamp(34px, 4.6vw, 54px); letter-spacing: -0.035em; line-height: 1.05; color: #1d1d1f; transition: color 0.3s, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .nb-eq span { font-variant-numeric: tabular-nums; }
 .nb-eq.solved { color: #34c759; transform: scale(1.1); }
-.op { color: #aeaeb2; font-weight: 300; margin: 0 0.25em; }
-.nb-eq.solved .op { color: #aeaeb2; }
+.op { color: #66666c; font-weight: 400; margin: 0 0.25em; }
+.nb-eq.solved .op { color: #66666c; }
 @media (prefers-reduced-motion: reduce) { .nb-eq { transition: none; } .nb-eq.solved { transform: none; } }`,
   );
   const $ = (id) => ui.getElementById(id);

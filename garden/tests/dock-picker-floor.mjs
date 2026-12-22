@@ -51,13 +51,15 @@ try {
     await openGarden();
     const picker = getPicker();
     await press(page.locator('#dockToggle'));
-    let cam = (await state()).camera;
+    const cam = (await state()).camera;
     await tap(await offset((await seats())[0],0,0));
     await press(option(LINE));
     await waitTool(LINE);
     const base = await tool(LINE);
-    assert.notDeepEqual((await state()).camera,cam);
-    cam = (await state()).camera;
+    // The room is for standing: a tool that lands on a dock in view does not move you.
+    const inView = async id => { const r = (await tool(id)).rect; return r.l >= 0 && r.r <= 1200 && r.top >= 0 && r.b <= 780; };
+    assert.deepEqual((await state()).camera,cam);
+    assert.ok(await inView(LINE));
     for (const [id, prior] of [[BENCH, []], [TEN, [BENCH]]]) {
       const slot = (await seats())[0];
       assert.deepEqual(slot.tool.stack, prior);
@@ -73,8 +75,7 @@ try {
       assert.deepEqual((await seats())[0].tool.stack, [...prior,id]);
       assert.deepEqual((await tool(LINE)).state,base.state);
       assert.deepEqual((await tool(LINE)).scale,base.scale);
-      assert.notDeepEqual((await state()).camera,cam,'a new tool reframes the dock');
-      cam = (await state()).camera;
+      assert.ok(await inView(id), id + ' lands in view');
       assert.equal((await state()).focused,null);
     }
     assert.equal((await seats()).filter(s=>s.tool).length,1);
@@ -91,8 +92,7 @@ try {
     await openGarden();
     await page.keyboard.press('g');
     await press(option(BLOCKS)); await waitTool(BLOCKS);
-    const tag = page.locator(`[data-tool="${BLOCKS}"] #tier0`);
-    await press(tag);
+    // The blocks open with a one already in hand.
     assert.equal((await tool(BLOCKS)).state.selected,0);
     const before = (await state()).camera;
     const a = {x:200,y:420}, b = {x:320,y:435};

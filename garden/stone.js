@@ -199,6 +199,13 @@ export function createStone({ renderer, scene, hemi, sun, sunDir }) {
       }
       uniforms.uChipFade.value.set(...fade);
       for (const m of slabs) m.roughness = f.rough;
+      lamp.position.copy(sunDir);
+      borrow();
+      into(light, () => renderer.render(lightScene, camera));
+    },
+    // The room's light has turned. The chips are the same; only the light tile is drawn again.
+    relight() {
+      lamp.position.copy(sunDir);
       borrow();
       into(light, () => renderer.render(lightScene, camera));
     },

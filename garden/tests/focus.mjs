@@ -66,7 +66,7 @@ async function run(width, height, touch) {
   }
   async function choose(id, out = true) {
     if (await page.locator('#picker').isHidden()) await page.keyboard.press('g');
-    await press('#picker button[data-id="' + id + '"]');
+    await press('#picker button[data-' + (out ? 'id' : 'away') + '="' + id + '"]');
     await page.waitForFunction(([id, out]) => {
       const t = garden.inspect().tools.find((t) => t.id === id);
       return out ? t && !t.moving : !t;

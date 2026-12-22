@@ -67,7 +67,7 @@ ${SHAPES.map((s) => button('shape-' + s, { slab: 'Slabs', puck: 'Pucks', rod: 'R
 ${button('runBtn', 'Pull the lever', glyph('▶'))}
 </div>
 </div>
-<div class="record slate kit" id="record"><div class="rec" id="rec"></div></div>
+<div class="record kit" id="record"><div class="rec" id="rec"></div></div>
 <div class="sr-only" id="live" aria-live="polite"></div>`,
     RECORD_CSS + `.dm-n { align-self: center; font: 800 20px ${FONT}; min-width: 1.6em; text-align: center; color: #DC143C; font-variant-numeric: tabular-nums; } .dm-b { color: #4169E1; } .tools svg[viewBox] { width: 24px; height: 18px; }`,
   );

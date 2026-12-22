@@ -11,7 +11,7 @@ const url = process.env.GARDEN_URL || new URL('../Tool-Garden.html',import.meta.
 const read = () => page.evaluate(() => garden.inspect());
 async function toggle(id,out = true) {
   await page.keyboard.press('g');
-  const choice = page.locator(`#picker button[data-id="${id}"]`);
+  const choice = page.locator(`#picker button[data-${out ? 'id' : 'away'}="${id}"]`);
   await (process.env.TOUCH ? choice.tap() : choice.click());
   await page.waitForFunction(([id,out]) => {
     const s = garden.inspect(), t = s.tools.find(t=>t.id===id);

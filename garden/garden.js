@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { createRoom, floor } from './room.js';
+import { createRoom, floor, STANDING } from './room.js';
 import { support } from './support.js';
 import { place, footprint } from './placement.js';
 import { catalog, sections, upperSections } from './catalog.js';
 import { createDocks } from './docks.js';
-import { focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
+import { createStanding } from './standing.js';
+import { fit, focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
 import { snapYaw, startSnap, stepYaw, wrapPi } from './yaw-snap.js';
 import { inFrontOf, layAgainst } from './zero-snap.js';
 import { anchorOf, canStack, shapeOf } from './anchors.js';
@@ -26,7 +27,7 @@ try {
   throw err;
 }
 const { camera, controls, scene } = room;
-const homePose = takePose(camera, controls);
+let homePose = takePose(camera, controls);
 const baseMinDistance = controls.minDistance;
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 const styles = new CSSStyleSheet();
@@ -48,10 +49,23 @@ controls.addEventListener('change', () => {
 // the tool's controls must not snap it back to the opening frame.
 controls.addEventListener('start', () => {
   if (focus) focus.held = true;
+  else standing.leave(); // in the room too: the view is now the viewer's
 });
+// The light turns to stand behind the viewer when the Garden itself moves them. On a flight it
+// turns once, halfway, where the motion hides it; every shadow is redrawn when it does.
+let lightDue;
+function face(heading, now) {
+  clearTimeout(lightDue);
+  const turn = () => {
+    if (room.faceLight(heading)) invalidate();
+  };
+  if (now) turn();
+  else lightDue = setTimeout(turn, 230);
+}
 window.addEventListener('resize', () => {
   room.resize();
   if (focus) focus.fit = true;
+  else standing.settle(true);
   active?.fire('resize');
   invalidate();
 });
@@ -153,7 +167,9 @@ function enterFocus(tool) {
   const pose = takePose(camera, controls);
   const previous = active;
   changeView(() => {
-    focus = { tool, pose, previous, fit: true };
+    focus = { tool, pose, previous, fit: true, lit: room.lit, size: innerWidth + 'x' + innerHeight };
+    clearTimeout(lightDue);
+    room.faceLight(tool.root.rotation.z);
     document.body.dataset.focus = tool.id;
     focusFrame.hidden = false;
     pinControls(tool, false);
@@ -173,7 +189,7 @@ function exitFocus() {
     focus.exiting = true;
     return;
   }
-  const { tool, pose, previous } = focus;
+  const { tool, pose, previous, lit, size } = focus;
   leaveHover();
   changeView(() => {
     focus = null;
@@ -186,6 +202,9 @@ function exitFocus() {
     select(previous);
     docks.setFocused(false, tool);
     restorePose(camera, controls, pose);
+    room.faceLight(lit);
+    // The window changed shape while leaning in: stand where the docks still fit.
+    if (size !== innerWidth + 'x' + innerHeight) standing.settle(true);
     canvas.setAttribute('aria-label', roomLabel);
     canvas.focus({ preventScroll: true });
   });
@@ -320,7 +339,9 @@ function makeControls(t, markup, css) {
   seat.innerHTML =
     '<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="11" width="15" height="5.5" rx="1.6"/><path d="M10 3v7M6.8 7l3.2 3.2L13.2 7"/></svg>';
   seat.onclick = () => {
-    if (!owner) docks.toggleSeat(t);
+    if (owner) return;
+    docks.toggleSeat(t);
+    if (t.seat !== undefined) standing.stand(t.seat);
     docks.sync();
   };
   strip.append(seat, put);
@@ -424,6 +445,7 @@ async function mount(spec) {
       if (t.out && !owner && !navigation.size) {
         // A view the viewer asked the tool for is theirs to keep in Focus.
         if (focus?.tool === t) focus.held = true;
+        else standing.leave();
         controls.frame(
           group.localToWorld(point.clone()),
           root.rotation.z + heading,
@@ -434,11 +456,26 @@ async function mount(spec) {
         invalidate();
       }
     },
+    // A loose block asks for the view at its own magnitude. Standing among the docks, it gets it
+    // only when it has to: too small to see from here, or too big to fit (Will, Dec 22: blocks
+    // drop wherever, whenever). Otherwise nobody moves.
     focus(centre, radius) {
+      if (docks.on && !focus) {
+        const p = screen(centre.clone().project(camera));
+        const size = (radius * innerHeight * camera.projectionMatrix.elements[5]) / camera.position.distanceTo(centre);
+        const inView = !p.behind && p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < innerHeight;
+        if (inView && size > 4 && size < Math.min(innerWidth, innerHeight)) return;
+        standing.leave();
+      }
       focusCamera(camera, controls, centre, radius, baseMinDistance);
       invalidate();
     },
     resetCamera() {
+      if (docks.on && !focus) {
+        controls.minDistance = baseMinDistance;
+        standing.stand(standing.at ?? docks.facing());
+        return;
+      }
       restorePose(camera, controls, homePose, baseMinDistance);
       invalidate();
     },
@@ -642,7 +679,14 @@ function acceptsDock(dock, spec) {
   return base ? canStack(spec) && !!anchorOf(base) : docks.available(dock);
 }
 
+// The camera goes to a loose tool. A docked one comes to you: you stay where you are standing,
+// and turn only if it landed out of view (Will, Dec 22).
 function frameSummon(t, dock) {
+  if (dock !== undefined) return welcome(t);
+  // Free-play blocks come to hand where you are.
+  if (docks.on && t.api.floorClaim) return;
+  standing.leave();
+  face(t.root.rotation.z, reduced.matches);
   // The wall opens where you can use it, not zoomed out to the roof.
   if (t.api.wall && t.api.find) return t.api.find();
   const { above, below, panel } = clearances(t);
@@ -653,10 +697,28 @@ function frameSummon(t, dock) {
   const bottom = height - Math.min(height * 0.29, Math.max(pad, below + 22));
   const record = t.record?.offsetWidth || 0;
   const widthReserve = width > height && record ? Math.min(width * 0.24, record + 16) : 0;
-  const group = dock === undefined ? [] : docks.toolsAt(dock).filter((o) => o !== t);
   frameTool(camera, controls, t, {
     left: pad, right: width - pad - widthReserve, top, bottom,
-  }, t.api.launchBounds?.(), { companions: group, fly: !reduced.matches, docked: dock !== undefined });
+  }, t.api.launchBounds?.(), { fly: !reduced.matches });
+}
+function welcome(t) {
+  if (standing.at !== null) {
+    standing.stand(standing.front(standing.at).includes(t.seat) ? standing.at : t.seat);
+    return;
+  }
+  // The viewer has made the view their own. Leave it alone if the tool is plainly in it.
+  t.root.updateMatrixWorld(true);
+  const a = rect(t);
+  const across = Math.min(a.r, innerWidth) - Math.max(a.l, 0),
+    down = Math.min(a.b, innerHeight) - Math.max(a.top, 0);
+  if (!(across > 0 && down > 0 && across * down > 0.8 * a.w * a.h && a.w > 60)) standing.stand(t.seat);
+}
+// From the menu: a tool that is already out turns you to it.
+function goTo(t) {
+  if (focus || owner || !t.out) return;
+  select(t);
+  if (t.seat !== undefined) standing.stand(t.seat);
+  else frameSummon(t);
 }
 
 async function summon(spec, dock) {
@@ -665,9 +727,11 @@ async function summon(spec, dock) {
   try {
     const t = store.get(spec.id) ?? (await mount(spec));
     if (t.out) {
-      if (dock === undefined) dismiss(t);
+      if (dock === undefined) goTo(t);
       return;
     }
+    // While the docks are out, the menu seats a tool on the free one nearest to facing you.
+    if (dock === undefined && docks.on && t.dockable !== false && !t.api.wall && !t.api.find) dock = docks.bestFree();
     if (dock !== undefined && (!acceptsDock(dock, t) || t.api.wall || t.api.find)) return;
     groundTool(t, t.api.bounds());
     if (!t.warm) {
@@ -682,7 +746,7 @@ async function summon(spec, dock) {
     if (dock === undefined) {
       const others = live().filter((o) => o !== t && o.out);
       const space = clearances(t);
-      place(t, others, { camera, controls, rect, visible, atFloor, space });
+      place(t, others, { camera, controls, rect, visible, atFloor, space, pads: docks.bodies() });
       t.out = true;
     } else {
       // Seat before the first visible rise; never flash the tool at a
@@ -769,6 +833,9 @@ function project(t) {
   // Projected labels are on the printed side only.
   t.host.toggleAttribute('back', !!t.tilt && t.ctx.eye().z < 0);
   t.api.project?.();
+  // Standing at a docked tool, its panel holds only move, turn, dock and put away. The buttons
+  // that do the math wait in Focus, one tap away, and the neighbouring docks stay clear.
+  t.host.toggleAttribute('compact', t.seat !== undefined);
   if (active === t) placePanel(t);
   // Nothing the tool writes may cover the panel, Docks, the finish or the wordmark.
   const fixed = [obstacle(docks.bar), obstacle(finishBar), obstacle(t.panel), { ...obstacle(brand), blocksInput: false }]
@@ -888,6 +955,7 @@ function draw(all, moving = false) {
     all = [tool];
   }
   room.updateProjection();
+  docks.lift(camera.position.distanceTo(controls.target));
   docks.sync();
   const bounds = new THREE.Box3();
   let reach = 0;
@@ -944,10 +1012,12 @@ function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
   let choices = 0;
   for (const button of picker.querySelectorAll('button[data-id]')) {
     const out = !!store.get(button.dataset.id)?.out;
-    button.hidden = dock !== undefined && (out || !acceptsDock(dock, catalogById.get(button.dataset.id)));
+    const cell = button.parentElement;
+    cell.hidden = button.hidden = dock !== undefined && (out || !acceptsDock(dock, catalogById.get(button.dataset.id)));
     if (!button.hidden) choices++;
     button.setAttribute('aria-pressed', out);
-    button.title = (out ? 'Put away ' : '') + button.textContent;
+    button.title = (out ? 'Go to ' : '') + button.textContent;
+    cell.lastElementChild.hidden = !out;
   }
   // A section heading shows only while one of its tools can be chosen.
   for (const h of picker.querySelectorAll('.picker-section'))
@@ -999,7 +1069,23 @@ for (const entry of grouped) {
       document.querySelector('#notice').textContent = 'Could not open ' + entry.name;
     });
   };
-  picker.append(button);
+  // A tool that is out carries its own small button to put it away. Its picture goes to it.
+  const away = document.createElement('button');
+  away.className = 'away';
+  away.dataset.away = entry.id;
+  away.hidden = true;
+  away.title = 'Put away ' + entry.name;
+  away.setAttribute('aria-label', away.title);
+  away.onclick = (event) => {
+    if (event.detail && pressedChoice !== away) return;
+    const t = store.get(entry.id);
+    closePicker();
+    if (t) dismiss(t);
+  };
+  const cell = document.createElement('div');
+  cell.className = 'choice';
+  cell.append(button, away);
+  picker.append(cell);
 }
 // Still reachable after hiding the controls and panning off the line.
 const locate = document.createElement('button');
@@ -1034,6 +1120,11 @@ const docks = createDocks({
   atFloor,
   busy: () => !!focus || !!owner || navigation.size > 0 || !picker.hidden || loading,
   occupied: () => live().filter((t) => t.out).map((t) => footprint(t)),
+  standingAt: () => standing.at,
+  facing: () => (standing.at === null ? undefined : docks.heading(standing.at)),
+  stand: (k) => standing.stand(k),
+  face,
+  widened: () => standing.settle(),
   notice(text) {
     const el = document.querySelector('#notice');
     el.textContent = text;
@@ -1041,6 +1132,77 @@ const docks = createDocks({
     docks.noticeTimer = setTimeout(() => (el.textContent = ''), 2500);
   },
 });
+const standing = createStanding({
+  camera,
+  controls,
+  docks,
+  reduced,
+  face,
+  // Clear of the wordmark and the small panel above, and of the bar below.
+  clear: () => ({
+    top: finishBar.getBoundingClientRect().bottom + (innerWidth < 520 ? 76 : 12),
+    bottom: docks.bar.getBoundingClientRect().top - 12,
+  }),
+});
+// Two ways around that are always in reach: the menu of tools, and a step back.
+const roomButton = (id, title, path) => {
+  const b = document.createElement('button');
+  b.id = id;
+  b.type = 'button';
+  b.title = title;
+  b.setAttribute('aria-label', title);
+  b.innerHTML = '<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+  return b;
+};
+const toolsButton = roomButton('allTools', 'Tools', '<rect x="3" y="3" width="5.6" height="5.6" rx="1.4"/><rect x="11.4" y="3" width="5.6" height="5.6" rx="1.4"/><rect x="3" y="11.4" width="5.6" height="5.6" rx="1.4"/><path d="M14.2 11.4v5.6M11.4 14.2h5.6"/>');
+const backButton = roomButton('stepBack', 'Step back', '<path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"/>');
+docks.bar.prepend(toolsButton);
+docks.bar.append(backButton);
+toolsButton.onclick = () => {
+  if (picker.hidden) openPicker();
+  else closePicker();
+};
+backButton.onclick = stepBack;
+// Back to the standing view. From there, or with the docks hidden, back far enough to see
+// every tool that is out.
+function stepBack() {
+  if (focus || owner || loading || navigation.size) return;
+  controls.settle();
+  const loose = live().filter((t) => t.out && t.seat === undefined && !t.api.wall && t.api.bounds().getSize(new V3()).length() < 400);
+  const points = loose.flatMap((t) => {
+    t.root.updateMatrixWorld(true);
+    return focusBoxes(t).flatMap((box) =>
+      Array.from({ length: 8 }, (_, i) => new V3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(t.group.matrixWorld)),
+    );
+  });
+  // A million cube dropped beside the docks can swallow the spot where you would stand.
+  const buried = (k) => {
+    const { eye, target } = standing.sight(k);
+    const line = new THREE.Ray(eye, target.clone().sub(eye).normalize());
+    return loose.some((t) => focusBoxes(t).some((box) => {
+      const near = line.clone().applyMatrix4(t.group.matrixWorld.clone().invert());
+      const p = near.intersectBox(box, new V3());
+      return box.getSize(new V3()).z > 20 && (box.containsPoint(near.origin) || (p && p.distanceTo(near.origin) < eye.distanceTo(target) * 0.8));
+    }));
+  };
+  if (docks.on && standing.at === null && !buried(docks.facing())) return standing.stand(docks.facing());
+  if (docks.on) for (const k of docks.slots) if (docks.occupant(k)) points.push(...docks.points(k));
+  if (docks.on && !points.length) points.push(...docks.slots.flatMap((k) => docks.points(k)));
+  const eye = camera.position.clone().sub(controls.target);
+  const heading = standing.at === null ? Math.atan2(eye.x, -eye.y) : docks.heading(standing.at);
+  standing.leave();
+  if (!points.length) {
+    const home = homePose.position.clone().sub(homePose.target);
+    controls.frame(homePose.target.clone(), Math.atan2(home.x, -home.y), STANDING, home.length(), reduced.matches);
+    return face(Math.atan2(home.x, -home.y), reduced.matches);
+  }
+  const top = finishBar.getBoundingClientRect().bottom + 16,
+    bottom = docks.bar.getBoundingClientRect().top - 16;
+  const high = (40 * Math.PI) / 180; // steep enough to see over the near docks to the far ones
+  const v = fit(camera, points, heading, high, { left: 16, right: innerWidth - 16, top, bottom }, { least: 12 });
+  controls.frame(v.target, heading, high, v.distance, reduced.matches);
+  face(heading, reduced.matches);
+}
 // Two finishes for the room. Only materials change: the camera, every tool,
 // its dock and its math stay exactly as they are.
 const finishBar = document.createElement('div');
@@ -1243,8 +1405,10 @@ function down(e) {
       if (e.pointerType !== 'touch' && !docked && !owner.reveal) startMath(owner);
       return stop(e);
     }
-    const dock = docks.at(e.clientX, e.clientY);
-    const floorTool = !focus && dock === undefined ? hit(e, true) : undefined;
+    let dock = docks.at(e.clientX, e.clientY);
+    // A pad is still floor to a hand holding a block. "Stop placing" gives it back to the docks.
+    const floorTool = !focus && (dock === undefined || active?.api.floorClaim) ? hit(e, true) : undefined;
+    if (floorTool) dock = undefined;
     tap = { x: e.clientX, y: e.clientY, id: e.pointerId, dock, floorTool };
   } else tap = null;
   navigation.add(e.pointerId);
@@ -1302,7 +1466,7 @@ function move(e) {
     leaveHover();
   }
   if (!navigation.size && e.pointerType === 'mouse') {
-    const t = hit(e, docks.at(e.clientX, e.clientY) === undefined);
+    const t = hit(e, !!active?.api.floorClaim || docks.at(e.clientX, e.clientY) === undefined);
     if (t !== hover) {
       leaveHover();
       hover = t;
@@ -1395,7 +1559,8 @@ function up(e) {
       t.fire('pointerup', e);
     } else if (active) {
       controls.settle();
-      select(null);
+      // Nothing on the floor would bring an empty tool's tray back, so it stays.
+      if (!active.api.empty?.()) select(null);
     } else openPicker(e.clientX, e.clientY);
   }
   tap = null;
@@ -1429,7 +1594,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (picker.hidden) {
       openPicker();
-      picker.querySelector('button:not([hidden])').focus();
+      picker.querySelector('.choice:not([hidden]) > button').focus();
     } else closePicker();
     return;
   }
@@ -1444,8 +1609,18 @@ await Promise.all([
     .then((s) => styles.replace(s)),
   room.ready,
 ]);
-hint.hidden = false;
-setTimeout(() => {
+// Open standing in front of the docks (Will, Dec 22). `?docks=off` opens the bare room, and so
+// does the test hook unless it asks for them.
+const opening = new URLSearchParams(location.search);
+if ((opening.get('docks') ?? (opening.has('test') ? 'off' : 'on')) !== 'off') {
+  docks.enable();
+  standing.stand(0, true);
+  controls.advance(performance.now());
+  homePose = takePose(camera, controls);
+}
+// With the docks out, they and the tools button show the way in.
+hint.hidden = docks.on;
+if (!docks.on) setTimeout(() => {
   hint.hidden = true;
 }, 5000);
 requestAnimationFrame(loop);
@@ -1530,6 +1705,8 @@ if (location.search.includes('test')) {
       })),
     }),
     docks: () => docks.inspect(),
+    standing: () => standing.at,
+    lit: () => room.lit,
     finish: (name) => (name ? setFinish(name) : room.architecture.finish),
     architecture: () => room.architecture.inspect(),
     world: (x, y, z) => screen(new V3(x, y, z).project(camera)),

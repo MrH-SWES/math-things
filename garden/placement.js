@@ -49,7 +49,7 @@ function canReturn(t, others) {
 
 // Find an unoccupied patch, preferring one that reads clearly from here.
 // Candidate poses use translation and rotation only, even for huge models.
-export function place(t, others, { camera, controls, atFloor, rect, visible, space }) {
+export function place(t, others, { camera, controls, atFloor, rect, visible, space, pads = [] }) {
   const W = innerWidth,
     H = innerHeight,
     stacked = W / H < 1.14;
@@ -61,7 +61,7 @@ export function place(t, others, { camera, controls, atFloor, rect, visible, spa
   const used = others.flatMap((o) => surfaces(o).map((s) => projected(o, rect(o, s)))).filter(visible);
   // The selected tool's buttons sit in a panel pinned top left.
   if (space.panel) used.push(space.panel);
-  const occupied = others.flatMap((o) => surfaces(o).map((s) => footprint(o, s)));
+  const occupied = others.flatMap((o) => surfaces(o).map((s) => footprint(o, s))).concat(pads);
   const shapes = surfaces(t);
   const { root } = t;
   function free() {

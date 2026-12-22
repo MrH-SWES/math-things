@@ -8,8 +8,9 @@
 // camera by itself. Width adjusts spacing: the ring widens until neighbouring
 // pads clear each other. One Garden unit stays one.
 //
-// Navigation reuses the room's existing explicit `controls.frame` command with
-// the distance and elevation it already has. Tools do not move when it runs.
+// Navigation is standing.js's: from the standing view an arrow turns you to the next dock.
+// If the viewer has made the view their own, it keeps their distance and elevation.
+// Tools do not move when it runs.
 import * as THREE from 'three';
 import { floor } from './room.js';
 import { footprint } from './placement.js';
@@ -135,6 +136,7 @@ export function createDocks(env) {
     state.dims = allDims();
     paint();
     invalidate();
+    env.widened?.();
   }
 
   // --- the pads -----------------------------------------------------------
@@ -169,7 +171,17 @@ export function createDocks(env) {
     tex.anisotropy = 8;
     return tex;
   })();
-  const offset = (m, n) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n });
+  // The layers of a plate lie a hair apart, in real height. A polygon offset grows as the view
+  // gets shallower: from the standing view it drew the plate over a thin tray lying on it.
+  const offset = (m, n) => Object.assign(m, { userData: { layer: n + 1 } });
+  let hair = 0.004;
+  function lift(distance) {
+    // Depth is coarser from farther away, so the hair widens with the distance.
+    const next = Math.max(0.0015, distance * 6e-5);
+    if (Math.abs(next / hair - 1) < 0.05) return;
+    hair = next;
+    for (const g of root.children) for (const m of g.children) m.position.z = m.material.userData.layer * hair;
+  }
   const contact = (m) => {
     const A = env.architecture;
     if (!A) return m;
@@ -247,7 +259,7 @@ export function createDocks(env) {
     ];
     for (const [geo, mat, y, shade] of parts) {
       const m = new THREE.Mesh(geo, mat);
-      m.position.set(0, y, 0.002);
+      m.position.set(0, y, mat.userData.layer * hair);
       m.receiveShadow = shade;
       g.add(m);
     }
@@ -328,15 +340,26 @@ export function createDocks(env) {
     });
   }
 
-  function nearestFree(t) {
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const lookingAlong = () => heading(camera.position.clone().sub(controls.target));
+  // The dock you are facing, whether or not anything sits on it.
+  const facing = (h = lookingAlong()) => [...SLOTS].sort((a, b) => Math.abs(wrap(h - frameAt(a).psi)) - Math.abs(wrap(h - frameAt(b).psi)))[0];
+  // The free dock that most nearly faces the viewer, so a tool never lands with its back turned.
+  function bestFree(h = env.facing?.() ?? lookingAlong()) {
+    // Of two equally near, the one on the viewer's right.
+    const off = (k) => wrap(h - frameAt(k).psi) - 1e-6;
+    return SLOTS.filter((k) => !state.seats.has(k)).sort((a, b) => Math.abs(off(a)) - Math.abs(off(b)))[0];
+  }
+  // With nothing seated yet, the ring comes to the tool instead of the tool crossing the room.
+  function bring(t) {
     const c = centreOf(t);
-    return SLOTS.filter((k) => !state.seats.has(k)).sort(
-      (a, b) => frameAt(a).pos.distanceToSquared(c) - frameAt(b).pos.distanceToSquared(c),
-    )[0];
+    state.yaw = lookingAlong();
+    state.anchor.set(c.x, c.y, floor);
+    state.initialized = true;
   }
   function seat(t, requested) {
     if (!state.on || !eligible(t) || state.seats.has(t.seat)) return false;
-    const k = requested ?? nearestFree(t);
+    const k = requested ?? bestFree();
     if (!available(k)) return false;
     state.seats.set(k, t);
     t.seat = k;
@@ -384,37 +407,48 @@ export function createDocks(env) {
   }
   function toggleSeat(t) {
     if (t.seat !== undefined) release(t);
-    else if (eligible(t) && !seat(t)) env.notice?.('All eight docks are taken');
+    else if (eligible(t)) {
+      if (!state.seats.size) bring(t);
+      if (!seat(t, state.seats.size ? undefined : 0)) env.notice?.('All eight docks are taken');
+    }
   }
 
   // --- turning the shared camera -------------------------------------------------
   const occupiedSlots = () => SLOTS.filter((k) => state.seats.has(k));
   // The occupied dock the camera is looking along now, by heading.
   function current() {
-    const h = heading(camera.position.clone().sub(controls.target));
-    const diff = (k) => Math.abs(Math.atan2(Math.sin(h - frameAt(k).psi), Math.cos(h - frameAt(k).psi)));
+    const h = lookingAlong();
+    const diff = (k) => Math.abs(wrap(h - frameAt(k).psi));
     return occupiedSlots().sort((a, b) => diff(a) - diff(b))[0];
   }
   // dir +1 turns toward the dock on the left of the screen, -1 toward the right.
   function neighbour(dir) {
-    const here = current();
-    if (here === undefined || state.seats.size < 2) return undefined;
+    const here = env.standingAt?.() ?? facing();
+    // An empty ring turns one dock at a time. Otherwise skip the vacant docks.
+    if (!state.seats.size) return (here + dir + SLOTS.length) % SLOTS.length;
     for (let step = 1; step < SLOTS.length; step++) {
       const k = (here + dir * step + SLOTS.length) % SLOTS.length;
       if (state.seats.has(k)) return k;
     }
-    return undefined;
+    // The only tool out: turn back to it, unless you are already standing there.
+    return env.standingAt?.() === here ? undefined : here;
   }
   function go(dir) {
     if (busy() || controls.flight || !state.on) return false;
     const k = neighbour(dir);
     if (k === undefined) return false;
+    if (env.standingAt?.() !== null && env.standingAt) {
+      env.stand(k);
+      invalidate();
+      return true;
+    }
     const t = state.seats.get(k);
     const eye = camera.position.clone().sub(controls.target);
     const pitch = Math.atan2(eye.z, Math.hypot(eye.x, eye.y));
-    const c = centreOf(t);
+    const c = t ? centreOf(t) : frameAt(k).pos;
     // Same distance and elevation. Only the heading and the point looked at change.
     controls.frame(new V3(c.x, c.y, controls.target.z), frameAt(k).psi, pitch, eye.length(), reduced.matches);
+    env.face?.(frameAt(k).psi);
     invalidate();
     return true;
   }
@@ -506,6 +540,30 @@ export function createDocks(env) {
     root.visible = state.on && !focused;
     bar.inert = focused;
   }
-  return { enable, disable, seat, release, stack, toggleSeat, go, sync, inspect, available, at,
+  // What the standing view has to keep on screen at this dock: its pad and whatever sits on it.
+  function points(k) {
+    const { pos, psi } = frameAt(k);
+    const [w, d] = state.dims.get(k) ?? DEFAULT;
+    const out = [];
+    for (const u of [-w / 2, w / 2]) for (const v of [-d / 2, d / 2])
+      out.push(new V3(pos.x + Math.cos(psi) * u - Math.sin(psi) * v, pos.y + Math.sin(psi) * u + Math.cos(psi) * v, floor));
+    if (state.seats.has(k)) for (const t of members(state.seats.get(k))) {
+      const box = t.api.bounds();
+      // Measured at rest, not partway through its rise.
+      const rise = floor - t.root.position.z;
+      for (let i = 0; i < 8; i++) {
+        const p = new V3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(t.group.matrixWorld);
+        p.z += rise;
+        out.push(p);
+      }
+    }
+    return out;
+  }
+  // The pads as floor bodies, so a loose tool is placed beside the docks and not on them.
+  const bodies = () => !state.on ? [] : SLOTS.map((k) => {
+    const { c, x, y, hx, hy } = box(frameAt(k).pos, frameAt(k).psi, state.dims.get(k) ?? DEFAULT);
+    return { centre: c.setZ(0), x, y, low: 0, high: 0, radius: (a) => Math.abs(a.dot(x)) * hx + Math.abs(a.dot(y)) * hy };
+  });
+  return { enable, disable, lift, points, bodies, bestFree, facing, slots: SLOTS, heading: (k) => frameAt(k).psi, seat, release, stack, toggleSeat, go, sync, inspect, available, at,
     occupant: (k) => state.seats.get(k), toolsAt: (k) => state.seats.has(k) ? members(state.seats.get(k)) : [], setFocused, setFinish, get on() { return state.on; }, eligible, bar };
 }

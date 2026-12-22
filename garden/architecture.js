@@ -677,6 +677,11 @@ float wallLine(float u, float M, float w){
     contactRegion,
     setFinish,
     compile: () => stone.compile(),
+    // `sunDir` has turned to stand behind the viewer. One small texture is redrawn.
+    turnLight() {
+      U.uSun.value.copy(sunDir);
+      stone.relight();
+    },
     // The browser took the graphics away and gave them back empty.
     restore() {
       stale = true;

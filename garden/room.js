@@ -8,7 +8,10 @@ import { createPace } from './pace.js';
 const V3 = THREE.Vector3;
 const normalReach = 1800;
 export const floor = -0.14;
-export const home = new V3(-0.4045, -0.7006, 0.5878).normalize();
+// Standing in the room: looking down gently enough to see where the floor meets the wall
+// (Will, Dec 22). It was 36 degrees, which showed almost nothing but floor.
+export const STANDING = (24 * Math.PI) / 180;
+export const home = new V3(-0.5 * Math.cos(STANDING), -0.866 * Math.cos(STANDING), Math.sin(STANDING)).normalize();
 
 // Maps-style navigation for a classroom touchscreen.
 //   One finger (or the left mouse button) on bare floor grabs the floor: the
@@ -333,9 +336,6 @@ export function createRoom(canvas) {
   ground.name = 'Shadows';
   ground.position.z = floor;
   ground.receiveShadow = true;
-  ground.material.polygonOffset = true;
-  ground.material.polygonOffsetFactor = -1;
-  ground.material.polygonOffsetUnits = -1;
   scene.add(hemi, sun, sun.target, ground);
   // The room itself: world-fixed floor, luminous courts and contact shadows.
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
@@ -408,6 +408,8 @@ export function createRoom(canvas) {
     // Where the sun's square beam meets the floor.
     ground.visible = !box.isEmpty();
     ground.position.copy(center).addScaledVector(sunDir, (floor - center.z) / sunDir.z);
+    // A hair above the stone and under the dock plates (docks.js), whatever the distance.
+    ground.position.z = floor + Math.max(0.0015, d * 6e-5);
     ground.scale.set((2.9 * r) / sunDir.z, (2.9 * r) / sunDir.z, 1);
     settling = architecture.update({ camera, target: controls.target, box, parts: withDocks(parts) });
     architecture.renderContact(architecture.contactRegion(box, controls.target, d), changed);
@@ -437,6 +439,22 @@ export function createRoom(canvas) {
     renderer.render(new THREE.Scene(), camera);
     return soon(Promise.all([architecture.compile(), renderer.compileAsync(scene, camera)]), 8000);
   })();
+  // The sun and the studio stand behind whoever faces `heading`, so a tool in the far dock shows
+  // the same colours as one in the near dock: ones are red all the way around the ring. Only for
+  // moves the Garden makes itself (a dock turned to, Focus). Following every frame of a drag would
+  // redraw every shadow every frame.
+  const homeHeading = Math.atan2(home.x, -home.y),
+    homeSun = sunDir.clone();
+  let lit = 0;
+  function faceLight(heading) {
+    const turn = wrap(heading - homeHeading);
+    if (!Number.isFinite(turn) || Math.abs(wrap(turn - lit)) < 0.02) return false;
+    lit = turn;
+    sunDir.copy(homeSun).applyAxisAngle(new V3(0, 0, 1), turn);
+    scene.environmentRotation.set(Math.PI / 2, 0, turn);
+    architecture.turnLight();
+    return true;
+  }
   const warm = (object) => soon(renderer.compileAsync(object, camera, scene), 4000);
   canvas.addEventListener('webglcontextrestored', () => {
     lightStudio();
@@ -457,6 +475,11 @@ export function createRoom(canvas) {
     updateProjection,
     architecture,
     settling: () => settling,
+    faceLight,
+    // The heading the light is behind now.
+    get lit() {
+      return lit + homeHeading;
+    },
     aniso: renderer.capabilities.getMaxAnisotropy(),
   };
 }
