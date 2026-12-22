@@ -254,6 +254,13 @@ async function run(width, height, touch) {
         await hit(targets.d1x);
         assert.equal((await tool(id)).state.devices.length, 1);
         break;
+      case 'color-sorter':
+        for (const c of ['red', 'blue', 'yellow', 'green']) {
+          await drag((await tool(id)).targets.b0, (await tool(id)).targets['t_' + c]);
+          if ((await tool(id)).state.sorted) break;
+        }
+        assert.equal((await tool(id)).state.sorted, 1);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

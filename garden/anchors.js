@@ -53,6 +53,7 @@ export const ANCHORS = {
   'solids': ['pivot', 0], // the middle of the mat
   'cardinality-table': ['pivot', 0], // the middle of the table, where the total rests
   'spinner-dice': ['pivot', 0], // the middle of the tray
+  'color-sorter': ['pivot', 0], // the middle of the dish
 };
 
 export const canStack = (spec) => Object.hasOwn(ANCHORS, spec.id) && spec.dockable !== false && spec.section !== 'Machines';
