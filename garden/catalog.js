@@ -15,7 +15,7 @@ export const sections = [
 // The Upper Garden (Will, Dec 22): grade 6 and 7 tools, Euclid and the Puzzle Cube run on the same engine
 // but stay off the main menu. They show only at the Garden's address with ?upper on the end.
 export const upperSections = [
-  ['Tiles and lines', ['algebra-tiles', 'inequalities']],
+  ['Tiles and lines', ['algebra-tiles', 'inequalities', 'double-number-line']],
 ];
 export const upperIds = new Set(upperSections.flatMap(([, ids]) => ids));
 const sectionOf = Object.fromEntries([...sections, ...upperSections].flatMap(([name, ids]) => ids.map((id) => [id, name])));
@@ -74,6 +74,7 @@ export const catalog = [
   ['line-plot', 'Line Plot', 0],
   ['algebra-tiles', 'Algebra Tiles', 0],
   ['inequalities', 'Inequalities', 0],
+  ['double-number-line', 'Double Number Line', 0],
   // Temporarily hidden from the active Garden catalog until rework is complete.
   // Implementation remains in tools/prime-altar.js + altar-*.js; re-add entry to re-enable.
 ].map(([id, name, tilt, board = false]) => ({

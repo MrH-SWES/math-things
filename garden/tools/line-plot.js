@@ -249,8 +249,8 @@ ${button('clearBtn', 'Take every mark off', CLEAR)}
     const [one, two] = recordText();
     recTag.visible = record && !!one;
     recTag2.visible = record && !!two;
-    if (recTag.visible) relabel(recTag, one, '#1D1D1F', { weight: 800 }), (recTag.scale.x = Math.min(1, (0.27 * one.length) / 9));
-    if (recTag2.visible) relabel(recTag2, two, '#4169E1', { weight: 800 }), (recTag2.scale.x = Math.min(1, (0.24 * two.length) / 9));
+    if (recTag.visible) relabel(recTag, one, '#1D1D1F', { weight: 800 });
+    if (recTag2.visible) relabel(recTag2, two, '#4169E1', { weight: 800 });
   }
   let liveTimer = 0;
   function announce(extra) {

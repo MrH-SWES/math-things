@@ -290,6 +290,10 @@ async function run(width, height, touch) {
         await drag((await tool(id)).targets.bead, targets.v7);
         assert.equal((await tool(id)).state.text, 'x ≥ 7');
         break;
+      case 'double-number-line':
+        await drag(targets.reader, targets.m4);
+        assert.deepEqual((await tool(id)).state.reading, ['12', '20']);
+        break;
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
         assert.equal((await tool(id)).state.time, '12:15');

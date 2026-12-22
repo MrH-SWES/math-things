@@ -225,7 +225,7 @@ ${button('clearBtn', 'Clear the mat', CLEAR)}
   function changed() {
     const s = text();
     recTag.visible = record;
-    if (record) relabel(recTag, s, '#1D1D1F', { weight: 800 }), (recTag.scale.x = Math.min(1, (0.62 * s.length) / 12 + 0.1));
+    if (record) relabel(recTag, s, '#1D1D1F', { weight: 800 });
     clearTimeout(changed.t);
     changed.t = setTimeout(() => (live.textContent = s.replace(/−/g, ' minus ')), 400);
     requestRender();

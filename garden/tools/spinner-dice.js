@@ -341,7 +341,6 @@ ${button('clearBtn', 'Start over with two cubes', CLEAR)}
     sumTag.visible = record && !!text;
     if (text) {
       relabel(sumTag, text, '#FFFFFF', { weight: 800 });
-      sumTag.scale.x = Math.min(1, (0.32 * text.length + 0.6) / 6);
     }
     $('recordBtn').setAttribute('aria-pressed', String(record));
     requestRender();
