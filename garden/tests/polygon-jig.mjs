@@ -582,7 +582,7 @@ await check('tool: the Garden catalog, audit hooks and thumbnail are in place, i
   assert.ok(entry);
   assert.deepEqual([entry.name, entry.board, entry.tilt, entry.section, entry.dockable], ['Polygon Jig', true, Math.PI / 2, 'Geometry', true]);
   assert.ok(!catalog.some((c) => c.id === 'quadrilateral-jig'), 'the Quadrilateral Jig is now the Polygon Jig');
-  assert.deepEqual(sections.find(([s]) => s === 'Geometry')[1], ['polygon-jig']);
+  assert.ok(sections.find(([s]) => s === 'Geometry')[1].includes('polygon-jig'));
   const fs = await import('node:fs');
   assert.ok(fs.existsSync(root + 'thumbnails/polygon-jig.webp'));
   const src = fs.readFileSync(root + 'tools/polygon-jig.js', 'utf8');

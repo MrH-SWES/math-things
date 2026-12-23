@@ -3,8 +3,8 @@
 import { load, check, done, catalogued, assert, near, module } from './native-kit.mjs';
 const { seatAt } = await module('cardinality-table');
 
-await check('cardinality table: a floor tool in Number lines, held at the middle of the table', async () => {
-  catalogued('cardinality-table', 'Cardinality Table', 'Number lines', 'pivot');
+await check('cardinality table: a floor tool in Boards and frames, held at the middle of the table', async () => {
+  catalogued('cardinality-table', 'Cardinality Table', 'Boards and frames', 'pivot');
   const t = await load('cardinality-table');
   near(t.api.pivot().length(), 0, 1e-9, 'middle');
   assert.deepEqual(t.save(), { seats: 10, guests: 0, total: 0, covered: true, moving: false });

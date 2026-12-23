@@ -1,12 +1,13 @@
 // The first two fields double as the original apps/ slug and the accessible name.
 // A board stands upright (a quarter turn about the floor's X axis) and floats above the floor.
 const upright = Math.PI / 2;
-// The picker groups tools by the kind of object they are, in this order (Will, Dec 19).
-// Move an id to another section to regroup it.
+// The picker groups tools by the kind of object they are, in this order (Will, Dec 19), and shows
+// each group's tools in the order written here. Move an id to regroup it or reorder it.
 export const sections = [
   ['Machines', ['addition-machine', 'subtraction-machine', 'multiplication-machine', 'division-machine', 'plates-and-bags', 'fair-share', 'fair-share-estimate', 'partial-quotients']],
-  ['Measuring', ['the-dial', 'pan-balance', 'balance-scale', 'liquid-volume', 'money', 'protractor', 'measure-bench', 'bar-model-3d', 'zooming-number-line']],
-  ['Number lines', ['number-line', 'fraction-number-line', 'volume-space', 'exponent-understander', 'array-architect-3d', 'division-architect-3d', 'rekenrek', 'ten-frame', 'number-bond', 'coordinate-grid', 'multiple-stacks', 'cardinality-table']],
+  ['Measuring', ['the-dial', 'pan-balance', 'balance-scale', 'liquid-volume', 'money', 'protractor', 'measure-bench', 'bar-model-3d']],
+  ['Number lines', ['number-line', 'zooming-number-line', 'fraction-number-line', 'coordinate-grid']],
+  ['Boards and frames', ['ten-frame', 'rekenrek', 'number-bond', 'array-architect-3d', 'division-architect-3d', 'multiple-stacks', 'cardinality-table', 'volume-space', 'exponent-understander']],
   ['Base ten', ['place-value-blocks-original', 'hundred-chart', 'facts-table', 'place-value-cards', 'rounding-blocks', 'rounding-waves', 'line-up-the-ones', 'decimal-order']],
   ['Fractions', ['fraction-lab', 'fraction-pieces', 'fraction-tabletop', 'area-model']],
   ['Geometry', ['polygon-jig', 'geoboard', 'pattern-blocks', 'geo-lab', 'symmetry-fold', 'solids']],
@@ -19,6 +20,20 @@ export const upperSections = [
   ['Shapes and solids', ['nets', 'circles', 'crossing-lines', 'slicing-solids', 'euclids-playground']],
   ['Chance and puzzles', ['chance-lab', 'puzzle-cube']],
 ];
+// The picture on each group's jump button in the picker: strokes on a 20 by 20 square.
+export const sectionIcons = {
+  'Machines': '<rect x="3" y="3" width="14" height="14" rx="3.2"/><path d="M6 7.4h3.4M7.7 5.7v3.4M11.2 7.4h2.9M6.5 11.9l2.4 2.4M8.9 11.9l-2.4 2.4M11.2 13.1h2.9"/>',
+  'Measuring': '<rect x="1.8" y="6.2" width="16.4" height="7.6" rx="1.6"/><path d="M5.1 6.4v3.4M8.4 6.4v2.2M11.7 6.4v3.4M15 6.4v2.2"/>',
+  'Number lines': '<path d="M1.6 10h16.8M4 7.6 1.6 10 4 12.4M16 7.6l2.4 2.4-2.4 2.4M6.6 7.6v4.8M10 7.6v4.8M13.4 7.6v4.8"/>',
+  'Boards and frames': '<rect x="1.8" y="5.2" width="16.4" height="9.6" rx="1.6"/><path d="M1.8 10h16.4M5.9 5.2v9.6M10 5.2v9.6M14.1 5.2v9.6"/>',
+  'Base ten': '<path d="M10 2.4 16.6 6v8L10 17.6 3.4 14V6zM3.6 6.1 10 9.6l6.4-3.5M10 9.6v7.8"/>',
+  'Fractions': '<circle cx="10" cy="10" r="7.4"/><path d="M10 2.6V10h7.4A7.4 7.4 0 0 0 10 2.6z" fill="currentColor"/>',
+  'Geometry': '<path d="M7.4 3 13 12.6H1.8z"/><circle cx="13.2" cy="12.4" r="4.9"/>',
+  'Data and chance': '<path d="M2.6 17.2h14.8M4.2 17V11h3v6M8.5 17V4h3v13M12.8 17V8h3v9"/>',
+  'Tiles and lines': '<rect x="2.4" y="2.4" width="9" height="9" rx="1.2"/><rect x="14" y="2.4" width="3.6" height="9" rx="1"/><rect x="2.4" y="14" width="9" height="3.6" rx="1"/><rect x="14" y="14" width="3.6" height="3.6" rx="1"/>',
+  'Shapes and solids': '<path d="M10 2.4 17.4 15 10 17.6 2.6 15zM10 2.4v15.2"/>',
+  'Chance and puzzles': '<rect x="3" y="3" width="14" height="14" rx="3.2"/><path d="M6.9 6.9h.01M13.1 6.9h.01M10 10h.01M6.9 13.1h.01M13.1 13.1h.01" stroke-width="2.6"/>',
+};
 export const upperIds = new Set(upperSections.flatMap(([, ids]) => ids));
 const sectionOf = Object.fromEntries([...sections, ...upperSections].flatMap(([name, ids]) => ids.map((id) => [id, name])));
 export const catalog = [

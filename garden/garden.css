@@ -96,11 +96,9 @@ canvas {
 #picker {
   position: fixed;
   z-index: 20;
-  grid-template-columns: repeat(4, 1fr);
-  width: min(650px, 96vw);
+  width: min(1240px, 94vw);
   max-height: 94dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border: 1px solid #ffffffeb;
   box-shadow:
     0 25px 65px #342d2426,
@@ -109,12 +107,55 @@ canvas {
   background: #faf9f6ed;
   backdrop-filter: blur(16px);
   border-radius: 28px;
-  padding: 12px;
-  gap: 4px;
   animation: open 0.24s cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
 #picker:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+/* One button for each group, always in reach above the list. */
+#picker .picker-jumps {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 8px 12px 7px;
+  border-bottom: 1px solid #58433117;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#picker .picker-jump {
+  flex: 1 0 44px;
+  min-height: 48px;
+  gap: 3px;
+  padding: 7px 4px 6px;
+  justify-content: center;
+  border-radius: 14px;
+  color: #6b6b70;
+  white-space: nowrap;
+}
+#picker .picker-jump[aria-current] {
+  background: #e8e6e1;
+  color: #1d1d1f;
+}
+#picker .picker-shelf {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+#picker .picker-list {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px 12px;
+}
+#picker .picker-cells {
   display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
 }
 @keyframes open {
   from {
@@ -152,22 +193,45 @@ canvas {
   display: none;
 }
 #picker .picker-section {
-  grid-column: 1 / -1;
-  padding: 10px 10px 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -12px;
+  padding: 13px 22px 7px;
+  background: #f8f7f4;
   font-size: 13px;
   font-weight: 650;
-  color: #86868b;
+  color: #6b6b70;
+}
+#picker .picker-group[data-here] .picker-section {
+  color: #1d1d1f;
+}
+/* On the line of the group's name, which never scrolls away. */
+#picker #closePicker {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
 }
 #picker .picker-title {
-  grid-column: 1 / -1;
-  padding: 7px 8px 4px;
+  flex: none;
+  padding: 12px 8px 2px;
   font-size: 13px;
   font-weight: 650;
   text-align: center;
 }
-#picker button:hover,
 #picker button:focus-visible {
   background: #e9e7e280;
+}
+/* A finger leaves no hover behind on whatever opens under it. */
+@media (hover: hover) {
+  #picker button:hover {
+    background: #e9e7e280;
+  }
 }
 #picker button[aria-pressed='true'] {
   background: #e8e6e1;
@@ -213,7 +277,9 @@ canvas {
 }
 #picker #findInRoom,
 #picker #dockControls {
-  grid-column: 1 / -1;
+  /* Beside the close button, not under it. */
+  width: calc(100% - 50px);
+  margin-top: 4px;
   justify-content: center;
   flex-direction: row;
   min-height: 42px;
@@ -224,14 +290,48 @@ canvas {
   font-size: 20px;
 }
 #picker #findInRoom[hidden] { display:none; }
+@media (max-width: 1100px) {
+  #picker .picker-cells {
+    grid-template-columns: repeat(8, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  #picker .picker-cells {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
 @media (max-width: 580px) {
   #picker {
+    width: calc(100vw - 12px);
+  }
+  #picker .picker-list {
+    padding: 0 7px 7px;
+  }
+  #picker .picker-cells {
     grid-template-columns: repeat(3, 1fr);
-    padding: 7px;
     gap: 2px;
   }
-  #picker button {
+  #picker .choice > [data-id] {
     padding: 7px 3px;
+  }
+}
+/* No room for eight names: the buttons are pictures, and the group's name stays at the top of the list. */
+@media (max-width: 800px), (max-height: 480px) {
+  #picker .picker-jumps {
+    gap: 0;
+    padding: 5px 0 4px;
+  }
+  #picker .picker-jump {
+    flex-basis: 43px;
+    min-height: 44px;
+    padding: 0;
+  }
+  #picker .picker-jump span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 @media (prefers-reduced-motion: reduce) {

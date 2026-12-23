@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createRoom, floor, STANDING } from './room.js';
 import { support } from './support.js';
 import { place, footprint } from './placement.js';
-import { catalog, sections, upperSections } from './catalog.js';
+import { catalog, sections, sectionIcons, upperSections } from './catalog.js';
 import { createDocks } from './docks.js';
 import { createStanding } from './standing.js';
 import { fit, focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
@@ -1045,6 +1045,7 @@ picker.addEventListener('pointerdown', (e) => {
 function closePicker() {
   pressedChoice = null;
   pickerDock = undefined;
+  if (!picker.hidden) left = list.scrollTop - lit.el.offsetTop;
   picker.hidden = true;
   for (const t of live()) t.host.inert = t !== active;
   canvas.focus({ preventScroll: true });
@@ -1068,15 +1069,15 @@ function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
     button.title = (out ? 'Go to ' : '') + button.textContent;
     cell.lastElementChild.hidden = !out;
   }
-  // A section heading shows only while one of its tools can be chosen.
-  for (const h of picker.querySelectorAll('.picker-section'))
-    h.hidden = ![...picker.querySelectorAll(`button[data-section="${h.dataset.section}"]`)].some((b) => !b.hidden);
+  // A group and its jump button show only while one of its tools can be chosen.
+  for (const g of groups) g.el.hidden = g.jump.hidden = !g.el.querySelector('.choice:not([hidden])');
+  jumps.hidden = groups.filter((g) => !g.el.hidden).length < 2;
   pickerTitle.hidden = dock === undefined;
   pickerTitle.textContent = choices ? (base ? 'Add a tool to this dock' : 'Choose a tool for this dock') : 'No more tools available for this dock';
   picker.setAttribute('aria-label', dock === undefined ? 'Math Things' : base ? 'Add a tool to this dock' : 'Choose a tool for this dock');
   locate.hidden = dock !== undefined || !live().some((t) => t.out && t.api.find);
   picker.hidden = false;
-  picker.scrollTop = 0;
+  returnToPlace();
   const w = picker.offsetWidth,
     h = picker.offsetHeight;
   picker.style.left = clamp(x - w / 2, 6, innerWidth - w - 6) + 'px';
@@ -1087,20 +1088,77 @@ const catalogById = new Map(catalog.map((spec) => [spec.id, spec]));
 // ?upper opens the Upper Garden: its own sections first, then the main Garden's. Without it they stay hidden.
 const upper = new URLSearchParams(location.search).has('upper');
 if (upper) document.documentElement.dataset.space = 'upper';
-const order = [...(upper ? upperSections : []), ...sections].map(([name]) => name);
-const grouped = catalog.filter((e) => upper || !e.upper).sort((a, b) => (order.indexOf(a.section) + 1 || 99) - (order.indexOf(b.section) + 1 || 99));
-let heading;
-for (const entry of grouped) {
-  if (entry.section && entry.section !== heading) {
-    heading = entry.section;
-    const h = document.createElement('div');
-    h.className = 'picker-section';
-    h.dataset.section = heading;
-    h.textContent = heading;
-    picker.append(h);
+// The jump buttons stay put above the list and only scroll it, so every tool is still there to browse.
+const jumps = document.createElement('nav');
+jumps.className = 'picker-jumps';
+jumps.setAttribute('aria-label', 'Groups');
+const list = document.createElement('div');
+list.className = 'picker-list';
+const groups = [...(upper ? upperSections : []), ...sections].map(([name, ids]) => {
+  const el = document.createElement('section');
+  el.className = 'picker-group';
+  el.setAttribute('aria-label', name);
+  const title = document.createElement('div');
+  title.className = 'picker-section';
+  title.textContent = name;
+  const cells = document.createElement('div');
+  cells.className = 'picker-cells';
+  cells.append(...ids.map((id) => catalogById.get(id)).filter(Boolean).map(choiceFor));
+  el.append(title, cells);
+  const jump = document.createElement('button');
+  jump.type = 'button';
+  jump.className = 'picker-jump';
+  jump.title = name;
+  jump.innerHTML = '<svg aria-hidden="true" viewBox="0 0 20 20" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + (sectionIcons[name] ?? '') + '</svg><span></span>';
+  jump.lastElementChild.textContent = name;
+  const group = { el, jump };
+  jump.onclick = (event) => {
+    if (event.detail && pressedChoice !== jump) return;
+    light(group, true);
+    list.scrollTo({ top: el.offsetTop, behavior: reduced.matches ? 'auto' : 'smooth' });
+  };
+  jumps.append(jump);
+  list.append(el);
+  return group;
+});
+// A tool nobody has grouped yet waits at the end.
+groups.at(-1).el.lastElementChild.append(...catalog.filter((e) => !e.section).map(choiceFor));
+// Which group is lit, and where the list was left, so the menu opens there next time. The last groups
+// are too short to reach the top: one that was asked for stays lit until a hand scrolls the list.
+let lit = groups[0],
+  asked = false,
+  left = 0;
+function light(group, byHand = false) {
+  lit = group;
+  asked = byHand;
+  for (const g of groups) {
+    g.el.toggleAttribute('data-here', g === group);
+    if (g === group) g.jump.setAttribute('aria-current', 'true');
+    else g.jump.removeAttribute('aria-current');
   }
+  // Eleven groups in the Upper Garden are wider than a phone. Keep the lit one in reach.
+  if (jumps.scrollWidth > jumps.clientWidth) jumps.scrollLeft = group.jump.offsetLeft - (jumps.clientWidth - group.jump.offsetWidth) / 2;
+}
+function groupInView() {
+  const open = groups.filter((g) => !g.el.hidden);
+  if (list.scrollTop > 0 && list.scrollTop + list.clientHeight >= list.scrollHeight - 2) return open.at(-1);
+  return open.findLast((g) => g.el.offsetTop <= list.scrollTop + 24) ?? open[0] ?? groups[0];
+}
+function returnToPlace() {
+  if (lit.el.hidden) list.scrollTop = 0;
+  else list.scrollTop = lit.el.offsetTop + left;
+  if (lit.el.hidden || !asked) light(groupInView());
+}
+list.addEventListener('scroll', () => {
+  if (!picker.hidden && !asked) light(groupInView());
+});
+for (const type of ['wheel', 'touchmove', 'keydown']) list.addEventListener(type, () => (asked = false), { passive: true });
+// The list's own scroll bar. A press on a tool is not a scroll.
+list.addEventListener('pointerdown', (e) => {
+  if (e.target === list) asked = false;
+});
+function choiceFor(entry) {
   const button = document.createElement('button');
-  button.dataset.section = entry.section || '';
   button.dataset.id = entry.id;
   button.dataset.dockable = String(entry.dockable);
   button.textContent = entry.name;
@@ -1134,7 +1192,7 @@ for (const entry of grouped) {
   const cell = document.createElement('div');
   cell.className = 'choice';
   cell.append(button, away);
-  picker.append(cell);
+  return cell;
 }
 // Still reachable after hiding the controls and panning off the line.
 const locate = document.createElement('button');
@@ -1149,7 +1207,21 @@ locate.onclick = () => {
     t.api.find();
   }
 };
-picker.prepend(pickerTitle, dockControls, locate);
+// The menu can fill the screen, so it has a way out that isn't the floor around it.
+const closeButton = document.createElement('button');
+closeButton.type = 'button';
+closeButton.id = 'closePicker';
+closeButton.title = 'Close';
+closeButton.setAttribute('aria-label', 'Close');
+closeButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>';
+closeButton.onclick = (event) => {
+  if (!event.detail || pressedChoice === closeButton) closePicker();
+};
+const shelf = document.createElement('div');
+shelf.className = 'picker-shelf';
+shelf.append(list, closeButton);
+list.prepend(dockControls, locate);
+picker.append(pickerTitle, jumps, shelf);
 
 // Capture phase runs before OrbitControls. Ownership lasts through pointerup,
 // even if a finger leaves a rail, passes over a different tool or is cancelled.
@@ -1629,7 +1701,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (picker.hidden) {
       openPicker();
-      picker.querySelector('.choice:not([hidden]) > button').focus();
+      lit.el.querySelector('.choice:not([hidden]) > button')?.focus({ preventScroll: true });
     } else closePicker();
     return;
   }

@@ -148,7 +148,7 @@ await check('number bond: in the catalog as a floor tool, held at its middle, Ma
   assert.ok(e, 'catalogued');
   assert.equal(e.tilt, 0);
   assert.equal(e.board, false);
-  assert.equal(e.section, 'Number lines');
+  assert.equal(e.section, 'Boards and frames');
   assert.equal(e.dockable, true);
   assert.equal(TARGET, 10);
   assert.equal(CAP, 15);
