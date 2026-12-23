@@ -34,9 +34,32 @@ export const sectionIcons = {
   'Shapes and solids': '<path d="M10 2.4 17.4 15 10 17.6 2.6 15zM10 2.4v15.2"/>',
   'Chance and puzzles': '<rect x="3" y="3" width="14" height="14" rx="3.2"/><path d="M6.9 6.9h.01M13.1 6.9h.01M10 10h.01M6.9 13.1h.01M13.1 13.1h.01" stroke-width="2.6"/>',
 };
-// Tools with a short loop of themselves at work in previews/ (Will, Dec 22). A tool gets one once we like
-// how it works: write its film in previews/films.mjs, run previews/film.mjs, add its id here.
-export const previews = new Set(['volume-space']);
+// Every tool has a short loop of itself at work in previews/ (Will, Dec 22), and this is how many seconds each lasts.
+// Write a new tool's film in previews/films/, run previews/film.mjs, and add its id and its length here.
+export const previews = new Map([
+  // Machines
+  ['addition-machine', 3.7], ['subtraction-machine', 4.2], ['multiplication-machine', 4.2], ['division-machine', 3.6], ['plates-and-bags', 3.6], ['fair-share', 4], ['fair-share-estimate', 3.6], ['partial-quotients', 3.6],
+  // Measuring
+  ['the-dial', 3.6], ['pan-balance', 3.8], ['balance-scale', 3.6], ['liquid-volume', 3.6], ['money', 3.6], ['protractor', 3.6], ['measure-bench', 3.2], ['bar-model-3d', 3.6],
+  // Number lines
+  ['number-line', 3.6], ['zooming-number-line', 4], ['fraction-number-line', 3.8], ['coordinate-grid', 3.6],
+  // Boards and frames
+  ['ten-frame', 3.6], ['rekenrek', 3.8], ['number-bond', 3.4], ['array-architect-3d', 3.4], ['division-architect-3d', 3.4], ['multiple-stacks', 3.3], ['cardinality-table', 3.4], ['volume-space', 3.6], ['exponent-understander', 3.6],
+  // Base ten
+  ['place-value-blocks-original', 3.8], ['hundred-chart', 3.2], ['facts-table', 3], ['place-value-cards', 3.6], ['rounding-blocks', 3.4], ['rounding-waves', 3.4], ['line-up-the-ones', 3.3], ['decimal-order', 3.3],
+  // Fractions
+  ['fraction-lab', 3.2], ['fraction-pieces', 3.6], ['fraction-tabletop', 3.7], ['area-model', 3.6],
+  // Geometry
+  ['polygon-jig', 3.8], ['geoboard', 3.6], ['pattern-blocks', 3.6], ['geo-lab', 3.8], ['symmetry-fold', 3.6], ['solids', 3.6],
+  // Data and chance
+  ['spinner-dice', 3.2], ['color-sorter', 3.6], ['pair-sorter', 3.6], ['graph-builder', 3.6], ['line-plot', 3.4],
+  // Tiles and lines
+  ['algebra-tiles', 3.6], ['inequalities', 3.7], ['double-number-line', 3.4],
+  // Shapes and solids
+  ['nets', 3.4], ['circles', 3.8], ['crossing-lines', 3.6], ['slicing-solids', 3.8], ['euclids-playground', 4.2],
+  // Chance and puzzles
+  ['chance-lab', 3.6], ['puzzle-cube', 3.6],
+]);
 export const upperIds = new Set(upperSections.flatMap(([, ids]) => ids));
 const sectionOf = Object.fromEntries([...sections, ...upperSections].flatMap(([name, ids]) => ids.map((id) => [id, name])));
 export const catalog = [

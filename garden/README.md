@@ -16,7 +16,7 @@ python3 -m http.server 4193 --bind 127.0.0.1 --directory garden
 
 The room is for standing, Focus is for leaning in. The Garden opens with the docks out and the camera low enough to see where the floor meets the wall. A tool from the menu rises on the free dock nearest to facing you, and you stay where you are; you turn only if that dock is out of view. Tap the tool to lean in, and **Done** to stand back up in the same spot. [standing.js](standing.js) holds that view: on a wide screen the dock in front and its two neighbours, on a narrow one the dock in front. The light turns with you, so every dock looks the same. Panning, zooming or turning by hand makes the view yours until you press an arrow or the step-back button.
 
-- **Summon** a tool with the four-tile button beside **Docks**, or by tapping or clicking the empty floor, and choosing a thumbnail. Choosing one that is already out turns you to it. The picker groups thumbnails by kind of object: Machines, Measuring, Number lines, Boards and frames, Base ten, Fractions, Geometry, and Data and chance. A picture button for each group stays above the list and jumps to it, and the menu opens where you left it. The groups, the order of the tools in them and the groups' pictures live in [catalog.js](catalog.js). A tile can play a short silent loop of its tool at work: under a mouse, or by touch with the tiles on screen taking turns. The loops are filmed from the tools themselves. Write what the tool does in [previews/films.mjs](previews/films.mjs), run `node garden/previews/film.mjs <id>`, and add the id to `previews` in catalog.js. Film it again after the tool changes. The packed file leaves the loops out. **G** opens the same picker from the keyboard.
+- **Summon** a tool with the four-tile button beside **Docks**, or by tapping or clicking the empty floor, and choosing a thumbnail. Choosing one that is already out turns you to it. The picker groups thumbnails by kind of object: Machines, Measuring, Number lines, Boards and frames, Base ten, Fractions, Geometry, and Data and chance. A picture button for each group stays above the list and jumps to it, and the menu opens where you left it. The groups, the order of the tools in them and the groups' pictures live in [catalog.js](catalog.js). A tile can play a short silent loop of its tool at work: under a mouse, or by touch with the tiles on screen taking turns. The still picture and the loop are both filmed from the tool itself: see [Filming the menu](#filming-the-menu). The packed file leaves the loops out. **G** opens the same picker from the keyboard.
 - **Hide the controls** with one tap on empty floor. The math stays in place. Tap a loose tool to show its controls. On an occupied stackable dock, the exposed edge opens the add-tool picker; choose **Show dock controls** for the base tool’s controls. Tap empty floor again while the controls are hidden to open the picker. **Esc** closes the picker or hides controls.
 - **Focus** by tapping a docked tool. The tool fills the available view in its own orientation. The other tools and docks fade out and stop receiving input. Dragging a piece directly in the room still edits it. Press **Done** at the top left or **Esc** to return to the exact previous view and selection. Your edits stay with the tool. The machines are seen from a little to one side and lower down, so a hundred standing on its edge shows its ten-by-ten face and not only its thin top (`FLATS_VIEW` in [units.js](units.js)).
 - **Move a whole tool** by dragging its four-arrow grip. Drag the round arrow to turn it in place. On an upright board, swipe that arrow sideways.
@@ -401,7 +401,7 @@ Summon **Array Board** beside the bars and open the grid-shaped filters control.
 
 Each [tool module](tools/) adapts its original math, meshes and interactions to a local Three.js group. The shared fraction palette and place-value helpers come from the repository root. Controls use scoped DOM and stay near the selected object. The three-dimensional pieces, trays and working surfaces are scene objects. The Garden keeps each parked instance, including its controls and any undo stack. It also takes a model snapshot on dismissal.
 
-To add another native tool, add a [catalog](catalog.js) entry and thumbnail, and export `mount(ctx)` from `tools/<id>.js`. Add geometry to `ctx.group`, register input through `ctx.on`, and return `bounds()` and `save()`. Use `ctx.requestRender()` after changes. Optional `tick`, `prepare`, `project` and `includes` hooks handle motion, uniforms, projected controls and precise picking. A tool with separate parts can provide a `surfaces` array of local bounding boxes so the Garden can use the floor between them. The shared camera and renderer stay in the room.
+To add another native tool, add a [catalog](catalog.js) entry and [film it for the menu](#filming-the-menu), and export `mount(ctx)` from `tools/<id>.js`. Add geometry to `ctx.group`, register input through `ctx.on`, and return `bounds()` and `save()`. Use `ctx.requestRender()` after changes. Optional `tick`, `prepare`, `project` and `includes` hooks handle motion, uniforms, projected controls and precise picking. A tool with separate parts can provide a `surfaces` array of local bounding boxes so the Garden can use the floor between them. The shared camera and renderer stay in the room.
 
 ### Adaptations and limits
 
@@ -409,6 +409,25 @@ To add another native tool, add a [catalog](catalog.js) entry and thumbnail, and
 - Array Board and Division Board stand upright at eye level. Their frosted panels and opaque blocks stay anchored as you orbit. Fraction & Decimal Space works from 0 to 1, or from 0 to 5 with its past-one button, one Garden unit per whole, with a short decorative continuation. Its regroup switch fuses parts into red unit cubes (and ten hundredths into a tenth), and the record and printed labels read as mixed numbers when regrouped and as improper fractions when not.
 - Large boards, especially Fair Share Estimate, can extend beyond the view. Zoom out for the whole board or to see more tools together. The available zoom range extends for very large powers. Zoom in to see the divisions of a single cube in Fraction & Decimal Space.
 - Crowded views and very small screens can make printed marks or targets small. A manually moved tool can overlap another. Use the grip to move it, or the picker to put it away. State persists through dismissal within the session only.
+
+## Filming the menu
+
+Each tile's picture and its loop come from one film of the real tool, so the loop lies exactly over the picture. After a tool changes, film it again:
+
+```sh
+export PLAYWRIGHT=/path/to/playwright-core/index.mjs CHROME=/path/to/chromium   # and Python with Pillow
+node garden/previews/film.mjs --sheet volume-space    # a contact sheet to look at: /tmp/film-volume-space.png
+node garden/previews/film.mjs volume-space            # previews/volume-space.webp and thumbnails/volume-space.webp
+python3 garden/pack.py                                # the packed file holds the still pictures
+```
+
+- [previews/films/](previews/films/) says what each tool does: the camera, the length, which second makes the still picture, and the moves. A file for each menu group. [films.mjs](previews/films.mjs) lists what a film can say.
+- [previews/stage.js](previews/stage.js) is where they are shot: the tool module alone on a clear background, in the room's own light, living by a clock that moves one sixtieth of a second at a time. A film presses, drags and types through the tool's own events. Nothing in a loop moves in a way the tool doesn't.
+- `--look <id>` prints the tool's size, its state, the places it can be touched and its buttons. `--sheet=1.2,1.4 <id>` shoots only those seconds.
+- A loop is 3 to 4 seconds, 15 frames a second, 360 by 220. The last four frames melt into the first.
+- The menu needs its length too: `previews` in [catalog.js](catalog.js). `node garden/tests/menu.mjs` checks that every tool has a loop, that the lengths agree, that nothing is fetched before it plays, and that by touch each tile gets its turn.
+
+A loop shows the one move that makes the tool itself, on a problem worked correctly, big enough to read on a phone's tile.
 
 ## Verification and packaging
 

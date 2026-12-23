@@ -14,8 +14,13 @@ const grouped = [...sections, ...upperSections].flatMap(([, ids]) => ids);
 assert.equal(new Set(grouped).size, grouped.length, 'no tool is in two groups');
 assert.deepEqual([...grouped].sort(), catalog.map((c) => c.id).sort(), 'every tool is in a group, and every grouped tool exists');
 for (const [name] of [...sections, ...upperSections]) assert.ok(sectionIcons[name], 'a picture for ' + name);
-// A preview is in the menu only with its film on file, so it can be shot again when the tool changes.
-for (const id of previews) assert.ok(films[id] && existsSync(new URL('previews/' + id + '.webp', base)), 'a preview and its film for ' + id);
+// Every tool has a loop, with its film on file so it can be shot again when the tool changes. By touch a tile
+// has the screen for as long as its loop lasts.
+assert.deepEqual([...previews.keys()].sort(), catalog.map((c) => c.id).sort(), 'a loop for every tool');
+for (const [id, seconds] of previews) {
+  assert.equal(films[id]?.length, seconds, 'the length of the film for ' + id);
+  assert.ok(existsSync(new URL('previews/' + id + '.webp', base)), 'a loop for ' + id);
+}
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || undefined,
@@ -134,14 +139,26 @@ async function preview(width, height, touch, reducedMotion) {
   assert.deepEqual(fetched, [], 'nothing is fetched just by opening the menu');
   await press('.picker-jump[title="' + group + '"]');
   if (!touch) await page.locator('#picker [data-id="' + id + '"]').hover();
+  const shows = (next) => page.waitForFunction((n) => { const b = document.querySelectorAll('.playing'); return b.length === 1 && b[0].dataset.id === n && document.querySelectorAll('.preview').length === 1; }, next);
   if (reducedMotion === 'reduce') {
     await page.waitForTimeout(1500);
     assert.deepEqual([await playing(), fetched], [[], []], 'no motion for someone who asked for none');
   } else {
-    await page.waitForFunction(() => document.querySelector('.playing'));
-    assert.deepEqual(await playing(), [id]);
-    if (!touch) {
+    if (touch) {
+      // The first two in the group, one after the other.
+      const [first, second] = sections.find(([name]) => name === group)[1];
+      await shows(first);
+      const from = Date.now();
+      await shows(second);
+      assert.ok(Date.now() - from > previews.get(first) * 1000 - 400, first + ' plays once through');
+      // The group the menu opened on may have had time for one of its own.
+      assert.deepEqual(fetched.slice(-2), [first, second].map((n) => '/previews/' + n + '.webp'));
+      assert.ok(fetched.length <= 3, 'only what has played is fetched: ' + fetched);
+    } else {
+      await shows(id);
       await page.locator('#picker [data-id="ten-frame"]').hover();
+      await shows('ten-frame');
+      await page.locator('#closePicker').hover();
       await page.waitForFunction(() => !document.querySelector('.preview'));
     }
   }

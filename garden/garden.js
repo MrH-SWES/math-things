@@ -1168,7 +1168,7 @@ const noHover = matchMedia('(hover: none)');
 let playing = null,
   turn,
   hovering;
-function playPreview(button) {
+function playPreview(button, started) {
   if (playing?.button === button) return;
   if (playing) {
     playing.button.classList.remove('playing');
@@ -1181,7 +1181,11 @@ function playPreview(button) {
   film.className = 'preview';
   film.alt = '';
   film.draggable = false;
-  film.onload = () => button.classList.add('playing');
+  film.onload = () => {
+    if (playing?.film !== film) return;
+    button.classList.add('playing');
+    started?.();
+  };
   film.src = still.src.replace('/thumbnails/', '/previews/');
   still.after(film);
   playing = { button, film };
@@ -1195,8 +1199,10 @@ function takeTurns(wait = 700) {
       const r = b.getBoundingClientRect();
       return previews.has(b.dataset.id) && r.height && r.top >= top && r.bottom <= bottom;
     });
-    playPreview(tiles[(tiles.indexOf(playing?.button) + 1) % tiles.length]);
-    if (tiles.length > 1) takeTurns(3800);
+    const next = tiles[(tiles.indexOf(playing?.button) + 1) % tiles.length];
+    // Each has its turn once through, from the moment it shows. One that never loads is passed over.
+    if (tiles.length > 1) takeTurns(6000);
+    playPreview(next, tiles.length > 1 ? () => takeTurns(previews.get(next.dataset.id) * 1000) : undefined);
   }, wait);
 }
 function choiceFor(entry) {

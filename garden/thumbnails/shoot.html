@@ -9,9 +9,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const q = new URLSearchParams(location.search);
-// Filming a preview (film.mjs): the tool lives by this clock, one frame at a time.
-let clock = 0;
-if (q.has('film')) performance.now = () => clock;
 const id = q.get('id');
 const W = 1440, H = 880;
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -76,7 +73,7 @@ const tg = (k) => (typeof k === 'string' ? api.targets()[k] : k);
 const tap = (k) => { const p = scr(tg(k)); fire('pointerdown', p); fire('pointerup', p); };
 const drag = (a, b, n = 8) => { const A = scr(tg(a)), B = scr(tg(b)); fire('pointerdown', A); for (let i = 1; i <= n; i++) fire('pointermove', { clientX: A.clientX + ((B.clientX - A.clientX) * i) / n, clientY: A.clientY + ((B.clientY - A.clientY) * i) / n }); fire('pointerup', B); };
 const press = (bid) => { for (const h of holder.children) { const b = h.shadowRoot.getElementById(bid); if (b) return b.click(); } };
-const key = (k, more = {}) => fire('keydown', { key: k, ...more });
+const key = (k) => fire('keydown', { key: k });
 if (q.get('script')) await (new Function('api', 'ctx', 'THREE', 'tap', 'drag', 'press', 'key', 'return (async () => {' + q.get('script') + '})()'))(api, ctx, THREE, tap, drag, press, key);
 for (let i = 0; i < 400; i++) if (!api.tick?.(performance.now() + i * 1000, 0.03)) break;
 root.updateMatrixWorld(true);
@@ -94,34 +91,6 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(r * 6, r * 6), new THREE.Sh
 floor.position.set(c.x, c.y, box.min.z - 0.001);
 floor.receiveShadow = true;
 scene.add(floor);
-// A preview looks where it is told to: ?look=x,y,z,radius in the tool's own units.
-if (q.get('look')) {
-  const [x, y, z, near] = q.get('look').split(',').map(Number);
-  const p = new THREE.Vector3(x, y, z).applyMatrix4(group.matrixWorld);
-  camera.position.copy(p).addScaledVector(dir, near / Math.sin((camera.fov * Math.PI) / 360));
-  camera.lookAt(p);
-}
 renderer.render(scene, camera);
-if (q.has('film')) {
-  // ?film= is a script that returns [[seconds, what to do], ...]; start() runs first and settles unseen.
-  const film = await new Function('api', 'ctx', 'tap', 'drag', 'press', 'key', q.get('film'))(api, ctx, tap, drag, press, key);
-  const step = (seconds) => { clock += seconds * 1000; root.updateMatrixWorld(true); api.tick?.(clock, seconds); };
-  film.start?.();
-  for (let i = 0; i < 240; i++) step(1 / 60);
-  const cues = [...film.cues];
-  let t = 0;
-  window.frame = (seconds) => {
-    const until = t + seconds;
-    while (t < until - 1e-6) {
-      while (cues.length && cues[0][0] <= t) cues.shift()[1]();
-      step(1 / 60);
-      t += 1 / 60;
-    }
-    root.updateMatrixWorld(true);
-    renderer.render(scene, camera);
-    return renderer.domElement.toDataURL('image/png');
-  };
-  window.length = film.length;
-}
 window.shot = renderer.domElement.toDataURL('image/png');
 </script></body></html>
