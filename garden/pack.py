@@ -66,4 +66,7 @@ html = html.replace('</body>', '<!--\n' + text('vendor/LICENSE') + '\n' + text('
 door = text('index.html')
 assert door.count('href="../apps/"') == 1
 door = door.replace('href="../apps/"', 'href="apps/"').replace('"./', '"./garden/')
+# Only the front door installs as a phone app. The packed file has no site to install from.
+assert door.count('<link rel="icon"') == 1
+door = door.replace('<link rel="icon"', '<link rel="manifest" href="app.webmanifest">\n<link rel="icon"')
 (ROOT.parent / 'index.html').write_text(door, encoding='utf-8')

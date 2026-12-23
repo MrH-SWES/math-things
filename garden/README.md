@@ -6,6 +6,8 @@ Open **[Tool-Garden.html](Tool-Garden.html)** in a current browser with WebGL 2.
 
 The Garden is also the site's front door. `python3 pack.py` writes two pages. `Tool-Garden.html` here holds everything in one file, for opening from a desktop or a USB stick. `../index.html` at the site root is a 2 KB page that loads the source files in this folder: the room first, then each tool when it is chosen. Its footer links to the app list at `apps/`. It needs a web server, so double-click the packed file instead. Repack after every Garden change so the packed file stays in step.
 
+On a phone the front door installs as an app, from Chrome's menu. `../app.webmanifest` holds its name, colors and icons, `pack.py` links it from the front door only, and `../app-icon/draw.py` draws the icon (SVG; render each at its size).
+
 For the editable version, run this from the worktree root and visit [the local Garden](http://127.0.0.1:4193/).
 
 ```sh
