@@ -34,6 +34,9 @@ export const sectionIcons = {
   'Shapes and solids': '<path d="M10 2.4 17.4 15 10 17.6 2.6 15zM10 2.4v15.2"/>',
   'Chance and puzzles': '<rect x="3" y="3" width="14" height="14" rx="3.2"/><path d="M6.9 6.9h.01M13.1 6.9h.01M10 10h.01M6.9 13.1h.01M13.1 13.1h.01" stroke-width="2.6"/>',
 };
+// Tools with a short loop of themselves at work in previews/ (Will, Dec 22). A tool gets one once we like
+// how it works: write its film in previews/films.mjs, run previews/film.mjs, add its id here.
+export const previews = new Set(['volume-space']);
 export const upperIds = new Set(upperSections.flatMap(([, ids]) => ids));
 const sectionOf = Object.fromEntries([...sections, ...upperSections].flatMap(([name, ids]) => ids.map((id) => [id, name])));
 export const catalog = [

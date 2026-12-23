@@ -272,6 +272,20 @@ canvas {
   pointer-events: none;
   transition: transform 0.22s;
 }
+/* The loop lies exactly over the still picture. */
+#picker .preview {
+  position: absolute;
+  top: 10px;
+  left: 4px;
+  width: calc(100% - 8px);
+  opacity: 0;
+}
+#picker .playing .preview {
+  opacity: 1;
+}
+#picker .playing img:not(.preview) {
+  opacity: 0;
+}
 #picker button:hover img {
   transform: translateY(-3px);
 }
@@ -313,6 +327,11 @@ canvas {
   }
   #picker .choice > [data-id] {
     padding: 7px 3px;
+  }
+  #picker .preview {
+    top: 7px;
+    left: 3px;
+    width: calc(100% - 6px);
   }
 }
 /* No room for eight names: the buttons are pictures, and the group's name stays at the top of the list. */

@@ -3,7 +3,9 @@
 //   GARDEN_URL="file://$PWD/garden/Tool-Garden.html" node garden/tests/menu.mjs   (packed file)
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { catalog, sections, sectionIcons, upperSections } from '../catalog.js';
+import { existsSync } from 'node:fs';
+import { catalog, previews, sections, sectionIcons, upperSections } from '../catalog.js';
+import { films } from '../previews/films.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const base = new URL('../', import.meta.url);
 
@@ -12,6 +14,8 @@ const grouped = [...sections, ...upperSections].flatMap(([, ids]) => ids);
 assert.equal(new Set(grouped).size, grouped.length, 'no tool is in two groups');
 assert.deepEqual([...grouped].sort(), catalog.map((c) => c.id).sort(), 'every tool is in a group, and every grouped tool exists');
 for (const [name] of [...sections, ...upperSections]) assert.ok(sectionIcons[name], 'a picture for ' + name);
+// A preview is in the menu only with its film on file, so it can be shot again when the tool changes.
+for (const id of previews) assert.ok(films[id] && existsSync(new URL('previews/' + id + '.webp', base)), 'a preview and its film for ' + id);
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || undefined,
@@ -110,8 +114,46 @@ async function run(width, height, touch, space = '') {
   await page.close();
   console.log('PASS menu ' + label);
 }
+// A tile plays its tool at work under a mouse. By touch the tiles on screen take turns, one at a time.
+async function preview(width, height, touch, reducedMotion) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion });
+  page.setDefaultTimeout(20000);
+  const fetched = [];
+  await page.route('**/*', async (route) => {
+    const u = new URL(route.request().url());
+    if (u.origin !== 'http://garden.test') return route.abort();
+    if (u.pathname.startsWith('/previews/')) fetched.push(u.pathname);
+    await route.fulfill({ path: fileURLToPath(new URL(u.pathname.slice(1) || 'index.html', base)) });
+  });
+  await page.goto('http://garden.test/?test&docks=on');
+  await page.waitForFunction(() => window.garden);
+  const press = (s) => (touch ? page.locator(s).tap() : page.locator(s).click());
+  const playing = () => page.evaluate(() => [...document.querySelectorAll('.playing')].map((b) => b.dataset.id));
+  const id = 'volume-space', group = catalog.find((c) => c.id === id).section;
+  await press('#allTools');
+  assert.deepEqual(fetched, [], 'nothing is fetched just by opening the menu');
+  await press('.picker-jump[title="' + group + '"]');
+  if (!touch) await page.locator('#picker [data-id="' + id + '"]').hover();
+  if (reducedMotion === 'reduce') {
+    await page.waitForTimeout(1500);
+    assert.deepEqual([await playing(), fetched], [[], []], 'no motion for someone who asked for none');
+  } else {
+    await page.waitForFunction(() => document.querySelector('.playing'));
+    assert.deepEqual(await playing(), [id]);
+    if (!touch) {
+      await page.locator('#picker [data-id="ten-frame"]').hover();
+      await page.waitForFunction(() => !document.querySelector('.preview'));
+    }
+  }
+  await press('#closePicker');
+  assert.equal(await page.locator('.preview').count(), 0);
+  await page.close();
+  console.log('PASS preview ' + (touch ? 'touch' : 'mouse') + ' ' + reducedMotion);
+}
 let failures = 0;
 for (const size of [[1366, 768, false], [1920, 1080, true], [1024, 768, true], [390, 844, true], [360, 640, true], [844, 390, true], [1366, 768, false, '&upper'], [390, 844, true, '&upper']])
   await run(...size).catch((e) => { failures++; console.log('FAIL menu ' + size.join(' '), e); });
+if (!process.env.GARDEN_URL) for (const args of [[1366, 768, false, 'no-preference'], [390, 844, true, 'no-preference'], [1366, 768, false, 'reduce'], [390, 844, true, 'reduce']])
+  await preview(...args).catch((e) => { failures++; console.log('FAIL preview ' + args.join(' '), e); });
 await browser.close();
 process.exitCode = failures ? 1 : 0;

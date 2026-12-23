@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createRoom, floor, STANDING } from './room.js';
 import { support } from './support.js';
 import { place, footprint } from './placement.js';
-import { catalog, sections, sectionIcons, upperSections } from './catalog.js';
+import { catalog, previews, sections, sectionIcons, upperSections } from './catalog.js';
 import { createDocks } from './docks.js';
 import { createStanding } from './standing.js';
 import { fit, focusBoxes, focusCamera, focusLayout, frameTool, restorePose, takePose } from './focus.js';
@@ -1046,6 +1046,8 @@ function closePicker() {
   pressedChoice = null;
   pickerDock = undefined;
   if (!picker.hidden) left = list.scrollTop - lit.el.offsetTop;
+  clearTimeout(turn);
+  playPreview(null);
   picker.hidden = true;
   for (const t of live()) t.host.inert = t !== active;
   canvas.focus({ preventScroll: true });
@@ -1078,6 +1080,7 @@ function openPicker(x = innerWidth / 2, y = innerHeight / 2, dock) {
   locate.hidden = dock !== undefined || !live().some((t) => t.out && t.api.find);
   picker.hidden = false;
   returnToPlace();
+  takeTurns();
   const w = picker.offsetWidth,
     h = picker.offsetHeight;
   picker.style.left = clamp(x - w / 2, 6, innerWidth - w - 6) + 'px';
@@ -1150,13 +1153,52 @@ function returnToPlace() {
   if (lit.el.hidden || !asked) light(groupInView());
 }
 list.addEventListener('scroll', () => {
-  if (!picker.hidden && !asked) light(groupInView());
+  if (picker.hidden) return;
+  if (!asked) light(groupInView());
+  takeTurns();
 });
 for (const type of ['wheel', 'touchmove', 'keydown']) list.addEventListener(type, () => (asked = false), { passive: true });
 // The list's own scroll bar. A press on a tool is not a scroll.
 list.addEventListener('pointerdown', (e) => {
   if (e.target === list) asked = false;
 });
+// A tile shows its tool at work: under a mouse or the keyboard's focus, and where there is no mouse the
+// tiles on screen take turns, one at a time. Nothing is fetched until it plays, and the packed file has none.
+const noHover = matchMedia('(hover: none)');
+let playing = null,
+  turn,
+  hovering;
+function playPreview(button) {
+  if (playing?.button === button) return;
+  if (playing) {
+    playing.button.classList.remove('playing');
+    playing.film.remove();
+    playing = null;
+  }
+  const still = button?.querySelector('img');
+  if (!still || reduced.matches || !previews.has(button.dataset.id) || !still.src.includes('/thumbnails/')) return;
+  const film = new Image();
+  film.className = 'preview';
+  film.alt = '';
+  film.draggable = false;
+  film.onload = () => button.classList.add('playing');
+  film.src = still.src.replace('/thumbnails/', '/previews/');
+  still.after(film);
+  playing = { button, film };
+}
+function takeTurns(wait = 700) {
+  clearTimeout(turn);
+  if (!noHover.matches || reduced.matches) return;
+  turn = setTimeout(() => {
+    const { top, bottom } = list.getBoundingClientRect();
+    const tiles = [...list.querySelectorAll('[data-id]')].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return previews.has(b.dataset.id) && r.height && r.top >= top && r.bottom <= bottom;
+    });
+    playPreview(tiles[(tiles.indexOf(playing?.button) + 1) % tiles.length]);
+    if (tiles.length > 1) takeTurns(3800);
+  }, wait);
+}
 function choiceFor(entry) {
   const button = document.createElement('button');
   button.dataset.id = entry.id;
@@ -1176,6 +1218,16 @@ function choiceFor(entry) {
       document.querySelector('#notice').textContent = 'Could not open ' + entry.name;
     });
   };
+  button.addEventListener('pointerenter', (e) => {
+    // A mouse crossing the menu on its way somewhere else sets nothing off.
+    if (e.pointerType === 'mouse') hovering = setTimeout(playPreview, 120, button);
+  });
+  button.addEventListener('pointerleave', (e) => {
+    clearTimeout(hovering);
+    if (e.pointerType === 'mouse') playPreview(null);
+  });
+  button.addEventListener('focus', () => button.matches(':focus-visible') && playPreview(button));
+  button.addEventListener('blur', () => !noHover.matches && playPreview(null));
   // A tool that is out carries its own small button to put it away. Its picture goes to it.
   const away = document.createElement('button');
   away.className = 'away';
