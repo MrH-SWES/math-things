@@ -43,4 +43,22 @@ await check('wedges: 4 to 32 of them slide into a row; the radius steps 1 to 5',
   assert.equal(t.save().t, 0, 'a new circle starts whole');
   assert.ok(t.el('nGroup').hidden);
 });
+await check('the ribbon lies over the rail in one piece, and the far diameter rod keeps inside the wheel', async () => {
+  const { THREE } = await import('./native-kit.mjs');
+  const t = await load('circles');
+  t.key(' ');
+  t.settle();
+  t.group.updateMatrixWorld(true);
+  const box = (o) => new THREE.Box3().setFromObject(o), hex = (o) => o.material.color?.getHexString();
+  const wide = [];
+  t.group.traverse((o) => { if (o.isMesh && o.visible) { const b = box(o), s = b.getSize(new THREE.Vector3()); if (s.x > 3 && s.y < 0.4 && Math.abs(b.min.y + b.max.y) < 1e-6) wide.push({ hex: hex(o), top: b.max.z, w: s.y }); } });
+  wide.sort((a, b) => b.w - a.w);
+  assert.equal(wide.length, 2, 'a ribbon and a rail');
+  assert.ok(wide[0].top > wide[1].top + 0.005, 'the ribbon is on top');
+  const rods = [];
+  t.group.traverse((o) => o.isMesh && o.geometry.type === 'CylinderGeometry' && Math.abs(o.geometry.parameters.radiusTop - 0.035) < 1e-9 && rods.push(o));
+  rods.sort((a, b) => a.position.y - b.position.y);
+  assert.equal(rods.length, 2);
+  assert.ok(rods[0].geometry.parameters.height - rods[1].geometry.parameters.height > 0.06, 'the far one is a little shorter');
+});
 done();

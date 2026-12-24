@@ -78,7 +78,7 @@ ${button('recordBtn', 'Show the record', EYE, false)}
     board.receiveShadow = true;
     sceneG.add(board);
     const ground = mesh(new THREE.CylinderGeometry(0.03, 0.03, x1 - x0 - 0.4, 16).rotateZ(Math.PI / 2), steel(), false);
-    ground.position.set((x0 + x1) / 2, 0, 0.03);
+    ground.position.set((x0 + x1) / 2, 0, 0); // half sunk, so the red ribbon lies over it whole
     sceneG.add(ground);
     // the track in front is marked in diameters: 1, 2, 3 and the start of a fourth
     const blue = phys(DIA, { roughness: 0.4 });
@@ -107,12 +107,12 @@ ${button('recordBtn', 'Show the record', EYE, false)}
     const wheel = new THREE.Group();
     const disc = mesh(new THREE.CylinderGeometry(R * 0.96, R * 0.96, 0.16, 64), phys(0xf6f3ee, { roughness: 0.45, clearcoat: 0.5 }));
     wheel.add(disc);
-    const rod = mesh(new THREE.CylinderGeometry(0.035, 0.035, d * 0.96, 16).rotateX(Math.PI / 2), steel(), false);
-    rod.material = phys(DIA, { roughness: 0.3, clearcoat: 0.8 });
-    for (const y of [-0.1, 0.1]) {
-      const r2 = rod.clone();
-      r2.position.y = y;
-      wheel.add(r2);
+    // one on each face; the far one stops a little short, so its end never shows over the wheel's top
+    const rodMat = phys(DIA, { roughness: 0.3, clearcoat: 0.8 });
+    for (const [y, len] of [[-0.1, d * 0.96], [0.06, d * 0.96 - 0.08]]) {
+      const rod = mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 16).rotateX(Math.PI / 2), rodMat, false);
+      rod.position.y = y;
+      wheel.add(rod);
     }
     const hub = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.26, 20), steel(), false);
     wheel.add(hub);
