@@ -97,7 +97,7 @@ export async function load(id, { size = 1000, distance = 40, canvas = false } = 
     },
     controls(markup) {
       html = markup;
-      return { getElementById: (i) => (els.has(i) ? els.get(i) : (els.set(i, new El(i, html)), els.get(i))), querySelectorAll: () => [] };
+      return { getElementById: (i) => (els.has(i) ? els.get(i) : (els.set(i, new El(i, html)), els.get(i))), querySelectorAll: () => [], querySelector: () => new El('', ''), host: new El('host', ''), addEventListener() {}, dispatchEvent() {}, append() {}, appendChild() {} };
     },
     localRay(caster, ndc) {
       caster.setFromCamera(ndc, camera);

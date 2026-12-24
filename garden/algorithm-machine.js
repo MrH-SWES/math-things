@@ -156,8 +156,14 @@ export function mountMachine(ctx, kind) {
   }
   const MAT = PLACE.map((c) => enamelMaterial(c));
   const TAKEN = PLACE.map((c) => enamelMaterial(c, true));
-  // A flat stands up through the frost over a waiting column, so it goes pale itself.
-  const WAITING = PLACE.map((c) => enamelMaterial(new THREE.Color(c).lerp(new THREE.Color(0xf6f4f0), 0.6)));
+  // The pieces in a waiting column stand up through the frost on its glass, so they go pale themselves: the same hue,
+  // lighter and quieter, and still plainly red, blue, gold or green.
+  const pale = (c) => {
+    const k = new THREE.Color(c),
+      { h, s, l } = k.getHSL({}, THREE.SRGBColorSpace);
+    return k.setHSL(h, s * 0.8, l + 0.18, THREE.SRGBColorSpace);
+  };
+  const WAITING = PLACE.map((c) => enamelMaterial(pale(c)));
   const metalMat = new THREE.MeshPhysicalMaterial({ color: 0xc4c6cb, metalness: 1, roughness: 0.3, anisotropy: 0.6 });
 
   // Local origin at a piece's top-left cell corner, so seams fall on whole units
@@ -234,7 +240,7 @@ export function mountMachine(ctx, kind) {
         toneMapped: false,
       }),
     );
-    veil.position.z = 5.2;
+    veil.position.z = 0.3; // on its own glass, so it stays over its column from every side
     veil.renderOrder = 6;
     g.add(slab, edges, veil);
     g.visible = false;
@@ -652,7 +658,7 @@ export function mountMachine(ctx, kind) {
         s.veilTo = part === 'm' && !open && !S.done[p] && W >= 0 ? 0.55 : 0;
       }
     }
-    for (const p of [2, 3])
+    for (const p of [0, 1, 2, 3])
       for (const pc of ['c', 'a', 'b'].flatMap((r) => R[p][r]))
         if (pc.mesh.material === MAT[p] || pc.mesh.material === WAITING[p]) pc.mesh.material = lanes[p].slabs.m.veilTo ? WAITING[p] : MAT[p];
     for (const t of tokens) if (t) t.dimTo = canPuck(t.p) ? 0 : 1;
@@ -1247,7 +1253,7 @@ export function mountMachine(ctx, kind) {
         s.g.position.set(s.cur.x + sx, s.cur.y, s.cur.z);
         s.slab.scale.copy(s.sc);
         s.edges.scale.copy(s.sc);
-        s.veil.scale.set(s.sc.x + 0.2, s.sc.y + 0.2, 1);
+        s.veil.scale.set(s.sc.x, s.sc.y, 1);
         const vo = s.veil.material.opacity;
         if (Math.abs(vo - s.veilTo) > 0.003) {
           s.veil.material.opacity = vo + (s.veilTo - vo) * k;
