@@ -89,6 +89,19 @@ export function slideOff(A, B) {
   return best;
 }
 
+// How far apart two outlines are along the direction that parts them most; zero or less when they overlap.
+export function apart(A, B) {
+  let best = -Infinity;
+  for (const [P, Q] of [[A, B], [B, A]])
+    P.forEach((a, i) => {
+      const b = P[(i + 1) % P.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 1e-9) return;
+      const nx = (b[1] - a[1]) / len, ny = (a[0] - b[0]) / len;
+      best = Math.max(best, Math.min(...Q.map((p) => p[0] * nx + p[1] * ny)) - (a[0] * nx + a[1] * ny));
+    });
+  return best;
+}
+
 export function mount(ctx) {
   const { group, on, requestRender } = ctx;
   const ui = ctx.controls(`<div class="strip"><div class="tools" role="group" aria-label="Mat">${button('clearBtn', 'Put every shape away', CLEAR)}</div></div><div class="sr-only" id="live" aria-live="polite"></div>`, RECORD_CSS);
@@ -113,6 +126,7 @@ export function mount(ctx) {
     // a sample of each shape sits in its well; the box lies corner to corner so it fits
     const sample = new THREE.Mesh(SOLIDS[kind].geo(), material(kind));
     sample.castShadow = true;
+    sample.userData.pick = { well: kind };
     sample.geometry.computeBoundingBox();
     sample.position.set(wellX(k), WELLS.y, 0.02 - sample.geometry.boundingBox.min.z);
     if (kind === 'box') sample.rotation.z = Math.PI / 4;
@@ -173,9 +187,26 @@ export function mount(ctx) {
     s.lift = -low;
     place(s);
   }
+  const smooth = (t) => ((t = Math.max(0, Math.min(1, t))), t * t * (3 - 2 * t));
+  // A shape in the hand rides a little above its place, and rises over whatever it is carried across: it starts up
+  // half a unit before the two would touch.
+  function riding(s) {
+    if (!s.held) return 0;
+    let up = 0;
+    const mine = outlineAt(s);
+    for (const p of solids) {
+      if (p === s) continue;
+      const gap = apart(mine, outlineAt(p));
+      if (s.held.under.has(p) && gap > 0) s.held.under.delete(p);
+      if (!s.held.under.has(p)) up = Math.max(up, (p.z + p.h - s.z) * (1 - smooth(gap / 0.5)));
+    }
+    return 0.25 + up * smooth(s.held.k * 2);
+  }
   const place = (s) => {
-    const k = s.slip?.k ?? 0;
-    s.m.position.set(s.x + k * (s.slip?.x ?? 0), s.y + k * (s.slip?.y ?? 0), s.z + k * (s.slip?.z ?? 0) + s.lift + (s.hopZ ?? 0) + (s.held ? 0.25 : 0));
+    let { x = 0, y = 0, z = 0, k = 0, kz = 0 } = s.slip ?? {};
+    // picked up from beside another shape, it goes up before it goes along
+    if (s.held?.beside) (x = s.held.x - s.x), (y = s.held.y - s.y), (k = 1 - smooth((s.held.k - 0.5) / 0.5));
+    s.m.position.set(s.x + k * x, s.y + k * y, s.z + kz * z + s.lift + (s.hopZ ?? 0) + riding(s));
   };
   const flatTop = (s) => SOLIDS[s.kind].flat[s.lying ? 1 : 0] && s.roll.w > 0.999;
   const outlineAt = (s, x = s.x, y = s.y) => s.outline.map((p) => [p[0] + x, p[1] + y]);
@@ -229,12 +260,13 @@ export function mount(ctx) {
     const order = [...solids].sort((a, b) => above.has(a) - above.has(b) || (b === moved) - (a === moved) || a.z - b.z);
     const placed = [];
     for (const s of order) {
-      const from = { x: s.x, y: s.y, z: s.z + (s.held ? 0.25 : 0) };
+      const from = { x: s.x, y: s.y, z: s.z + riding(s) };
       rest(s, placed);
       const slid = Math.hypot(s.x - from.x, s.y - from.y);
       if (s === moved && slid > 0.05) buzz(6);
       // it is seen to slide or drop there
-      if (!reduced() && slid + Math.abs(s.z - from.z) > 0.03) s.slip = { x: from.x - s.x, y: from.y - s.y, z: from.z - s.z, t0: performance.now(), k: 1 };
+      if (!reduced() && slid + Math.abs(s.z - from.z) > 0.03) s.slip = { x: from.x - s.x, y: from.y - s.y, z: from.z - s.z, t0: performance.now(), k: 1, kz: 1, wait: slid > 0.03 ? 0.45 : 0 };
+      s.held = null;
       place(s);
       placed.push(s);
     }
@@ -297,7 +329,8 @@ export function mount(ctx) {
   const ptr = pointer(ctx);
   const overWells = (p) => p && p.y < WELLS.y + WELLS.w / 2 + 0.25 && Math.abs(p.x) < 3 * WELLS.gap + 0.2;
   function grabAt(x, y) {
-    const o = ptr.pick(x, y, [...solids.map((s) => s.m), ...pads]);
+    // a shape that can be seen comes before the room around another one's well
+    const o = ptr.pick(x, y, [...solids.map((s) => s.m), ...samples]) ?? ptr.pick(x, y, pads);
     return o ? { ...o.userData.pick } : null;
   }
   gestures(ctx, {
@@ -314,8 +347,16 @@ export function mount(ctx) {
         p = ptr.onZ(e.clientX, e.clientY, s.z);
       if (!p) return false;
       g.off = { x: s.x - p.x, y: s.y - p.y };
-      s.held = true;
+      // what stands on it is above it until it has been drawn out from under
+      const under = new Set([s]);
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const o of solids) if (!under.has(o) && o.on.some((q) => under.has(q))) under.add(o), (grew = true);
+      }
       s.slip = null;
+      const mine = outlineAt(s);
+      const beside = solids.some((o) => !under.has(o) && o.z + o.h > s.z + 0.2 && apart(mine, outlineAt(o)) < 0.5);
+      s.held = { under, beside, x: s.x, y: s.y, t0: performance.now(), k: reduced() ? 1 : 0 };
       place(s);
     },
     move: (g, e) => {
@@ -332,9 +373,9 @@ export function mount(ctx) {
     },
     drop: (g, e, cancelled) => {
       const s = g.solid;
-      if (!cancelled && overWells(g.at)) return (s.held = false), remove(s);
+      if (!cancelled && overWells(g.at)) return (s.held = null), remove(s);
       settle(s);
-      s.held = false;
+      s.held = null;
       place(s);
       buzz(4);
       tell(s);
@@ -376,9 +417,16 @@ export function mount(ctx) {
     tick(now) {
       let busy = false;
       for (const s of solids) {
+        if (s.held && s.held.k < 1) {
+          s.held.k = Math.min(1, (now - s.held.t0) / 140);
+          place(s);
+          busy = true;
+        }
         if (s.slip) {
-          const t = Math.min(1, (now - s.slip.t0) / 240);
-          s.slip.k = Math.max(0, 1 - t) ** 2;
+          // off to the side first, then down
+          const t = Math.min(1, (now - s.slip.t0) / 280);
+          s.slip.k = 1 - smooth(t / 0.55);
+          s.slip.kz = 1 - smooth((t - s.slip.wait) / (1 - s.slip.wait));
           if (t >= 1) s.slip = null;
           place(s);
           busy = true;

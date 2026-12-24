@@ -111,7 +111,7 @@ export const geometry = {
   },
   // Flat tops hold: the cylinder stacks on the cube, and the cone stands on the cylinder.
   solids: {
-    look: [[0.6, 0, -0.6, 0.7, 1.45], [2.0, 0, -0.6, 1.5, 1.85]],
+    look: [[0.3, 0, -0.6, 1.1, 1.75], [1.2, 0, -0.6, 1.1, 1.75], [1.9, 0, -0.6, 1.75, 2.35], [2.4, 0, -0.6, 1.75, 2.35], [3.0, 0, -0.6, 1.5, 1.85]],
     from: [-10, 18],
     fov: 22,
     length: 3.6,
@@ -123,8 +123,8 @@ export const geometry = {
         const foot = eye.clone().lerp(grab, eye.z / (eye.z - grab.z));
         return new V3(foot.x + x - s.x, foot.y + y - s.y, s.z + 0.25);
       };
-      // Round behind the tower and in from there, a little back of its middle, so that it comes up out of sight.
-      const lift = (i, x, y) => pull('s' + i, carry(i, 0.03, y), { via: [carry(i, x, 0.7), carry(i, 0, 0.7)], ease: (k) => k ** 1.4, rest: 0 });
+      // Straight across to the tower: it rises over what is there by itself.
+      const lift = (i) => pull('s' + i, carry(i, 0.02, -0.6), { rest: 0.05 });
       return {
         start() {
           key('3');
@@ -132,7 +132,7 @@ export const geometry = {
           for (const [i, x, y] of [[3, 2.75, -0.9], [4, -2.95, 0], [2, -1.7, -0.6], [1, 1.6, -0.6], [0, 0, -0.6]]) drag('s' + i, carry(i, x, y));
           mute(...group.children.filter((o) => o.position.y < -4)); // the wells: a corner of one showed in front
         },
-        cues: [[0.25, lift(1, 1.1, -0.57), 0.75], [1.45, lift(2, -1.1, -0.4), 0.75]],
+        cues: [[0.25, lift(1), 0.75], [1.45, lift(2), 0.75]],
       };
     },
   },

@@ -1,6 +1,6 @@
 // Solids, with no browser: which shapes stack, which roll, tipping, the wells.
 //   node garden/tests/solids.mjs
-import { load, check, done, catalogued, assert, near, module, V3 } from './native-kit.mjs';
+import { load, check, done, catalogued, assert, near, module, V3, THREE } from './native-kit.mjs';
 const { SOLIDS, KINDS } = await module('solids');
 
 await check('solids: a floor tool in Geometry, held at the middle of the mat; the cube is a litre', async () => {
@@ -86,6 +86,48 @@ await check('however they are dropped, tipped and taken away, no two solids shar
     else if (rnd() < 0.2) t.tap(s);
     else t.drag(s, rnd() < 0.5 ? 's' + Math.floor(rnd() * n) : new V3(rnd() * 8 - 4, rnd() * 5 - 2.5, 0));
     assert.deepEqual(t.api.clashes(), [], 'after move ' + i);
+  }
+});
+await check('a shape in the hand goes over the others, never through them, and so does the way it comes to rest', async () => {
+  globalThis.matchMedia = () => ({ matches: false });
+  const real = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  try {
+    const t = await load('solids');
+    t.key('6'); // a ball as well
+    const { slideOff, hull } = await module('solids');
+    const meshes = () => t.group.children.filter((o) => o.userData.pick?.solid);
+    const shape = (m) => {
+      const at = m.geometry.attributes.position, v = new THREE.Vector3(), pts = [];
+      let low = Infinity, high = -Infinity;
+      for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld); pts.push([v.x, v.y]); low = Math.min(low, v.z); high = Math.max(high, v.z); }
+      return { out: hull(pts), low, high };
+    };
+    let over = 0;
+    const look = () => {
+      t.group.updateMatrixWorld(true);
+      const all = meshes().map(shape);
+      all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+        if ((slideOff(a.out, b.out)?.depth ?? 0) < 0.03) return;
+        over++;
+        assert.ok(a.low > b.high - 0.03 || b.low > a.high - 0.03, `two shapes in the same space: ${JSON.stringify([a.low, a.high, b.low, b.high])}`);
+      }));
+    };
+    const wait = (ms) => { for (let k = 0; k < ms / 10; k++) t.api.tick((clock += 10), 0.01), look(); };
+    wait(500);
+    const at = (o) => { const { x, y } = t.screen(o); return { clientX: x, clientY: y }; };
+    for (const [from, to] of [['s0', 's2'], ['s2', 's0'], ['s3', 's1'], ['s1', 'left'], ['s0', 'right']]) {
+      const a = t.tg(from).clone(), b = t.tg(to).clone();
+      t.fire('pointerdown', at(a));
+      for (let k = 1; k <= 40; k++) { t.fire('pointermove', at(a.clone().lerp(b, k / 40))); t.api.tick((clock += 16), 0.016); look(); }
+      t.fire('pointerup', at(b));
+      wait(600);
+    }
+    assert.ok(over > 20, 'and they did cross: ' + over);
+    assert.equal(t.api.clashes().length, 0);
+  } finally {
+    performance.now = real;
   }
 });
 done();
