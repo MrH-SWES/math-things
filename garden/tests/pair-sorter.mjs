@@ -66,4 +66,14 @@ await check('every bead can be counted: from 1 to 20, none ever lies on another,
   t.drag('b3', new V3(0, -4.4, 0.7));
   places().forEach((p, i) => near(p.distanceTo(was[i]), 0, 1e-9, 'bead ' + i));
 });
+await check('gold is for a pair: the bead left over keeps the plain ring, also when all is sorted', async () => {
+  const t = await load('pair-sorter');
+  for (let i = 0; i < 6; i++) t.press('fewer');
+  await sortAll(t);
+  assert.equal(t.save().complete, true);
+  assert.deepEqual(t.save().pills.filter(Boolean).sort(), [1, 2, 2]);
+  const rings = [];
+  t.group.traverse((o) => o.userData.glow?.visible && rings.push(o.userData.glow.material.color.getHexString()));
+  assert.deepEqual(rings.sort(), ['c7c7cc', 'ffd60a', 'ffd60a']);
+});
 done();

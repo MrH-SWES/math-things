@@ -171,9 +171,9 @@ ${button('resetBtn', 'Start over', CLEAR)}
     slots.forEach((s) => {
       const g = s.m.userData.glow;
       g.visible = !split && s.beads.length > 0;
-      g.material.color.set(s.beads.length === 2 ? 0xffd60a : complete ? 0xffd60a : 0xc7c7cc);
-      g.material.opacity = s.beads.length === 2 ? 0.8 : complete ? 0.95 : 0.5;
-      s.m.material.color.set(complete && s.beads.length === 1 ? 0xfff6cc : 0xf6f3ee);
+      // gold is for a pair: one bead alone keeps the plain ring, also when it is the one left over
+      g.material.color.set(s.beads.length === 2 ? 0xffd60a : 0xc7c7cc);
+      g.material.opacity = s.beads.length === 2 ? 0.8 : 0.5;
     });
     $('splitBtn').disabled = !complete || split;
     requestRender();
