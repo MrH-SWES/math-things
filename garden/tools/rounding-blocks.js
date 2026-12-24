@@ -14,7 +14,7 @@
 // decides. Tap a block to move it in or out, or drag it.
 import * as THREE from 'three';
 import { tier } from '../place-value-geometry.js';
-import { V3, buzz, refuse, phys, enamel, matte, mesh, box, decal, relabel, pointer, gestures, tweens, RECORD_CSS, EYE, CLEAR, button, glyph } from '../kit.js';
+import { V3, buzz, refuse, reduced, phys, enamel, matte, mesh, box, decal, relabel, pointer, gestures, tweens, RECORD_CSS, EYE, CLEAR, button, glyph } from '../kit.js';
 
 export const MAX = 999999;
 const WORDS = ['one', 'ten', 'hundred', 'thousand', 'ten thousand', 'hundred thousand'];
@@ -163,6 +163,7 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
   function rebuild() {
     R = Math.min(state.chosen, highestOf(state.n));
     for (const b of blocks) pieces.remove(b.model);
+    trips.clear();
     blocks = [];
     for (let p = highestOf(state.n); p >= 0; p--)
       for (let i = 0; i < digit(state.n, p); i++) {
@@ -294,22 +295,56 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
     const packed = new Map(packFrame());
     for (const b of blocks) {
       const to = packed.get(b) ?? state.H.get(b);
-      b.model.rotation.z = packed.has(b) && turns(R) ? QUARTER : 0;
-      if (animate) anim.add(b.model, to, 260);
-      else b.model.position.copy(to);
+      const turn = packed.has(b) && turns(R) ? QUARTER : 0;
+      if (animate && b.lifted && !reduced()) trips.set(b, trip(b, to, turn));
+      else if (animate && !trips.has(b)) anim.add(b.model, to, 260);
+      else if (trips.has(b)) trips.set(b, { ...trips.get(b), to: middle(b, to, turn), turnTo: turn });
+      if (!trips.has(b)) b.model.rotation.z = turn;
+      if (!animate) b.model.position.copy(to);
+      b.lifted = false;
     }
     requestRender();
   }
 
+  // A block on its way in or out is picked up over the ones beside it, turns in the air about its own middle,
+  // and is set down.
+  const trips = new Map();
+  const UP = new V3(0, 0, 1);
+  const half = (b) => new V3(tier(b.p).dims.x / 2, tier(b.p).dims.y / 2, 0);
+  const middle = (b, corner, turn) => corner.clone().add(half(b).applyAxisAngle(UP, turn));
+  function trip(b, to, turn) {
+    const m = b.model,
+      from = middle(b, m.position, m.rotation.z),
+      beside = b.dragged && b.inFrame ? 0 : tier(b.p).dims.z; // a dragged block is already over the frame
+    b.dragged = false;
+    anim.stop(m);
+    return { from, to: middle(b, to, turn), turnFrom: m.rotation.z, turnTo: turn, over: Math.max(from.z, to.z, beside) + 0.3, t0: performance.now(), ms: 520 };
+  }
+  const ease = (t) => ((t = Math.max(0, Math.min(1, t))), t * t * (3 - 2 * t));
+  function stepTrips(now) {
+    for (const [b, a] of trips) {
+      const t = (now - a.t0) / a.ms,
+        go = ease((t - 0.25) / 0.5),
+        m = b.model;
+      const at = a.from.clone().lerp(a.to, go);
+      at.z = t < 0.5 ? a.from.z + (a.over - a.from.z) * ease(t / 0.3) : a.over + (a.to.z - a.over) * ease((t - 0.7) / 0.3);
+      m.rotation.z = a.turnFrom + (a.turnTo - a.turnFrom) * go;
+      m.position.copy(at.sub(half(b).applyAxisAngle(UP, m.rotation.z)));
+      if (t >= 1) trips.delete(b);
+    }
+    return trips.size > 0;
+  }
+
   function moveIn(b) {
     if (b.p >= R) return shake(b);
-    b.inFrame = true;
+    b.inFrame = b.lifted = true;
     b.seq = ++seq;
     buzz(6);
     say(`One ${tier(b.p).name.toLowerCase().replace(/s$/, '')} block into the frame.`);
   }
   function moveOut(b) {
     b.inFrame = false;
+    b.lifted = true;
     buzz(4);
     say('Back on the mat.');
   }
@@ -346,7 +381,7 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
   );
   $('recordBtn').onclick = () => ((state.record = !state.record), changed(false));
   $('resetBtn').onclick = () => {
-    for (const b of blocks) b.inFrame = false;
+    for (const b of blocks) (b.lifted = b.inFrame), (b.inFrame = false);
     settle();
     buzz(8);
     changed(false);
@@ -389,6 +424,8 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
     },
     start: (g, e) => {
       if (!g.block.inFrame && g.block.p >= R) return shake(g.block), false;
+      trips.delete(g.block);
+      anim.stop(g.block.model);
       g.z = Math.min(1.5, tier(g.block.p).dims.z) + 0.2;
       const p = ptr.onZ(e.clientX, e.clientY, g.z);
       g.off = p ? g.block.model.position.clone().sub(p).setZ(0) : new V3();
@@ -401,6 +438,7 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
       const into = !cancelled && overFrame(e.clientX, e.clientY);
       if (into && !g.block.inFrame) moveIn(g.block);
       else if (!into && g.block.inFrame && !cancelled) moveOut(g.block);
+      g.block.lifted = g.block.dragged = true;
       settle();
       changed(false);
     },
@@ -423,8 +461,8 @@ ${button('resetBtn', 'Put every block back on the mat', CLEAR)}
   });
 
   function tick(now) {
-    let busy = anim.tick(now);
-    return busy;
+    const flying = stepTrips(now);
+    return anim.tick(now) || flying;
   }
 
   rebuild();

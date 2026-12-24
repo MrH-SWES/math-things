@@ -232,6 +232,10 @@ export function tweens() {
       }
       return true;
     },
+    // let go of an object: someone else moves it now
+    stop(obj) {
+      for (let i = list.length - 1; i >= 0; i--) if (list[i].obj === obj) list.splice(i, 1);
+    },
     get busy() {
       return list.length > 0;
     },
