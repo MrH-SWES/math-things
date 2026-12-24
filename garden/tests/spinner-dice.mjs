@@ -53,4 +53,19 @@ await check('a deck deals face up until it is empty, then shuffles', async () =>
   t.key(' ');
   assert.equal(t.save().devices[2].left, 9);
 });
+await check('a spinner not yet spun points well inside a part, never at a line, whatever its parts', async () => {
+  const t = await load('spinner-dice');
+  t.press('addSpinner');
+  const arrow = () => { let z; t.group.traverse((o) => { if (o.type === 'Group' && o.children[0]?.geometry?.type === 'ExtrudeGeometry') z = o.rotation.z; }); return ((-z * 180) / Math.PI + 360) % 360; };
+  const seen = new Set();
+  for (let k = 0; k < 6; k++) t.tap('d2less');
+  for (let k = 0; k < 10; k++) {
+    const { kind, set, value } = t.save().devices[2], n = KINDS.spinner[set].n;
+    assert.deepEqual([kind, value], ['spinner', null]);
+    near(((arrow() * n) / 360) % 1, 0.25, 1e-6, n + ' parts');
+    seen.add(n);
+    t.tap('d2more');
+  }
+  assert.equal(seen.size, KINDS.spinner.length);
+});
 done();

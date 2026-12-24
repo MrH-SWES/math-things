@@ -259,9 +259,11 @@ ${button('clearBtn', 'Start over with two cubes', CLEAR)}
     drawRecord();
     $('addSpinner').disabled = $('addCube').disabled = $('addCards').disabled = devices.length >= MAX_DEVICES;
   }
+  // an arrow not yet spun rests a quarter of the way into the first part: clear of the line and of the number
+  const restAngle = (kind, set) => (kind === 'spinner' ? 90 / KINDS.spinner[set].n : 0);
   function add(kind, set = 0) {
     if (devices.length >= MAX_DEVICES) return refuse(ctx, devG), null;
-    const d = { id: nextId++, kind, set, value: kind === 'cube' ? KINDS.cube[set].faces[0] : null, angle: 0, deck: null };
+    const d = { id: nextId++, kind, set, value: kind === 'cube' ? KINDS.cube[set].faces[0] : null, angle: restAngle(kind, set), deck: null };
     devices.push(d);
     build(d);
     layout();
@@ -280,7 +282,7 @@ ${button('clearBtn', 'Start over with two cubes', CLEAR)}
     d.deck = null;
     d.drawn = false;
     d.value = d.kind === 'cube' ? KINDS.cube[next].faces[0] : null;
-    d.angle = 0;
+    d.angle = restAngle(d.kind, next);
     build(d);
     drawRecord();
     buzz(4);
