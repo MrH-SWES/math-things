@@ -121,7 +121,8 @@ ${button('clearBtn', 'Empty every column', CLEAR)}
       if (picture && k) break;
       const t = decal(String(k * scale), '#5A5D63', 0.62, 0.34, { weight: k ? 600 : 800 });
       t.rotation.x = Math.PI / 2;
-      t.position.set(-0.42, face, k * STEP);
+      // each number is centred on its line, but the 0 stands on the floor of the graph: half of it would be under it
+      t.position.set(-0.42, face, k ? k * STEP : 0.13);
       frameG.add(t);
     }
     // the axes: up the left of the board and along its foot

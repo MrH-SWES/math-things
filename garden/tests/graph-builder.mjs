@@ -49,4 +49,18 @@ await check('the scale: a smaller scale cannot hold what is graphed; columns 2 t
   t.key('ArrowUp');
   assert.deepEqual(t.save().vals, [5, 1]);
 });
+await check('every number up the axis stands clear of the floor of the graph, the 0 too, in bars and in pictures', async () => {
+  const t = await load('graph-builder');
+  for (const view of ['bars', 'pictures']) {
+    if (view === 'pictures') t.press('viewBtn');
+    t.group.updateMatrixWorld(true);
+    const numbers = [];
+    t.group.traverse((o) => o.isMesh && o.geometry.type === 'PlaneGeometry' && Math.abs(o.position.x + 0.42) < 1e-6 && numbers.push(o.position.z));
+    numbers.sort((a, b) => a - b);
+    assert.equal(numbers.length, view === 'bars' ? 11 : 1);
+    // a printed digit is 0.72 of its label's 0.34, and a capital is 0.7 of that
+    assert.ok(numbers[0] >= (0.34 * 0.72 * 0.7) / 2 + 0.03, 'the 0 is cut off');
+    if (view === 'bars') assert.ok(numbers[1] - numbers[0] > 0.24, 'the 0 stays clear of the next number');
+  }
+});
 done();
