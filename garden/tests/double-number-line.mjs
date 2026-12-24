@@ -1,6 +1,6 @@
 // Double Number Line, with no browser: the shared ticks, the counts, the cuts and the reader.
 //   node garden/tests/double-number-line.mjs
-import { load, check, done, catalogued, assert, near, module } from './native-kit.mjs';
+import { load, check, done, catalogued, assert, near, module, THREE } from './native-kit.mjs';
 const { val, L } = await module('double-number-line');
 
 await check('double number line: an Upper Garden floor tool, zero at 0 on the near line, 3 to 5 in six spaces', async () => {
@@ -43,5 +43,28 @@ await check('the steppers change the counts and the spaces, inside their limits;
   t.press('recordBtn');
   t.press('clearBtn');
   assert.deepEqual(t.save().reading, ['6', '10']);
+});
+await check('the reader hides neither number it stands on: it ends at the ticks, and what leans over a number is clear', async () => {
+  const t = await load('double-number-line');
+  t.press('recordBtn');
+  for (const at of ['m1', 'm2', 'm6']) {
+    t.drag('reader', at);
+    t.group.updateMatrixWorld(true);
+    const numbers = [], glass = [];
+    t.group.traverse((o) => {
+      if (!o.isMesh) return;
+      let inReader = false;
+      for (let p = o; p; p = p.parent) inReader ||= !!p.userData.pick?.reader;
+      const flat = o.geometry.type === 'PlaneGeometry';
+      if (flat && !inReader) numbers.push(o);
+      if (!flat && inReader) glass.push(o);
+    });
+    assert.ok(numbers.length > 10 && glass.length === 2);
+    for (const g of glass) {
+      const b = new THREE.Box3().setFromObject(g);
+      assert.ok(numbers.every((n) => !(Math.abs(n.position.x - (b.min.x + b.max.x) / 2) < 0.2 && Math.abs(n.position.y) - 0.2 < Math.max(b.max.y, -b.min.y))), 'over a number at ' + at);
+      assert.ok(g.material.transparent && !g.material.transmission && g.material.opacity <= 0.6 && g.renderOrder > 3);
+    }
+  }
 });
 done();

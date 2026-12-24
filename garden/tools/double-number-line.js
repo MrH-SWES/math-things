@@ -124,10 +124,14 @@ ${button('clearBtn', 'Start over', CLEAR)}
 
   // ── THE READER ── a glass bar across both lines, with its two values at its ends
   const reader = new THREE.Group();
-  const glass = mesh(box(0.34, 3.5, 0.42, 0.12), phys(0xdfeaff, { roughness: 0.08, transmission: 0.6, thickness: 0.3, transparent: true, opacity: 0.55, clearcoat: 1 }));
-  glass.position.z = 0.21;
-  const line = mesh(box(0.03, 3.3, 0.02, 0.005), new THREE.MeshBasicMaterial({ color: 0x1d1d1f, transparent: true, opacity: 0.6 }), false);
-  line.position.z = 0.43;
+  // It ends at the ticks, short of the printed numbers. From a low view its far end still leans over one, so the glass
+  // is clear and drawn after them: it hides nothing.
+  const glass = mesh(box(0.34, 2.54, 0.3, 0.12), phys(0xdfeaff, { roughness: 0.08, transparent: true, opacity: 0.3, clearcoat: 1, depthWrite: false }));
+  glass.position.z = 0.15;
+  glass.renderOrder = 4;
+  const line = mesh(box(0.03, 2.3, 0.02, 0.005), new THREE.MeshBasicMaterial({ color: 0x1d1d1f, transparent: true, opacity: 0.6 }), false);
+  line.position.z = 0.31;
+  line.renderOrder = 5;
   reader.add(glass, line);
   reader.userData.pick = { reader: true };
   group.add(reader);
@@ -206,7 +210,7 @@ ${button('clearBtn', 'Start over', CLEAR)}
     directTap: (x, y) => !!grabAt(x, y),
     save: () => ({ ...st, record, reading: [val(st.a, st.pos, st.cuts), val(st.b, st.pos, st.cuts)] }),
     targets: () => {
-      const t = { reader: new V3(st.pos * step(), 0, 0.42) };
+      const t = { reader: new V3(st.pos * step(), 0, 0.3) };
       for (let k = 0; k <= st.n * st.cuts; k++) t['m' + k] = new V3((k / st.cuts) * step(), 0, 0.3);
       return t;
     },
