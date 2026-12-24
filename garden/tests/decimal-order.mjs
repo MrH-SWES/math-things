@@ -61,7 +61,7 @@ await check('place colours read as print on a white card, and stay the family of
   const { Color } = await import('three');
   const light = (c) => { const { r, g, b } = new Color(c); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const hue = (c) => new Color(c).getHSL({}).h * 360;
-  for (const [slot, block] of [['tth', TENTHS], ['hth', HUNDREDTHS], ['o', PLACE[0]], ['t', PLACE[1]]]) {
+  for (const [slot, block] of [['tth', TENTHS], ['hth', HUNDREDTHS], ['o', PLACE[0]], ['t', PLACE[1]], ['h', PLACE[2]]]) {
     const contrast = 1.05 / (light(INK[slot]) + 0.05);
     assert.ok(contrast > 4, slot + ' is ' + contrast.toFixed(1) + ' to 1 on white');
     assert.ok(Math.abs(hue(INK[slot]) - hue(block)) < 9, slot + ' keeps its hue');

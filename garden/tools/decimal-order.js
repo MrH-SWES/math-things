@@ -20,7 +20,7 @@ export const COLS = 15,
 const CLASS = ['h', 't', 'o', 'dec', 'tth', 'hth', 'thth'];
 // The place-value colours as ink. Gold, sky and orange are too pale to read as print on white, so those three are
 // darker shades of themselves.
-export const INK = { h: '#B99A00', t: '#4169E1', o: '#DC143C', tth: '#0082B8', hth: '#C25E00', thth: '#7B00FF', dec: '#1d1d1f' };
+export const INK = { h: '#957600', t: '#4169E1', o: '#DC143C', tth: '#0082B8', hth: '#C25E00', thth: '#7B00FF', dec: '#1d1d1f' };
 // The seven slots of a card, hundreds to thousandths, and which are only ghost zeros.
 export function slots(val) {
   const [whole, frac = ''] = String(val).split('.');
