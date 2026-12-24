@@ -110,7 +110,8 @@ const DRAWER = { x0: -2.75, x1: 2.75, y0: 0.5, y1: 3.38, floor: 0.12, top: 0.42 
 const BILL_ROW = { y0: 1.48, y1: 3.26 };
 const COIN_ROW = { y0: 0.62, y1: 1.36 };
 const MAT = 0.1; // the felt's face
-const LIFT = 0.32; // a piece in the hand is carried this far above the felt
+const LIFT = 0.32; // a piece in the hand is carried this far above the felt,
+const OVER = 0.54; // and this far over the drawer, clear of its dividers and the loose coins
 export const TRAYS = [
   { key: 'left', name: 'left tray', x0: -HALF_W + 0.16, x1: -0.26, y0: -2.56, y1: 0.24 },
   { key: 'right', name: 'right tray', x0: 0.26, x1: HALF_W - 0.16, y0: -2.56, y1: 0.24 },
@@ -133,6 +134,11 @@ const slotAt = (x, y) => SLOTS.findIndex((s) => x >= s.x0 && x <= s.x1 && y >= s
 
 // A run's footprint on the felt, from its first piece's centre (x, y).
 const rect = (k, n, x, y) => ({ x0: x - firstHalf(k), x1: x - firstHalf(k) + lengthOf(k, n), y0: y - depthOf(k) / 2, y1: y + depthOf(k) / 2 });
+// How far over the felt a held run rides where it is now: higher over the drawer, and on the way up just before it.
+const carried = (r) => {
+  const t = Math.max(0, Math.min(1, (rect(r.kind, r.n, r.x, r.y).y1 - (DRAWER.y0 - 0.35)) / 0.35));
+  return LIFT + (OVER - LIFT) * t * t * (3 - 2 * t);
+};
 const overlap = (a, b, m = 0.02) => a.x0 < b.x1 + m && a.x1 > b.x0 - m && a.y0 < b.y1 + m && a.y1 > b.y0 - m;
 const inside = (r, t) => r.x0 >= t.x0 && r.x1 <= t.x1 && r.y0 >= t.y0 && r.y1 <= t.y1;
 // The nearest place on tray t where a run fits clear of the others, from (x, y); null if none.
@@ -529,7 +535,7 @@ export function mount(ctx) {
       m.userData.i = i;
       m.position.set(i * stepOf(r.kind), 0, zOf(r.kind, i) - MAT);
     });
-    r.g.position.set(r.x, r.y, MAT + (r.held ? LIFT : 0));
+    r.g.position.set(r.x, r.y, MAT + (r.held ? carried(r) : 0));
   }
   function addRun(tray, kind, n, x, y) {
     const r = { tray, kind, n, x, y };
@@ -915,7 +921,7 @@ export function mount(ctx) {
     const r = drag.held;
     r.x = m.x + drag.off.x;
     r.y = m.y + drag.off.y;
-    r.g.position.set(r.x, r.y, MAT + LIFT);
+    r.g.position.set(r.x, r.y, MAT + carried(r));
     changed(false);
   });
   function putBack(r, from) {
