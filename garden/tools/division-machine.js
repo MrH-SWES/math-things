@@ -51,6 +51,7 @@ const PITCH = 1.35; // receiver spacing
 const MZ = 1.35; // the housing's underside
 const MH = 1.0; // housing height
 const MD = 1.3; // housing depth
+const BLADE_X = 0.7; // where the blade waits, either side of the window's middle
 const RY = -1.9; // receivers' centre line
 const TRAY_D = 1.75, // a tray: the pieces' floor, and a lip for its label in front
   FLOOR_Y = 0.24; // the middle of that floor, from the tray's middle
@@ -224,13 +225,16 @@ ${button('eyeBtn', 'Show the answer', EYE, false)}
     const hop = mesh(lathe([[0.35, 0], [0.7, 0.5], [0.74, 0.5], [0.38, 0], [0.35, 0]], 4).rotateZ(Math.PI / 4), metal);
     hop.position.set(0, 0, MZ + MH);
     machine.add(hop);
-    const win = mesh(box(1.6, 0.02, 0.6, 0.05), glass, false);
-    win.position.set(0, -MD / 2 - 0.01, MZ + MH / 2);
-    machine.add(win);
-    blade = mesh(box(0.03, 0.4, 0.62, 0.01), metal);
-    blade.position.set(0, -MD / 2 + 0.25, MZ + MH / 2);
-    blade.visible = false;
-    machine.add(blade);
+    // a dark window in a metal frame: the steel blade waits at one side of it and crosses at each cut
+    const frame = mesh(box(1.76, 0.06, 0.76, 0.03), metal, false);
+    frame.position.set(0, -MD / 2 - 0.01, MZ + MH / 2);
+    const dim = mesh(box(1.6, 0.02, 0.6, 0.008), matte(0x2b2d31, 0.8), false);
+    dim.position.set(0, -MD / 2 - 0.035, MZ + MH / 2);
+    blade = mesh(box(0.07, 0.03, 0.54, 0.012), matte(0xf4f5f7, 0.35), false);
+    blade.position.set(-BLADE_X, -MD / 2 - 0.065, MZ + MH / 2);
+    const win = mesh(box(1.6, 0.01, 0.6, 0.004), glass, false);
+    win.position.set(0, -MD / 2 - 0.09, MZ + MH / 2);
+    machine.add(frame, dim, blade, win);
     // the ledger: the share so far, a big fraction on the front
     ledger = decal(' ', RED, 1.7, 0.6, { weight: 900 });
     ledger.rotation.x = Math.PI / 2;
@@ -558,7 +562,6 @@ ${button('eyeBtn', 'Show the answer', EYE, false)}
   function finish() {
     motion = null;
     flying.clear();
-    blade.visible = false;
     state.running = false;
     state.done = true;
     lever.rotation.y = 0.35;
@@ -571,6 +574,7 @@ ${button('eyeBtn', 'Show the answer', EYE, false)}
     hint();
     changed();
   }
+  const chuteTop = (i) => new V3(rx(i) * 0.5, -MD / 2 + 0.1, MZ);
   const DUR = { slide: 380, fall: 300, chop: 360, drop: 520 };
   function tick(now) {
     if (pour) return stepPour(now), true;
@@ -588,24 +592,22 @@ ${button('eyeBtn', 'Show the answer', EYE, false)}
       whole.position.lerpVectors(hopper, new V3(0, 0, MZ + 0.2), t * t);
       if (t >= 1) whole.visible = false;
     } else if (m.phase === 'chop') {
-      blade.visible = true;
-      blade.position.x = (t - 0.5) * 1.4;
+      // across the window, and at the next cut back again
+      blade.position.x = (k % 2 ? -1 : 1) * BLADE_X * (2 * t * t * (3 - 2 * t) - 1);
       if (t >= 1) {
-        blade.visible = false;
         // the pieces set off down the chutes
         flying.clear();
         for (let i = 0; i < state.b; i++) {
           const p = state.shape === 'water' ? mesh(new THREE.SphereGeometry(0.12, 16, 10), water, false) : pieceModel(state.shape, state.b, i);
           p.userData.lane = i;
+          p.position.copy(chuteTop(i));
           flying.add(p);
         }
       }
     } else if (m.phase === 'drop') {
       for (const p of flying.children) {
         const i = p.userData.lane;
-        const from = new V3(rx(i) * 0.5, -MD / 2 + 0.1, MZ),
-          to = new V3(rx(i), RY + FLOOR_Y, 0.4);
-        p.position.lerpVectors(from, to, t * t);
+        p.position.lerpVectors(chuteTop(i), new V3(rx(i), RY + FLOOR_Y, 0.4), t * t);
       }
     }
     if (t >= 1) {
