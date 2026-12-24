@@ -191,16 +191,53 @@ export function mount(ctx) {
   // A shape in the hand rides a little above its place, and rises over whatever it is carried across: it starts up
   // half a unit before the two would touch.
   function riding(s) {
-    if (!s.held) return 0;
+    if (!s.held) return s.lifted ?? 0;
     let up = 0;
     const mine = outlineAt(s);
     for (const p of solids) {
       if (p === s) continue;
+      if (s.held.under.has(p)) continue;
       const gap = apart(mine, outlineAt(p));
-      if (s.held.under.has(p) && gap > 0) s.held.under.delete(p);
-      if (!s.held.under.has(p)) up = Math.max(up, (p.z + p.h - s.z) * (1 - smooth(gap / 0.5)));
+      // one it has just been drawn out from under starts close by: it has that much room to rise in, coming back
+      let room = 0.5;
+      if (s.held.left.has(p)) s.held.left.set(p, (room = Math.max(0.05, Math.min(0.5, Math.max(gap, s.held.left.get(p))))));
+      up = Math.max(up, (p.z + p.h - s.z) * (1 - smooth(gap / room)));
     }
     return 0.25 + up * smooth(s.held.k * 2);
+  }
+  // What stands on the shape in the hand rides up with it, and comes down once that shape is clear of it.
+  function carryStack(s) {
+    const stack = [...s.held.under].filter((o) => o !== s);
+    if (!stack.length) return;
+    const mine = outlineAt(s),
+      lift = riding(s);
+    const clear = stack.every((o) => apart(mine, outlineAt(o)) > 0);
+    for (const o of stack) {
+      o.lifted = lift;
+      place(o);
+    }
+    if (!clear) return;
+    s.held.under = new Set([s]);
+    for (const o of stack) s.held.left.set(o, 0);
+    comeDown(stack, solids.filter((o) => o !== s && !stack.includes(o)));
+  }
+  // Each of these finds its place among the placed ones, from the lowest up, and is seen to go there.
+  function comeDown(list, placed) {
+    for (const o of [...list].sort((a, b) => a.z - b.z)) {
+      const from = { x: o.x, y: o.y, z: o.z + riding(o) };
+      rest(o, placed);
+      o.lifted = 0;
+      slideFrom(o, from);
+      place(o);
+      placed.push(o);
+    }
+    requestRender();
+  }
+  function slideFrom(s, from) {
+    const slid = Math.hypot(s.x - from.x, s.y - from.y);
+    if (reduced() || slid + Math.abs(s.z - from.z) <= 0.03) return slid;
+    s.slip = { x: from.x - s.x, y: from.y - s.y, z: from.z - s.z, t0: performance.now(), k: 1, kz: 1, wait: slid > 0.03 ? 0.45 : 0 };
+    return slid;
   }
   const place = (s) => {
     let { x = 0, y = 0, z = 0, k = 0, kz = 0 } = s.slip ?? {};
@@ -262,11 +299,10 @@ export function mount(ctx) {
     for (const s of order) {
       const from = { x: s.x, y: s.y, z: s.z + riding(s) };
       rest(s, placed);
-      const slid = Math.hypot(s.x - from.x, s.y - from.y);
-      if (s === moved && slid > 0.05) buzz(6);
-      // it is seen to slide or drop there
-      if (!reduced() && slid + Math.abs(s.z - from.z) > 0.03) s.slip = { x: from.x - s.x, y: from.y - s.y, z: from.z - s.z, t0: performance.now(), k: 1, kz: 1, wait: slid > 0.03 ? 0.45 : 0 };
-      s.held = null;
+      s.lifted = 0;
+      const wasHeld = s.held;
+      if (slideFrom(s, from) > 0.05 && s === moved) buzz(6);
+      if (s.slip && wasHeld) s.held = null;
       place(s);
       placed.push(s);
     }
@@ -356,8 +392,9 @@ export function mount(ctx) {
       s.slip = null;
       const mine = outlineAt(s);
       const beside = solids.some((o) => !under.has(o) && o.z + o.h > s.z + 0.2 && apart(mine, outlineAt(o)) < 0.5);
-      s.held = { under, beside, x: s.x, y: s.y, t0: performance.now(), k: reduced() ? 1 : 0 };
+      s.held = { under, left: new Map(), beside, x: s.x, y: s.y, t0: performance.now(), k: reduced() ? 1 : 0 };
       place(s);
+      carryStack(s);
     },
     move: (g, e) => {
       const s = g.solid,
@@ -370,6 +407,7 @@ export function mount(ctx) {
       s.x = nx;
       s.y = ny;
       place(s);
+      carryStack(s);
     },
     drop: (g, e, cancelled) => {
       const s = g.solid;
@@ -420,6 +458,7 @@ export function mount(ctx) {
         if (s.held && s.held.k < 1) {
           s.held.k = Math.min(1, (now - s.held.t0) / 140);
           place(s);
+          carryStack(s);
           busy = true;
         }
         if (s.slip) {

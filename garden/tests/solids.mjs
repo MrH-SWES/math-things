@@ -125,6 +125,31 @@ await check('a shape in the hand goes over the others, never through them, and s
       wait(600);
     }
     assert.ok(over > 20, 'and they did cross: ' + over);
+    // a tower of three: draw out the lowest, and the others come down while it is still in the hand
+    t.press('clearBtn');
+    for (const k of ['1', '4', '5']) t.key(k);
+    wait(500);
+    const put = (i, j) => {
+      const g = t.tg('s' + i).clone(), s = t.save().solids;
+      t.fire('pointerdown', at(g));
+      const eye = t.ctx.camera.position, z = s[i].z + 0.25, foot = eye.clone().lerp(g, (eye.z - s[i].z) / (eye.z - g.z));
+      const to = new V3(foot.x + s[j].x - s[i].x, foot.y + s[j].y - s[i].y, z);
+      for (let k = 1; k <= 20; k++) t.fire('pointermove', at(g.clone().lerp(to, k / 20))), t.api.tick((clock += 16), 0.016);
+      t.fire('pointerup', at(to));
+      wait(600);
+    };
+    put(1, 0);
+    put(2, 1);
+    const tower = t.save().solids;
+    assert.deepEqual(tower.map((s) => s.z > 0.5), [false, true, true], 'stacked: ' + JSON.stringify(tower));
+    const g = t.tg('s0').clone().setZ(0.3);
+    t.fire('pointerdown', at(g));
+    for (let k = 1; k <= 40; k++) t.fire('pointermove', at(g.clone().add(new V3(-2.6 * (k / 40), -0.4 * (k / 40), 0)))), t.api.tick((clock += 16), 0.016), look();
+    wait(400);
+    const z = t.save().solids.map((s) => s.z);
+    assert.ok(z[1] === 0 && Math.abs(z[2] - 1.1) < 0.02, 'the two above have come down: ' + z);
+    t.fire('pointerup', at(g.clone().add(new V3(-2.6, -0.4, 0))));
+    wait(600);
     assert.equal(t.api.clashes().length, 0);
   } finally {
     performance.now = real;
