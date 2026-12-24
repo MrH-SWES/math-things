@@ -403,18 +403,17 @@ export function mount(ctx) {
     clearcoat: 0.4,
     clearcoatRoughness: 0.3,
   });
-  const racks = [];
+  const racks = []; // meshes; each glides like its plates, from where it is to .to and .scTo
   function ensureRacks(n) {
     while (racks.length < n) {
       const m = new THREE.Mesh(rackGeo, rackMat);
       m.receiveShadow = true;
       m.castShadow = true;
+      m.visible = false;
+      m.userData = { to: new V3(), scTo: new V3(1, 1, 1) };
       group.add(m);
       racks.push(m);
     }
-    racks.forEach((m, i) => {
-      m.visible = i < n;
-    });
   }
 
   // ── PIECES ── each remembers where it is and where it is going
@@ -581,9 +580,15 @@ export function mount(ctx) {
     }
     ensureRacks(rackRects.length);
     rackRects.forEach(([gx, gy, gW, gH], i) => {
-      racks[i].position.set(gx + gW / 2, gy - gH / 2, -0.75);
-      racks[i].scale.set(gW, gH, 1);
+      const { to, scTo } = racks[i].userData;
+      to.set(gx + gW / 2, gy - gH / 2, -0.75);
+      scTo.set(gW, gH, 1);
+      if (!racks[i].visible) {
+        racks[i].position.copy(to);
+        racks[i].scale.copy(scTo);
+      }
     });
+    racks.forEach((m, i) => (m.visible = i < rackRects.length));
     for (const [gx, gy, gW, gH] of rackRects) {
       minX = Math.min(minX, gx);
       maxX = Math.max(maxX, gx + gW);
@@ -808,6 +813,10 @@ export function mount(ctx) {
     for (const p2 of plates) {
       p2.cur.copy(p2.to);
       p2.sc.copy(p2.scTo);
+    }
+    for (const m of racks) {
+      m.position.copy(m.userData.to);
+      m.scale.copy(m.userData.scTo);
     }
     drawRecord();
     requestRender();
@@ -1345,6 +1354,13 @@ export function mount(ctx) {
       pl.g.position.copy(pl.cur);
       pl.slab.scale.copy(pl.sc);
       pl.bead.position.set(0, pl.sc.y / 2 + 0.15, 0);
+    }
+    for (const m of racks) {
+      const { to, scTo } = m.userData;
+      if (!m.visible || (m.position.distanceToSquared(to) <= 1e-6 && m.scale.distanceToSquared(scTo) <= 1e-6)) continue;
+      m.position.lerp(to, k);
+      m.scale.lerp(scTo, k);
+      moving = true;
     }
     // Which bin is each bank piece in (so a refusing bin shakes with its pieces)
     const inBin = new Map();
