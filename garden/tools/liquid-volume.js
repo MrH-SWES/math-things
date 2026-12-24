@@ -634,7 +634,7 @@ export function mount(ctx) {
   const spin = new THREE.Quaternion();
   function pose(v) {
     const tg = v.target;
-    if (!tg || tg === 'drain') return tg ? new V3(SINK_C.x - 0.5 * v.tilt, SINK_C.y, CT + HOVER) : v.want.clone();
+    if (!tg || tg === 'drain') return tg ? new V3(SINK_C.x - 0.5 * v.dir.x * v.tilt, SINK_C.y, CT + HOVER) : v.want.clone();
     const c = tg.g.position,
       top = c.z + topZ(tg),
       r = mouthR(v),
@@ -745,7 +745,9 @@ export function mount(ctx) {
       v.target = tg;
       v.since = performance.now();
       // lean toward the mouth from the side the container came from
-      if (tg && tg !== 'drain') v.dir.set(tg.g.position.x >= drag.from.spot.x ? 1 : -1, 0, 0);
+      // but never over its own handle, which is on its right: it goes round to that side and pours to the left
+      if (v.handle) v.dir.set(-1, 0, 0);
+      else if (tg && tg !== 'drain') v.dir.set(tg.g.position.x >= drag.from.spot.x ? 1 : -1, 0, 0);
       else v.dir.set(1, 0, 0);
       if (tg && tg !== 'drain') buzz(3);
     }
