@@ -34,7 +34,7 @@ async function run(touch) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  page.setDefaultTimeout(7000);
+  page.setDefaultTimeout(20000);
   await page.goto(url + '?test');
   await page.waitForFunction(() => !!window.garden);
   const inspect = () => page.evaluate(() => window.garden.inspect());
@@ -85,7 +85,7 @@ async function run(touch) {
       await page.keyboard.press('g');
       await page.locator('#picker').waitFor({ state: 'visible' });
     }
-    const b = page.locator(`#picker button[data-id="${ID}"]`);
+    const b = page.locator(`#picker button[data-${out ? 'id' : 'away'}="${ID}"]`);
     await (touch ? b.tap() : b.click());
     await page.waitForFunction(
       ([id, out]) => {
@@ -97,19 +97,25 @@ async function run(touch) {
   }
 
   try {
-    // ── Joins the shared room: one canvas, no iframe, at 12:00 ──
+    // ── Joins the shared room: one canvas, no iframe, at 10:10, with both hands in plain sight ──
     await summon();
     assert.equal(await page.locator('canvas').count(), 1);
     assert.equal(await page.locator('iframe').count(), 0);
     let st = await state();
-    assert.equal(st.time, '12:00');
+    assert.equal(st.time, '10:10');
+    const hands = [st.rotation % 360, (st.rotation / 12) % 360], apart = Math.abs(hands[0] - hands[1]);
+    assert.ok(Math.min(apart, 360 - apart) > 60, 'neither hand hides the other: ' + hands);
     const cam = (await inspect()).camera;
-    await shot('1-noon');
+    await shot('1-opens');
+    await loc('#digHour').fill('12');
+    await loc('#digMin').fill('00');
+    await loc('#digMin').press('Enter');
+    assert.equal((await state()).time, '12:00');
 
     // ── The geared hand: a quarter turn is a quarter past; a full turn moves the hour ──
     // Drags start and end on the face's own marks, so the hand lands within a fraction of a degree.
     const near = async (deg, why) => {
-      const r = (await state()).rotation;
+      const r = (await state()).rotation % 4320;
       assert.ok(Math.abs(r - deg) < 0.5, `${why}: hand at ${r.toFixed(1)}°, expected ${deg}°`);
     };
     await turn(0, 90);
@@ -130,7 +136,7 @@ async function run(touch) {
     await loc('#digMin').press('Enter');
     st = await state();
     assert.equal(st.time, '3:40');
-    assert.ok(Math.abs(st.rotation - (3 * 360 + 240)) < 1e-6, 'typed time sets the hand');
+    assert.ok(Math.abs((st.rotation % 4320) - (3 * 360 + 240)) < 1e-6, 'typed time sets the hand');
 
     // ── Arrow keys step a minute, Shift five ──
     await page.locator('canvas').focus();

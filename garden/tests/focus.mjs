@@ -335,7 +335,7 @@ async function run(width, height, touch) {
       }
       case 'the-dial':
         await drag(targets.deg0, targets.deg90);
-        assert.equal((await tool(id)).state.time, '12:15');
+        assert.equal((await tool(id)).state.time, '10:25');
         break;
       case 'addition-machine':
         await hit(targets.lane0m);

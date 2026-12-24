@@ -34,6 +34,7 @@ const WEDGES = [
   [30, PALETTE[5], 'A twelfth of an hour'],
 ];
 const HOUR12 = 360 * 12; // degrees of minute-hand turn in twelve hours
+const OPENS = 10 * 360 + 10 * 6; // ten past ten: both hands show, clear of each other and of the 12
 
 export function mount(ctx) {
   const { group, on, requestRender, MAX_ANISO } = ctx;
@@ -295,7 +296,7 @@ export function mount(ctx) {
   group.add(targetPuck);
 
   // ── STATE ── rotation is the minute hand's total turn in degrees; every turn counts.
-  let rotation = 0,
+  let rotation = OPENS,
     wedge = null, // { deg, start }
     targetOn = false,
     targetDeg = 0,
