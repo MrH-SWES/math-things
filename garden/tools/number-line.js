@@ -345,15 +345,17 @@ export function mount(ctx) {
   function stepPop(now) {
     if (!pop) return false;
     const s = slots[pop.kind];
-    const t = clamp((now - pop.t0) / (pop.kind === 'h' ? 350 : 180), 0, 1);
-    const sc = t < 0.6 ? 0.65 + (1.14 - 0.65) * (t / 0.6) : 1.14 - 0.14 * ((t - 0.6) / 0.4);
+    const ten = pop.kind === 'h';
+    const t = clamp((now - pop.t0) / (ten ? 350 : 180), 0, 1);
+    // A ten is ten long from its first moment: its ten cubes are already there. Only its thickness swells.
+    const sc = ten ? 1 + 0.14 * Math.sin(Math.PI * t) : t < 0.6 ? 0.65 + (1.14 - 0.65) * (t / 0.6) : 1.14 - 0.14 * ((t - 0.6) / 0.4);
     const [dx, dy] = SHAPES[pop.kind];
     const x = cellsNow[pop.kind][2 * pop.i],
       y = cellsNow[pop.kind][2 * pop.i + 1];
     const k = t >= 1 ? 1 : sc;
     // grow about the piece's centre
     M.makeTranslation(x + dx / 2, y + dy / 2, UNIT / 2)
-      .multiply(new THREE.Matrix4().makeScale(k, k, k))
+      .multiply(new THREE.Matrix4().makeScale(ten ? 1 : k, k, k))
       .multiply(new THREE.Matrix4().makeTranslation(-dx / 2, -dy / 2, -UNIT / 2));
     s.mesh.setMatrixAt(pop.i, M);
     s.mesh.instanceMatrix.needsUpdate = true;
