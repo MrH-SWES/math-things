@@ -54,6 +54,39 @@ export function lid(r, pick) {
   return g;
 }
 
+// Loose pieces tipped into a round dish so that every one can be counted: n places within `radius` of the middle,
+// never nearer than `size` (a piece's own width) to each other, with as much more room between them as the dish has.
+export function scatter(n, radius, size, rand = Math.random) {
+  const start = Array.from({ length: n }, () => {
+    const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * radius;
+    return [Math.cos(a) * d, Math.sin(a) * d];
+  });
+  let at;
+  for (const gap of [1.7, 1.5, 1.35, 1.2, 1.1, 1.04]) {
+    const want = size * gap;
+    at = start.map((p) => [...p]);
+    for (let round = 0; round < 400; round++) {
+      let crowded = false;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < i; j++) {
+          let dx = at[i][0] - at[j][0], dy = at[i][1] - at[j][1], d = Math.hypot(dx, dy);
+          if (d >= want) continue;
+          if (d < 1e-6) (dx = 1), (dy = 0), (d = 1);
+          crowded = true;
+          const push = (want - Math.min(d, want)) / 2 + 0.002;
+          at[i][0] += (dx / d) * push, at[i][1] += (dy / d) * push;
+          at[j][0] -= (dx / d) * push, at[j][1] -= (dy / d) * push;
+        }
+      for (const p of at) {
+        const d = Math.hypot(...p);
+        if (d > radius) (p[0] *= radius / d), (p[1] *= radius / d);
+      }
+      if (!crowded) return at.map(([x, y]) => ({ x, y }));
+    }
+  }
+  return at.map(([x, y]) => ({ x, y }));
+}
+
 // Printed text: one canvas per string, cached. Returns a texture with the text centred.
 const texCache = new Map();
 export function textTexture(text, color = '#1D1D1F', { w = 256, h = 128, weight = 800, bg = null, aniso = 4, fill = 0.72 } = {}) {

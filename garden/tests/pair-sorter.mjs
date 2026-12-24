@@ -1,6 +1,6 @@
 // Pair Sorter, with no browser: pairing, the even-or-odd choice and the two rows.
 //   node garden/tests/pair-sorter.mjs
-import { load, check, done, catalogued, assert, near, module } from './native-kit.mjs';
+import { load, check, done, catalogued, assert, near, module, V3 } from './native-kit.mjs';
 const { sentence } = await module('pair-sorter');
 
 let seed = 3;
@@ -49,5 +49,21 @@ await check('eight beads pair up: even; a full pill keeps its pair; a bead dropp
   assert.equal(t.save().sentence, '8 = 4 + 4');
   t.press('resetBtn');
   assert.equal(t.save().loose, 8);
+});
+await check('every bead can be counted: from 1 to 20, none ever lies on another, and one let go outside goes back to its own place', async () => {
+  const t = await load('pair-sorter');
+  const places = () => Object.entries(t.api.targets()).filter(([k]) => /^b\d/.test(k)).map(([, p]) => p);
+  const apart = () => { const p = places(); return Math.min(...p.flatMap((a, i) => p.slice(i + 1).map((b) => a.distanceTo(b)))); };
+  for (let i = 0; i < 10; i++) t.press('fewer');
+  for (let n = 1; n <= 20; n++) {
+    assert.equal(places().length, n);
+    for (let k = 0; k < 40; k++) t.press('resetBtn'), assert.ok(n < 2 || apart() > 0.52 * 1.03, n + ' beads, ' + apart() + ' apart');
+    if (n < 20) t.press('more');
+  }
+  const was = places().map((p) => p.clone());
+  t.drag('b7', new V3(0, -4.4, 0.7));
+  t.drag('b3', 'pill2');
+  t.drag('b3', new V3(0, -4.4, 0.7));
+  places().forEach((p, i) => near(p.distanceTo(was[i]), 0, 1e-9, 'bead ' + i));
 });
 done();

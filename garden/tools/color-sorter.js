@@ -9,7 +9,7 @@
 // tube in its right place gets a gold ring on top of the rack; a wrong one shakes its head. When all are
 // right the rings light up in turn and a check appears in front of each. (Gold, because two of the tubes are red and green.) The tubes then make a bar graph of the sort. 3 to 5 colours, 6 up to 7 beads a colour.
 import * as THREE from 'three';
-import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, pointer, gestures, reduced, RECORD_CSS, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, pointer, gestures, scatter, reduced, RECORD_CSS, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
 
 export const COLORS = { red: '#DC143C', blue: '#4169E1', yellow: '#FFD700', green: '#4CBB17', orange: '#FF9F0A' };
 export const BASE = Object.keys(COLORS);
@@ -18,7 +18,7 @@ const BEAD_R = 0.24;
 const TUBE_R = 0.32,
   TUBE_H = MAX_PER_COLOR * 2 * BEAD_R + 0.45;
 const DISH_R = 3.5,
-  WELL_R = 1.45,
+  WELL_R = 2.1, // room for 35 beads side by side
   RING_R = 2.65;
 const RACK = { x: 5.6, gap: 1.05, top: 0.3, seat: 0.14 }; // a tube's foot sits `seat` up, in its hole
 // how many beads of each colour: at least one each, the rest spread at random, never more than 7 a colour
@@ -138,11 +138,6 @@ ${button('moreBeads', 'More beads', glyph('›'))}
     return g;
   }
   const beadZ = (k) => 0.16 + BEAD_R + k * 2 * BEAD_R;
-  function wellSpot() {
-    const a = rand() * Math.PI * 2,
-      d = Math.sqrt(rand()) * (WELL_R - BEAD_R - 0.08);
-    return { x: Math.cos(a) * d, y: Math.sin(a) * d };
-  }
 
   // ── A ROUND ──
   function newRound() {
@@ -165,15 +160,16 @@ ${button('moreBeads', 'More beads', glyph('›'))}
       tubesG.add(t.m);
       tubes.push(t);
     });
-    for (const c of makePool(nColors, nBeads, rand)) {
-      const p = wellSpot();
+    const pool = makePool(nColors, nBeads, rand);
+    scatter(nBeads, WELL_R - BEAD_R - 0.05, 2 * BEAD_R, rand).forEach((p, i) => {
+      const c = pool[i];
       const b = { color: c, tube: null, x: p.x, y: p.y };
       b.m = mesh(beadGeo, beadMats[c]);
       b.m.position.set(p.x, p.y, BEAD_R + 0.01);
       b.m.userData.pick = { bead: b };
       beadsG.add(b.m);
       beads.push(b);
-    }
+    });
     readout($('colorRead'), PIC.colors, nColors, `${nColors} colours`);
     readout($('beadRead'), PIC.bead, nBeads, `${nBeads} beads`);
     $('fewerColors').disabled = nColors <= 3;
@@ -277,9 +273,8 @@ ${button('moreBeads', 'More beads', glyph('›'))}
       if (g.bead) {
         const t = p && tubes.find((t) => Math.hypot(t.m.position.x - p.x, t.m.position.y - p.y) < TUBE_R + 0.45);
         if (t && t.color === g.bead.color) return intoTube(g.bead, t), requestRender();
-        // anywhere else it rolls back into the well
-        const s = wellSpot();
-        g.bead.m.position.set(s.x, s.y, BEAD_R + 0.01);
+        // anywhere else it rolls back to its own place in the well, which no other bead takes
+        g.bead.m.position.set(g.bead.x, g.bead.y, BEAD_R + 0.01);
         // the wrong tube shakes its head, with everything already in it
         if (t) refuse(ctx, t.m, ...beads.filter((b) => b.tube === t).map((b) => b.m));
         return requestRender();

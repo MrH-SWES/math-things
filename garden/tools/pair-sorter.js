@@ -9,11 +9,11 @@
 // in two rows on a board, one bead of each pair above the other, the leftover beside them, with the
 // skip count over the columns (2, 4, 6 … +1) and the sentence 11 = 5 + 5 + 1.
 import * as THREE from 'three';
-import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, tweens, RECORD_CSS, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
+import { V3, buzz, refuse, phys, porcelain, mesh, box, decal, relabel, pointer, gestures, tweens, scatter, RECORD_CSS, CLEAR, button, glyph, FONT, readout, PIC } from '../kit.js';
 
 export const PAIR_SLOTS = 10;
 const BEAD_R = 0.26;
-const DISH_R = 1.35,
+const DISH_R = 1.9, // room for twenty beads side by side
   RING_R = 3.1;
 const BOARD = { y: -5.6, top: -5.0, bottom: -6.0, spacing: 0.95 };
 export const slotAt = (i) => {
@@ -46,7 +46,7 @@ ${button('resetBtn', 'Start over', CLEAR)}
   const $ = (id) => ui.getElementById(id);
   const live = $('live');
   let count = 11,
-    beads = [], // { m, slot: null | index }
+    beads = [], // { m, slot: null | index, home: its own place in the dish }
     slots = [], // { m, beads: [] }
     complete = false,
     split = false,
@@ -92,11 +92,6 @@ ${button('resetBtn', 'Start over', CLEAR)}
     const s = slotAt(si),
       t = new V3(Math.cos(s.a + Math.PI / 2), Math.sin(s.a + Math.PI / 2), 0);
     return new V3(s.x, s.y, 0.09 + BEAD_R).addScaledVector(t, k ? 0.3 : -0.3);
-  };
-  const dishSpot = () => {
-    const a = rand() * Math.PI * 2,
-      d = Math.sqrt(rand()) * (DISH_R - BEAD_R - 0.1);
-    return new V3(Math.cos(a) * d, Math.sin(a) * d, 0.08 + BEAD_R);
   };
 
   // ── THE CHOICE AND THE PROOF ──
@@ -159,9 +154,9 @@ ${button('resetBtn', 'Start over', CLEAR)}
     for (const b of beads) beadsG.remove(b.m);
     beads = [];
     slots.forEach((s) => (s.beads = []));
-    for (let i = 0; i < count; i++) {
-      const b = { slot: null, m: mesh(beadGeo, beadMat) };
-      b.m.position.copy(dishSpot());
+    for (const { x, y } of scatter(count, DISH_R - BEAD_R - 0.06, 2 * BEAD_R, rand)) {
+      const b = { slot: null, m: mesh(beadGeo, beadMat), home: new V3(x, y, 0.08 + BEAD_R) };
+      b.m.position.copy(b.home);
       b.m.userData.pick = { bead: b };
       beadsG.add(b.m);
       beads.push(b);
@@ -302,7 +297,7 @@ ${button('resetBtn', 'Start over', CLEAR)}
     drop: (g) => {
       const i = g.at ? nearestOpen(g.at) : -1;
       if (i > -1) addTo(g.bead, i);
-      else tw.add(g.bead.m, dishSpot(), 220);
+      else tw.add(g.bead.m, g.bead.home, 220); // back to its own place, which no other bead takes
       check();
     },
     tap: (g) => g.choice && choose(g.choice),

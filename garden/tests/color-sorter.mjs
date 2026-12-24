@@ -62,4 +62,15 @@ await check('settings: 3 to 5 colours, 6 to 7 a colour', async () => {
   for (let i = 0; i < 40; i++) t.press('fewerBeads');
   assert.equal(t.save().beads, 6);
 });
+await check('every bead can be counted: at every setting, none ever lies on another', async () => {
+  const t = await load('color-sorter');
+  const apart = () => { const p = Object.entries(t.api.targets()).filter(([k]) => /^b\d/.test(k)).map(([, p]) => p); return Math.min(...p.flatMap((a, i) => p.slice(i + 1).map((b) => a.distanceTo(b)))); };
+  t.press('moreColors');
+  for (let i = 0; i < 10; i++) t.press('fewerBeads');
+  for (let n = 6; n <= 35; n++) {
+    assert.equal(t.save().beads, n);
+    for (let k = 0; k < 6; k++) t.press('resetBtn'), assert.ok(apart() > 0.48 * 1.03, n + ' beads, ' + apart() + ' apart');
+    t.press('moreBeads');
+  }
+});
 done();
