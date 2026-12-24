@@ -396,16 +396,20 @@ export function mount(ctx) {
     group.add(marble);
   }
   function marbleTex(n) {
-    return makeTex(`m:${n}`, 128, 128, (g) => {
-      g.lineJoin = 'round';
-      g.font = `800 ${n >= 100 ? 48 : 58}px ${FONT}`;
+    // dark on a white inlay, so the number never competes with what the polished steel reflects
+    return makeTex(`m:${n}`, 256, 256, (g) => {
+      g.beginPath();
+      g.arc(128, 128, 96, 0, Math.PI * 2);
+      g.fillStyle = '#FBFAF7';
+      g.fill();
+      g.lineWidth = 5;
+      g.strokeStyle = 'rgba(29,29,31,0.28)';
+      g.stroke();
+      g.font = `800 ${n >= 100 ? 88 : 112}px ${FONT}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.lineWidth = 8;
-      g.strokeStyle = 'rgba(255,255,255,0.85)';
-      g.strokeText(String(n), 64, 67);
-      g.fillStyle = 'rgba(0,0,0,0.75)';
-      g.fillText(String(n), 64, 67);
+      g.fillStyle = '#1D1D1F';
+      g.fillText(String(n), 128, 134);
     });
   }
 
@@ -474,7 +478,9 @@ export function mount(ctx) {
   const knob = new THREE.Group();
   dial.add(knob);
   {
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(DIAL.r, DIAL.r, 0.36, 72), metalMat);
+    // Plain polished steel, with no brushed grain: a grain turns with the dial and flashes black and white as it goes.
+    const ringMat = new THREE.MeshPhysicalMaterial({ color: 0xc4c6cb, metalness: 0.85, roughness: 0.36 });
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(DIAL.r, DIAL.r, 0.36, 72), ringMat);
     const face = new THREE.Mesh(new THREE.CylinderGeometry(DIAL.r * 0.84, DIAL.r * 0.84, 0.4, 72), faceMat);
     const well = new THREE.Mesh(
       new THREE.CylinderGeometry(DIAL.r * 0.55, DIAL.r * 0.55, 0.44, 64),
