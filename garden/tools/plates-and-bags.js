@@ -427,9 +427,10 @@ export function mount(ctx) {
   }
 
   // A tag counts what is there, so it comes up only when the last counter and bag have landed.
+  const landed = () => ![...counters, ...bags].some((m) => m.userData.dur);
   const showTags = () => {
-    const landed = ![...counters, ...bags].some((m) => m.userData.dur);
-    badges.forEach((b) => (b.visible = landed));
+    const there = landed();
+    badges.forEach((b) => (b.visible = there));
   };
 
   // ── COUNTERS ── each has a current pose and a travel toward its place
@@ -576,22 +577,20 @@ export function mount(ctx) {
     void el.offsetWidth;
     el.classList.add(cls);
   }
-  let overShown = '';
-  function update(instant) {
-    layout(instant);
+  // The answer is written when the last counter and bag have landed, together with the tags.
+  let answerDue = false;
+  function writeAnswer(instant) {
     const s = status(mode),
       a = $('ans');
     const was = a.dataset.ok === '1' && a.dataset.m === mode;
-    ok[mode] = s.done;
+    const show = s.done && (was || landed());
+    answerDue = s.done && !show;
     a.dataset.m = mode;
-    a.dataset.ok = s.done ? '1' : '0';
-    $('vN').textContent = N;
-    $('vD').textContent = D;
-    $('vQ').textContent = s.done ? s.q : '?';
-    $('vR').textContent = s.done && s.r ? 'R ' + s.r : '';
-    a.style.color = s.done ? (mode === 'P' ? EACH_CSS : GROUPS_CSS) : '';
-    $('vD').style.color = mode === 'P' ? GROUPS_CSS : EACH_CSS;
-    if (s.done && !was && !instant) {
+    a.dataset.ok = show ? '1' : '0';
+    $('vQ').textContent = show ? s.q : '?';
+    $('vR').textContent = show && s.r ? 'R ' + s.r : '';
+    a.style.color = show ? (mode === 'P' ? EACH_CSS : GROUPS_CSS) : '';
+    if (show && !was && !instant) {
       pop(a);
       buzz([10, 40, 16]);
       live.textContent =
@@ -599,6 +598,16 @@ export function mount(ctx) {
           ? `${N} shared onto ${D} plates: ${s.q} on each plate${s.r ? `, ${s.r} left over` : ''}.`
           : `${s.q} bags of ${D} fill ${s.q * D} of ${N}${s.r ? `; ${s.r} too few for another bag` : ''}.`;
     }
+  }
+  let overShown = '';
+  function update(instant) {
+    layout(instant);
+    const s = status(mode);
+    ok[mode] = s.done;
+    $('vN').textContent = N;
+    $('vD').textContent = D;
+    $('vD').style.color = mode === 'P' ? GROUPS_CSS : EACH_CSS;
+    writeAnswer(instant);
     $('bC').disabled = !(ok.P && ok.B);
     if (compare && !(ok.P && ok.B)) setCompare(false);
     $('bP').setAttribute('aria-pressed', !compare && mode === 'P');
@@ -981,6 +990,7 @@ export function mount(ctx) {
     plates.forEach(reveal);
     bags.forEach(reveal);
     showTags();
+    if (answerDue && landed()) writeAnswer();
     return busy;
   }
 

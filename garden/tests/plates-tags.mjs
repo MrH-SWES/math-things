@@ -3,7 +3,7 @@
 import { load, check, done, assert } from './native-kit.mjs';
 globalThis.window ??= globalThis;
 
-await check('the tags come up when the last counter or bag has landed, not before', async () => {
+await check('the tags and the written answer come up when the last counter or bag has landed, not before', async () => {
   globalThis.matchMedia = () => ({ matches: false });
   const real = performance.now;
   let clock = 1000;
@@ -19,10 +19,12 @@ await check('the tags come up when the last counter or bag has landed, not befor
       assert.ok(t.save().done[mode].done);
       assert.ok(tags().length > 1, 'there are tags');
       assert.ok(tags().every((o) => !o.visible), mode + ': no tag while the last ones are in the air');
+      assert.equal(t.el('vQ').textContent, '?', mode + ': and no answer');
       run(100);
       assert.ok(tags().every((o) => !o.visible), mode + ': still none');
       run(900);
       assert.ok(tags().every((o) => o.visible), mode + ': up once they are down');
+      assert.equal(String(t.el('vQ').textContent), String(t.save().done[mode].q), mode + ': with the answer');
       assert.equal(t.api.tick((clock += 16), 0.016), false, 'and then the tool rests');
     }
   } finally {
