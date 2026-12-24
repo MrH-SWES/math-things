@@ -58,6 +58,7 @@ class El {
   toggleAttribute(k, on) { if (on ?? !(k in this.attrs)) this.attrs[k] = ''; else delete this.attrs[k]; }
   addEventListener(type, fn) { if (type === 'click') this.onclick = fn; else this['on' + type] = fn; }
   querySelectorAll() { return []; }
+  append() {}
   click() { if (this.onclick) this.onclick({ target: this, currentTarget: this }); }
 }
 

@@ -14,6 +14,7 @@
 // labels in three steps; the second hand; random time; real time; a typed or hidden readout.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { fractionColor } from '../math-things-fractions.js';
 
 const R = 4; // face radius in units
 const F = 310; // the original desktop face radius in px
@@ -24,14 +25,15 @@ const PALETTE = ['#DC143C', '#4169E1', '#FFD700', '#4CBB17', '#FF7F00', '#6B3FA0
 const ONES = '#DC143C',
   TENS = '#4169E1',
   GREEN = '#4CBB17';
-// [degrees of the hour, colour, accessible name, svg fill fraction]
+// [degrees of the hour, colour, accessible name]. A part of an hour wears the Garden's fraction colour for its size, as
+// a Fraction Piece does: one quarter and three quarters are the same blue.
 const WEDGES = [
-  [270, PALETTE[0], 'Three quarters of an hour'],
-  [180, PALETTE[1], 'Half an hour'],
-  [120, PALETTE[2], 'A third of an hour'],
-  [90, PALETTE[3], 'A quarter of an hour'],
-  [60, PALETTE[4], 'A sixth of an hour'],
-  [30, PALETTE[5], 'A twelfth of an hour'],
+  [270, fractionColor(4), 'Three quarters of an hour'],
+  [180, fractionColor(2), 'Half an hour'],
+  [120, fractionColor(3), 'A third of an hour'],
+  [90, fractionColor(4), 'A quarter of an hour'],
+  [60, fractionColor(6), 'A sixth of an hour'],
+  [30, fractionColor(12), 'A twelfth of an hour'],
 ];
 const HOUR12 = 360 * 12; // degrees of minute-hand turn in twelve hours
 const OPENS = 10 * 360 + 10 * 6; // ten past ten: both hands show, clear of each other and of the 12
@@ -54,7 +56,7 @@ export function mount(ctx) {
     const a = ((deg - 90) * Math.PI) / 180,
       x = 12 + 10 * Math.cos(a),
       y = 12 + 10 * Math.sin(a);
-    return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#d6d7db" stroke-width="1"/><path d="M12 12V2A10 10 0 ${deg > 180 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="${color}"/></svg>`;
+    return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#d6d7db" stroke-width="1"/><path d="M12 12V2A10 10 0 ${deg > 180 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="${color}" stroke="#3a3d42" stroke-opacity="0.4" stroke-width="0.9" stroke-linejoin="round"/></svg>`;
   };
   const ui = ctx.controls(
     `<div class="strip">
@@ -253,7 +255,9 @@ export function mount(ctx) {
     m.geometry.dispose();
     m.geometry = geo;
   };
-  const wedgeShade = overlay(0xffffff, 0.35, 0.004);
+  // The shade is laid on like clear colored film: the white face takes the full color and the numerals stay black.
+  const wedgeShade = overlay(0xffffff, 1, 0.004);
+  Object.assign(wedgeShade.material, { blending: THREE.MultiplyBlending, premultipliedAlpha: true, toneMapped: false });
   const targetShade = overlay(GREEN, 0.18, 0.006);
   const elapsedBands = overlay(TENS, 0.3, 0.008);
   const thread = new THREE.Mesh(new THREE.BoxGeometry(2 * PX, 1, 0.01), new THREE.MeshBasicMaterial({ color: 0x9a9da3 }));
