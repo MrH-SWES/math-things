@@ -144,4 +144,30 @@ await check('mystery x: locked pans; a guess of the answer levels the beam and s
   assert.equal(t.save().puzzle.level, 2);
 });
 
+await check('the green light waits until the beam has come to rest level, and goes out at once when it leans', async () => {
+  const still = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: false });
+  try {
+    const t = await load('balance-scale');
+    const tip = () => { let y = null; t.group.traverse((o) => { if (o.rotation.y && Math.abs(o.rotation.y) < 0.3) y = o.rotation.y; }); return y ?? 0; };
+    const run = (s) => { for (let k = 0; k < s * 60; k++) t.api.tick(performance.now(), 1 / 60); };
+    t.drag('n5', 'panL');
+    run(3);
+    assert.equal(t.save().lit, false);
+    t.drag('n5', 'panR');
+    assert.deepEqual([t.save().balanced, t.save().lit], [true, false], 'equal, but still tipped');
+    let on = null;
+    for (let k = 0; k < 400 && on === null; k++) {
+      t.api.tick(performance.now(), 1 / 60);
+      if (t.save().lit) on = Math.abs(tip());
+    }
+    assert.ok(on !== null && on < 0.0061, 'lit when level, at ' + on);
+    run(3);
+    assert.equal(t.save().lit, true, 'and it stays');
+    t.drag('n1', 'panR');
+    assert.equal(t.save().lit, false);
+  } finally {
+    globalThis.matchMedia = still;
+  }
+});
 done();

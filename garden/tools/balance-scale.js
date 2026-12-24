@@ -4,7 +4,7 @@
 //
 // The teaching move (1.OA.D.7–8 through 6.EE): the equal sign means "the same amount as". An
 // equal-arm balance whose beam weighs values, not grams: it leans toward the side worth more and
-// levels, with a green light at the pivot, only when both pans hold the same amount. Six sets, as in
+// levels, with a green light at the pivot once it rests, only when both pans hold the same amount. Six sets, as in
 // the original:
 //   Numbers   tiles of 1, 2, 5 and 10
 //   Money     coins and bills at their real size (1¢ to $20)
@@ -530,13 +530,22 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
       pans[side].group.position.set(end.x, 0, end.z - HANG);
     }
   }
+  // The light says what the beam shows, so it waits until the beam has come to rest level.
+  let lit = null;
+  function showLamp({ balanced }) {
+    const on = balanced && Math.abs(theta) < 0.006 && Math.abs(omega) < 0.03;
+    if (on === lit) return;
+    lit = on;
+    lampMat.color.set(on ? GREEN : 0x9aa0a8);
+    lampMat.emissive.set(on ? 0x1a8a5a : 0x000000);
+    requestRender();
+  }
   function changed(speak = true) {
     const r = reading();
     const solvedNow = !!state.puzzle && r.balanced && guessTotal() === state.puzzle.x;
     if (solvedNow && !state.solved) buzz([10, 40, 20]);
     state.solved = solvedNow;
-    lampMat.color.set(r.balanced ? GREEN : 0x9aa0a8);
-    lampMat.emissive.set(r.balanced ? 0x1a8a5a : 0x000000);
+    showLamp(r);
     $('xRead').textContent = 'x = ' + (state.xShown ? state.x : '?');
     $('xRead').setAttribute('aria-pressed', String(state.xShown));
     $('xRead').setAttribute('aria-label', state.xShown ? `x is ${state.x}. Cover it` : 'Show what x is');
@@ -700,15 +709,18 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
 
   // ── MOTION ── a damped swing toward the lean
   function tick(now, dt) {
-    const target = reading().tilt;
+    const r = reading(),
+      target = r.tilt;
     if (reduced() || (Math.abs(theta - target) < 0.0004 && Math.abs(omega) < 0.002)) {
       if (theta !== target) (theta = target), (omega = 0), placePans();
+      showLamp(r);
       return false;
     }
     const step = Math.min(0.035, dt || 0.016);
     omega += (-(theta - target) * 18 - omega * 5.5) * step;
     theta += omega * step;
     placePans();
+    showLamp(r);
     return true;
   }
 
@@ -733,6 +745,7 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
         leftTotal: format(r.L, state.set),
         rightTotal: format(r.R, state.set),
         balanced: r.balanced,
+        lit,
         tilt: r.tilt,
         x: state.x,
         xShown: state.xShown,
