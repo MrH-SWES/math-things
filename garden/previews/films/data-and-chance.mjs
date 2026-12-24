@@ -4,7 +4,6 @@ const loose = (group, home) => {
   group.traverse((o) => o.userData.pick?.bead && o.userData.pick.bead[home] === null && out.push({ color: o.userData.pick.bead.color, m: o }));
   return out;
 };
-const apart = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => a.m.position.distanceTo(b.m.position))));
 // Chance of a film's own, so the beads fall the same however the stage has used its chance before.
 const chance = (seed) => () => {
   let t = (seed = (seed + 0x6d2b79f5) | 0);
@@ -59,8 +58,6 @@ export const data = {
             press('resetBtn');
           }
           for (const [i, c] of ['red', 'blue', 'yellow', 'green'].entries()) while (api.save().tubes[i].count < [1, 2, 2, 1][i]) drag(of(c), 't_' + c);
-          // A bead let go outside a tube rolls back into the well: until the last five lie well apart.
-          for (let n = 0; apart(left()) < 0.75 && n < 1500; n++) drag(left()[n % left().length].m, [0, -2.6, 0.9]);
         },
         cues: ['blue', 'yellow', 'red', 'blue', 'green'].map((c, i) => [0.3 + i * 0.45, pull(() => of(c), 't_' + c, { rest: 0.05 }), 0.38]),
       };
@@ -75,7 +72,7 @@ export const data = {
     act({ press, pull, api, group }) {
       return {
         start() {
-          api.useRandom(chance(2724)); // five beads that lie apart
+          api.useRandom(chance(2724));
           for (let i = 0; i < 6; i++) press('fewer');
         },
         cues: [6, 6, 5, 5, 4].map((p, i) => [0.3 + i * 0.44, pull(() => loose(group, 'slot').at(-1).m, 'pill' + p, { rest: 0.05 }), 0.36]),
