@@ -426,6 +426,12 @@ export function mount(ctx) {
     return m;
   }
 
+  // A tag counts what is there, so it comes up only when the last counter and bag have landed.
+  const showTags = () => {
+    const landed = ![...counters, ...bags].some((m) => m.userData.dur);
+    badges.forEach((b) => (b.visible = landed));
+  };
+
   // ── COUNTERS ── each has a current pose and a travel toward its place
   let counters = [];
   const spotGeo = new THREE.TorusGeometry(CR + 0.02, 0.028, 6, 48);
@@ -536,6 +542,7 @@ export function mount(ctx) {
         badges.push(t);
       });
     badges.forEach((b) => group.add(b));
+    showTags();
 
     // base and trays
     let w, back, front;
@@ -973,6 +980,7 @@ export function mount(ctx) {
     };
     plates.forEach(reveal);
     bags.forEach(reveal);
+    showTags();
     return busy;
   }
 

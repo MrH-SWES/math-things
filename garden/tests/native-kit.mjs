@@ -39,6 +39,7 @@ class El {
     this.id = id;
     this.attrs = {};
     this.style = {};
+    this.dataset = {};
     this.hidden = new RegExp(`id="${id}"[^>]*\\shidden`).test(html);
     this.classes = new Set(((html.match(new RegExp(`id="${id}"[^>]*`)) || [''])[0].match(/class="([^"]*)"/) || [, ''])[1].split(/\s+/).filter(Boolean));
     this.textContent = '';
