@@ -20,7 +20,8 @@ const TUBE_R = 0.32,
 const DISH_R = 3.5,
   WELL_R = 2.1, // room for 35 beads side by side
   RING_R = 2.65;
-const RACK = { x: 5.6, gap: 1.05, top: 0.3, seat: 0.14 }; // a tube's foot sits `seat` up, in its hole
+const RACK = { left: 3.25, gap: 1.05, top: 0.3, seat: 0.14 }; // its left end clears the tubes round the dish; a tube's foot sits `seat` up, in its hole
+const rackMid = (n) => Math.max(5.6, RACK.left + (n * RACK.gap + 0.5) / 2);
 // how many beads of each colour: at least one each, the rest spread at random, never more than 7 a colour
 export function makePool(colors, total, rand = Math.random) {
   const counts = new Array(colors).fill(1);
@@ -99,12 +100,12 @@ ${button('moreBeads', 'More beads', glyph('›'))}
     tubesG = new THREE.Group(),
     fx = new THREE.Group();
   group.add(beadsG, tubesG, fx);
-  const rackX = (i) => RACK.x + (i - (nColors - 1) / 2) * RACK.gap;
+  const rackX = (i) => rackMid(nColors) + (i - (nColors - 1) / 2) * RACK.gap;
   function buildRack() {
     rackG.clear();
     const w = nColors * RACK.gap + 0.5;
     const plank = mesh(box(w, 1.7, RACK.top, 0.1), wood);
-    plank.position.set(RACK.x, -0.25, RACK.top / 2);
+    plank.position.set(rackMid(nColors), -0.25, RACK.top / 2);
     rackG.add(plank);
     checks = [];
     for (let i = 0; i < nColors; i++) {

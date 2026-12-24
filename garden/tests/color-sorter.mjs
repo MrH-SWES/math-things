@@ -1,6 +1,6 @@
 // Color Sorter, with no browser: sorting beads into tubes, then ordering the tubes by count.
 //   node garden/tests/color-sorter.mjs
-import { load, check, done, catalogued, assert, near, module } from './native-kit.mjs';
+import { load, check, done, catalogued, assert, near, module, THREE } from './native-kit.mjs';
 const { makePool, insertAt, MAX_PER_COLOR } = await module('color-sorter');
 
 let seed = 7;
@@ -71,6 +71,25 @@ await check('every bead can be counted: at every setting, none ever lies on anot
     assert.equal(t.save().beads, n);
     for (let k = 0; k < 6; k++) t.press('resetBtn'), assert.ok(apart() > 0.48 * 1.03, n + ' beads, ' + apart() + ' apart');
     t.press('moreBeads');
+  }
+});
+await check('the rack stands clear of every tube, from three colors to five', async () => {
+  const t = await load('color-sorter');
+  for (let i = 0; i < 3; i++) t.press('fewerColors');
+  for (let n = 3; n <= 5; n++) {
+    assert.equal(t.save().colors, n);
+    t.group.updateMatrixWorld(true);
+    let plank;
+    const feet = [], box = (o) => new THREE.Box3().setFromObject(o);
+    t.group.traverse((o) => {
+      if (!o.isMesh) return;
+      const s = box(o).getSize(new THREE.Vector3());
+      if (Math.abs(s.y - 1.7) < 1e-6 && Math.abs(s.z - 0.3) < 1e-6) plank = box(o);
+      if (o.geometry.type === 'CylinderGeometry' && Math.abs(o.geometry.parameters.height - 0.16) < 1e-9 && s.x < 1) feet.push(box(o));
+    });
+    assert.equal(feet.length, n);
+    for (const f of feet) assert.ok(!f.intersectsBox(plank), n + ' colors: the rack is over a foot');
+    t.press('moreColors');
   }
 });
 done();
