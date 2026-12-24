@@ -103,6 +103,16 @@ export function mount(ctx) {
       matCache.set(k, enamel(new THREE.Color(hue).lerp(new THREE.Color(0xffffff), light ? 0.38 : 0)));
     return matCache.get(k);
   }
+  // A total stands on the pale mat in its bar's color, taken darker where that one is too light to read there.
+  const totals = new Map();
+  function totalInk(hue) {
+    if (!totals.has(hue)) {
+      const c = new THREE.Color(hue);
+      while (1.05 / (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b + 0.05) < 4.6) c.offsetHSL(0, 0, -0.01);
+      totals.set(hue, '#' + c.getHexString());
+    }
+    return totals.get(hue);
+  }
   // A part's number is white where that can be read (4.5 to 1), and dark on the paler parts.
   const inkOn = ({ r, g, b }) => (1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? '#FFFFFF' : '#1D1D1F');
   const metalMat = new THREE.MeshPhysicalMaterial({ color: 0xc4c6cb, metalness: 1, roughness: 0.3, anisotropy: 0.6 });
@@ -375,7 +385,7 @@ export function mount(ctx) {
         g.add(line, t0, t1);
         if (b.totalAsk) g.add(cap(2.2, L / 2, by - 0.62, `${i}:t`, 0.9));
         else {
-          const s = textSprite(fmt(b.len), { color: '#' + new THREE.Color(hue).getHexString(), weight: 900, h: 0.72 });
+          const s = textSprite(fmt(b.len), { color: totalInk(hue), weight: 900, h: 0.72 });
           s.position.set(L / 2, by - 0.5, 0.1);
           g.add(s);
         }

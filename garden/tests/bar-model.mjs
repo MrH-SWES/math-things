@@ -3,7 +3,7 @@
 import { load, check, done, assert, THREE, V3 } from './native-kit.mjs';
 globalThis.window ??= globalThis;
 
-await check('every number on a part stands out from it by 4.5 to 1, on all four bars, solid and pale', async () => {
+await check('every number on a part stands out from it by 4.5 to 1, on all four bars, solid and pale, and so does every total', async () => {
   // each canvas remembers the ink of its last printed text
   const make = document.createElement;
   document.createElement = (...a) => {
@@ -22,7 +22,8 @@ await check('every number on a part stands out from it by 4.5 to 1, on all four 
   }
   t.press('eye');
   const light = ({ r, g, b }) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  const seen = new Set();
+  const seen = new Set(),
+    totals = [];
   t.group.traverse((bar) => {
     const parts = bar.children.filter((o) => o.userData.act === 'part');
     if (!parts.length) return;
@@ -33,8 +34,15 @@ await check('every number on a part stands out from it by 4.5 to 1, on all four 
       assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${s.material.map.image.ink} on #${part.material.color.getHexString()} is ${((a + 0.05) / (b + 0.05)).toFixed(1)} to 1`);
       seen.add(part.material.color.getHexString());
     }
+    // the total under the bar stands on the pale mat
+    const total = bar.children.find((o) => o.isSprite && o.position.y < -1);
+    const ink = new THREE.Color(total.material.map.image.ink), solid = parts[0].material.color;
+    assert.ok(1.05 / (light(ink) + 0.05) >= 4.5, `the total ${total.material.map.image.ink} is ${(1.05 / (light(ink) + 0.05)).toFixed(1)} to 1`);
+    const hue = (c) => c.getHSL({}).h * 360;
+    totals.push(Math.abs(hue(ink) - hue(solid)));
   });
   document.createElement = make;
   assert.equal(seen.size, 8, 'four hues, solid and pale: ' + [...seen]);
+  assert.ok(totals.length === 4 && totals.every((d) => d < 6), 'each total keeps the hue of its bar: ' + totals);
 });
 done();
