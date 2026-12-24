@@ -60,7 +60,8 @@ class El {
   click() { if (this.onclick) this.onclick({ target: this, currentTarget: this }); }
 }
 
-export async function load(id, { size = 1000, distance = 40 } = {}) {
+// canvas: true gives the tool a stand-in for the room's canvas, for the older tools that measure it.
+export async function load(id, { size = 1000, distance = 40, canvas = false } = {}) {
   const width = size, height = size;
   const group = new THREE.Group();
   const camera = new THREE.PerspectiveCamera(35, width / height, 0.05, 6000);
@@ -72,6 +73,7 @@ export async function load(id, { size = 1000, distance = 40 } = {}) {
   try { globalThis.navigator.vibrate = (n) => vibes.push(n); } catch (_) {}
   const ctx = {
     group, camera, MAX_ANISO: 1,
+    canvas: canvas ? { style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width, height }), setPointerCapture() {}, releasePointerCapture() {} } : undefined,
     on: (type, fn) => (events[type] ??= []).push(fn),
     requestRender() {},
     syncBounds() {},

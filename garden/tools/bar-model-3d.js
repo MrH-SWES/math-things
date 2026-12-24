@@ -103,6 +103,8 @@ export function mount(ctx) {
       matCache.set(k, enamel(new THREE.Color(hue).lerp(new THREE.Color(0xffffff), light ? 0.38 : 0)));
     return matCache.get(k);
   }
+  // A part's number is white where that can be read (4.5 to 1), and dark on the paler parts.
+  const inkOn = ({ r, g, b }) => (1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? '#FFFFFF' : '#1D1D1F');
   const metalMat = new THREE.MeshPhysicalMaterial({ color: 0xc4c6cb, metalness: 1, roughness: 0.3, anisotropy: 0.6 });
   // Brushed aluminum for broad hardware (ruler, stop, pucks); the polished metal above stays on beads and pins
   const aluminumMat = new THREE.MeshPhysicalMaterial({
@@ -315,11 +317,12 @@ export function mount(ctx) {
         vis.parts.push(m);
         if (b.ask.has(k)) g.add(cap(w, ((a + z) / 2) * u, 0, `${i}:${k}`));
         else if (S.rec) {
+          const ink = inkOn(m.material.color);
           const s = textSprite(fmt(z - a), {
-            color: '#FFFFFF',
+            color: ink,
             weight: 800,
             h: Math.min(0.78, Math.max(0.42, w * 0.32)),
-            shadow: true,
+            shadow: ink === '#FFFFFF',
           });
           s.position.set(((a + z) / 2) * u, 0, BD / 2 + 0.1);
           if (w > 0.75) g.add(s);
