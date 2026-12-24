@@ -532,19 +532,40 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
   }
   // The light says what the beam shows, so it waits until the beam has come to rest level.
   let lit = null;
-  function showLamp({ balanced }) {
-    const on = balanced && Math.abs(theta) < 0.006 && Math.abs(omega) < 0.03;
+  const resting = (r) => Math.abs(theta - r.tilt) < 0.006 && Math.abs(omega) < 0.03;
+  function showLamp(r) {
+    const on = r.balanced && resting(r);
     if (on === lit) return;
     lit = on;
     lampMat.color.set(on ? GREEN : 0x9aa0a8);
     lampMat.emissive.set(on ? 0x1a8a5a : 0x000000);
     requestRender();
   }
+  // So does the record: its sign and its solved x are what the beam shows. The gap for the sign is always the same
+  // width, so it gives nothing away.
+  let told = true;
+  function writeRecord(r) {
+    told = resting(r);
+    const signs = `<span${r.balanced && told ? ' class="ok"' : ''}${told ? '' : ' style="visibility:hidden"'}>${told ? signOf(r) : '='}</span>`;
+    let html;
+    if (state.puzzle) {
+      html = state.solved && told
+        ? `<span class="ok">x = ${state.puzzle.x}</span><span>${state.puzzle.sub}</span>`
+        : `<span>${state.puzzle.eq}</span>${guess.list.length ? `<span>x = ${guessTotal()}?</span>` : ''}`;
+    } else if (!pans.L.list.length && !pans.R.list.length) html = '<span>&nbsp;</span>';
+    else html = `<span>${format(r.L, state.set)}</span>${signs}<span>${format(r.R, state.set)}</span>`;
+    $('rec').innerHTML = html;
+    $('record').classList.toggle('off', !state.record);
+    if (state.solved && told && !cheered) buzz([10, 40, 20]);
+    cheered = state.solved && (told || cheered);
+  }
+  let cheered = false;
+  const signOf = (r) => (r.balanced ? '=' : cmp(r.L, r.R) < 0 ? '<' : '>');
   function changed(speak = true) {
     const r = reading();
     const solvedNow = !!state.puzzle && r.balanced && guessTotal() === state.puzzle.x;
-    if (solvedNow && !state.solved) buzz([10, 40, 20]);
     state.solved = solvedNow;
+    if (reduced()) (theta = r.tilt), (omega = 0), placePans();
     showLamp(r);
     $('xRead').textContent = 'x = ' + (state.xShown ? state.x : '?');
     $('xRead').setAttribute('aria-pressed', String(state.xShown));
@@ -553,22 +574,13 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
     $('level').setAttribute('aria-label', `Level ${state.level} of 3`);
     $('level').title = `Level ${state.level} of 3`;
     $('level').innerHTML = glyph(String(state.level));
-    const sign = r.balanced ? '=' : cmp(r.L, r.R) < 0 ? '<' : '>';
-    let html;
-    if (state.puzzle) {
-      html = state.solved
-        ? `<span class="ok">x = ${state.puzzle.x}</span><span>${state.puzzle.sub}</span>`
-        : `<span>${state.puzzle.eq}</span>${guess.list.length ? `<span>x = ${guessTotal()}?</span>` : ''}`;
-    } else if (!pans.L.list.length && !pans.R.list.length) html = '<span>&nbsp;</span>';
-    else html = `<span>${format(r.L, state.set)}</span><span${r.balanced ? ' class="ok"' : ''}>${sign}</span><span>${format(r.R, state.set)}</span>`;
-    $('rec').innerHTML = html;
-    $('record').classList.toggle('off', !state.record);
+    writeRecord(r);
     requestRender();
     if (!speak) return;
     clearTimeout(changed.t);
     changed.t = setTimeout(() => {
-      if (state.puzzle) live.textContent = state.solved ? `Balanced. x is ${state.puzzle.x}.` : r.balanced ? 'Balanced.' : `The ${sign === '<' ? 'right' : 'left'} side is worth more.`;
-      else live.textContent = r.balanced ? 'Balanced: both sides are the same amount.' : !pans.L.list.length || !pans.R.list.length ? '' : `The ${sign === '<' ? 'right' : 'left'} side is worth more.`;
+      if (state.puzzle) live.textContent = state.solved ? `Balanced. x is ${state.puzzle.x}.` : r.balanced ? 'Balanced.' : `The ${signOf(r) === '<' ? 'right' : 'left'} side is worth more.`;
+      else live.textContent = r.balanced ? 'Balanced: both sides are the same amount.' : !pans.L.list.length || !pans.R.list.length ? '' : `The ${signOf(r) === '<' ? 'right' : 'left'} side is worth more.`;
     }, 400);
   }
 
@@ -714,6 +726,7 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
     if (reduced() || (Math.abs(theta - target) < 0.0004 && Math.abs(omega) < 0.002)) {
       if (theta !== target) (theta = target), (omega = 0), placePans();
       showLamp(r);
+      if (!told) writeRecord(r);
       return false;
     }
     const step = Math.min(0.035, dt || 0.016);
@@ -721,6 +734,7 @@ ${button('clearBtn', 'Empty the pans', CLEAR)}
     theta += omega * step;
     placePans();
     showLamp(r);
+    if (!told && resting(r)) writeRecord(r);
     return true;
   }
 

@@ -144,18 +144,25 @@ await check('mystery x: locked pans; a guess of the answer levels the beam and s
   assert.equal(t.save().puzzle.level, 2);
 });
 
-await check('the green light waits until the beam has come to rest level, and goes out at once when it leans', async () => {
+await check('the green light and the sign in the record wait until the beam has come to rest; the light goes out at once when it leans', async () => {
   const still = globalThis.matchMedia;
   globalThis.matchMedia = () => ({ matches: false });
   try {
     const t = await load('balance-scale');
     const tip = () => { let y = null; t.group.traverse((o) => { if (o.rotation.y && Math.abs(o.rotation.y) < 0.3) y = o.rotation.y; }); return y ?? 0; };
     const run = (s) => { for (let k = 0; k < s * 60; k++) t.api.tick(performance.now(), 1 / 60); };
+    const sign = () => (/<span( [^>]*)?>([=<>])<\/span>/.exec(t.el('rec').innerHTML.replaceAll('&lt;', '<').replaceAll('&gt;', '>')) ?? []);
+    const covered = () => /hidden/.test(sign()[1] ?? '');
+    t.press('recordBtn');
     t.drag('n5', 'panL');
+    assert.ok(covered(), 'no sign while it swings');
     run(3);
     assert.equal(t.save().lit, false);
+    assert.ok(!covered());
+    assert.equal(sign()[2], '>');
     t.drag('n5', 'panR');
     assert.deepEqual([t.save().balanced, t.save().lit], [true, false], 'equal, but still tipped');
+    assert.ok(covered(), 'and no = yet');
     let on = null;
     for (let k = 0; k < 400 && on === null; k++) {
       t.api.tick(performance.now(), 1 / 60);
@@ -164,6 +171,7 @@ await check('the green light waits until the beam has come to rest level, and go
     assert.ok(on !== null && on < 0.0061, 'lit when level, at ' + on);
     run(3);
     assert.equal(t.save().lit, true, 'and it stays');
+    assert.ok(!covered() && sign()[2] === '=', 'with its =');
     t.drag('n1', 'panR');
     assert.equal(t.save().lit, false);
   } finally {

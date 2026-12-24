@@ -112,7 +112,7 @@ The **Pan Balance** keeps the standalone app's brass set (1 g to 1 kg, sheet wei
 
 ### Weighing equality
 
-The **Balance Scale** is an equal-arm balance that weighs values, not grams: the beam leans toward the side worth more, 12° at most, and levels only when both pans hold the same amount, when the light at the pivot turns green. It teaches the equal sign as "the same amount as". Six sets of pieces, as in the original app:
+The **Balance Scale** is an equal-arm balance that weighs values, not grams: the beam leans toward the side worth more, 12° at most, and levels only when both pans hold the same amount, when the light at the pivot turns green. The record writes its <, = or > once the beam has come to rest. It teaches the equal sign as "the same amount as". Six sets of pieces, as in the original app:
 
 - **Numbers**: tiles of 1, 2, 5 and 10.
 - **Money**: pennies to quarters and $1 to $20 bills, at their real size.
