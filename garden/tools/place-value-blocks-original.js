@@ -22,6 +22,18 @@ const CSS = `
 .pv-status { font-size: 12px; font-weight: 600; padding: 0 6px; color: #505259; white-space: nowrap; }
 `;
 
+// The outline of a w by h block whose edges are rounded by r, a hair outside it: four steps to a corner, as the block has.
+export function scoreRing(w, h, r) {
+  const out = [],
+    R = r * 1.03;
+  for (const [sx, sy, from] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]])
+    for (let i = 0; i <= 4; i++) {
+      const a = ((from + i / 4) * Math.PI) / 2;
+      out.push([sx * (w / 2 - r) + Math.cos(a) * R, sy * (h / 2 - r) + Math.sin(a) * R]);
+    }
+  return out;
+}
+
 export function mount(ctx) {
   const { group, canvas, on, requestRender } = ctx;
   const tray = powers()
@@ -56,23 +68,18 @@ export function mount(ctx) {
     if (cache.has(p)) return cache.get(p);
     const t = tier(p),
       { x, y, z } = t.dims;
-    const geo = new RoundedBoxGeometry(x, y, z, 2, Math.min(x, y, z) * 0.06);
+    const round = Math.min(x, y, z) * 0.06;
+    const geo = new RoundedBoxGeometry(x, y, z, 2, round);
     const mat = new THREE.MeshPhysicalMaterial({ color: t.color, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.12 });
-    // Nine rectangles cut across the long axis: the ten pieces of the tier below.
-    const pts = [],
-      grow = 1.003;
-    const hx = (x / 2) * grow,
-      hy = (y / 2) * grow,
-      hz = (z / 2) * grow;
+    // Nine scores cut across the long axis: the ten pieces of the tier below. Each lies on the enamel all the way
+    // round, turning with the block's rounded edges.
+    const pts = [];
+    const [len, u, v] = { x: [x, y, z], y: [y, x, z], z: [z, x, y] }[t.seamAxis];
+    const ring = scoreRing(u, v, round);
     for (let i = 1; i <= SEAMS; i++) {
-      const f = i / (SEAMS + 1) - 0.5;
-      const ring =
-        t.seamAxis === 'x'
-          ? [[f * x, -hy, -hz], [f * x, hy, -hz], [f * x, hy, hz], [f * x, -hy, hz]]
-          : t.seamAxis === 'y'
-            ? [[-hx, f * y, -hz], [hx, f * y, -hz], [hx, f * y, hz], [-hx, f * y, hz]]
-            : [[-hx, -hy, f * z], [hx, -hy, f * z], [hx, hy, f * z], [-hx, hy, f * z]];
-      for (let k = 0; k < 4; k++) pts.push(...ring[k], ...ring[(k + 1) % 4]);
+      const at = (i / (SEAMS + 1) - 0.5) * len;
+      const spot = ([a, b]) => (t.seamAxis === 'x' ? [at, a, b] : t.seamAxis === 'y' ? [a, at, b] : [a, b, at]);
+      ring.forEach((q, k) => pts.push(...spot(q), ...spot(ring[(k + 1) % ring.length])));
     }
     const seams = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     const line = new THREE.Color(t.color).multiplyScalar(0.45);
