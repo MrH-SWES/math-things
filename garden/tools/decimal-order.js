@@ -18,7 +18,9 @@ export const COLS = 15,
   ROWS = 5,
   MAX_CARDS = 8;
 const CLASS = ['h', 't', 'o', 'dec', 'tth', 'hth', 'thth'];
-const COLOR = { h: '#FFD700', t: '#4169E1', o: '#DC143C', tth: '#64D2FF', hth: '#FF9F0A', thth: '#7B00FF', dec: '#1d1d1f' };
+// The place-value colours as ink. Gold, sky and orange are too pale to read as print on white, so those three are
+// darker shades of themselves.
+export const INK = { h: '#B99A00', t: '#4169E1', o: '#DC143C', tth: '#0082B8', hth: '#C25E00', thth: '#7B00FF', dec: '#1d1d1f' };
 // The seven slots of a card, hundreds to thousandths, and which are only ghost zeros.
 export function slots(val) {
   const [whole, frac = ''] = String(val).split('.');
@@ -163,8 +165,8 @@ ${button('colorBtn', 'Place-value colours', '<svg viewBox="0 0 16 16" aria-hidde
       if (!inside && !(state.zeros && slot.ghost && col !== null && col + i - f >= 0 && col + i - f < COLS)) return;
       if (slot.c === 'dec' && slot.ghost && !inside) return;
       const ch = slot.ghost ? (slot.c === 'dec' ? '.' : '0') : slot.v;
-      const color = slot.ghost ? '#c3c3c8' : state.color ? COLOR[slot.c] : '#1d1d1f';
-      const t = decal(ch, color === '#FFD700' ? '#b99a00' : color, 0.8, 0.8, { weight: slot.ghost ? 600 : 800, fill: 0.78 });
+      const color = slot.ghost ? '#c3c3c8' : state.color ? INK[slot.c] : '#1d1d1f';
+      const t = decal(ch, color, 0.8, 0.8, { weight: slot.ghost ? 600 : 800, fill: 0.78 });
       t.position.set(x, slot.c === 'dec' ? -0.12 : 0, CARD_H + (inside ? 0.002 : -0.02));
       g.add(t);
     });
