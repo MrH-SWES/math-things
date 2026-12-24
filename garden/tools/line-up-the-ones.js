@@ -13,7 +13,7 @@
 // magnet that pulls a strip home when it is close. It opens with the rail alone, so a child has to find
 // the ones by place and not by matching colours; the teacher adds the rest.
 import * as THREE from 'three';
-import { V3, buzz, refuse, phys, enamel, matte, mesh, box, decal, pointer, gestures, tweens, RECORD_CSS, button, glyph, FONT, NEW } from '../kit.js';
+import { V3, buzz, refuse, phys, enamel, matte, mesh, box, decal, pointer, gestures, reduced, RECORD_CSS, button, glyph, FONT, NEW } from '../kit.js';
 
 export const COLS = 9,
   ANCHOR = 5;
@@ -78,6 +78,10 @@ export function parseSets(raw) {
 }
 
 const LANE = 1.2;
+const REST = 0.012, // a strip lying in its lane
+  CARRY = 0.2, // and how far up it is carried, over the brass rail
+  LIFT_MS = 90,
+  CARRY_MS = 180;
 const TILE = 0.9,
   TILE_H = 0.16;
 
@@ -124,7 +128,6 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
   group.add(trayG, guides, pieces);
   const rail = new THREE.Group(); // one length of brass a lane, so each can light by itself
   group.add(rail);
-  const anim = tweens();
   const nums = () => (state.custom ? state.custom[state.ci] : SETS[state.set]);
   const laneY = (row) => -row * LANE - LANE / 2;
   const depth = () => nums().length * LANE;
@@ -195,7 +198,7 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
     strips = nums().map((n, row) => {
       const s = { n, row, slot: startSlot(n, row, state.set), model: stripModel(n, row === 0) };
       s.model.userData.pick = { strip: s };
-      s.model.position.set(leftFor(n, s.slot), laneY(row), 0.012);
+      s.model.position.set(leftFor(n, s.slot), laneY(row), REST);
       pieces.add(s.model);
       return s;
     });
@@ -221,11 +224,45 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
   }
   function move(s, slot, animate = true) {
     s.slot = clamp(s.n, slot);
-    const to = new V3(leftFor(s.n, s.slot), laneY(s.row), 0.012);
-    if (animate) anim.add(s.model, to, 180);
-    else s.model.position.copy(to);
+    s.held = null;
+    const x = leftFor(s.n, s.slot);
+    if (animate && !reduced()) s.trip = { from: s.model.position.x, to: x, t0: performance.now(), wait: LIFT_MS * (1 - raised(s)) };
+    else s.model.position.set(x, laneY(s.row), REST);
     if (s.slot === ANCHOR) buzz(12);
     changed();
+  }
+  // A strip is picked up, carried over the brass rail and set down; it never slides through the rail.
+  const raised = (s) => (s.model.position.z - REST) / CARRY;
+  const ease = (t) => ((t = Math.max(0, Math.min(1, t))), t * t * (3 - 2 * t));
+  function stepStrips(now) {
+    let busy = false;
+    for (const s of strips) {
+      const p = s.model.position;
+      if (s.held) {
+        const h = s.held,
+          up = Math.min(1, h.up + (now - h.t0) / LIFT_MS);
+        p.z = REST + CARRY * Math.max(h.up, ease(up));
+        // up first, then after the hand
+        if (up === 1) p.x = Math.abs(h.to - p.x) < 0.004 ? h.to : p.x + (h.to - p.x) * (1 - Math.exp((h.last - now) / 25));
+        h.last = now;
+        busy ||= up < 1 || p.x !== h.to;
+      } else if (s.trip) {
+        const { from, to, t0, wait } = s.trip,
+          t = now - t0;
+        if (wait > 0 && t < wait) p.z = REST + CARRY * Math.max(raised(s), ease(1 - (wait - t) / LIFT_MS));
+        else {
+          const go = (t - wait) / CARRY_MS;
+          p.x = from + (to - from) * ease(go);
+          p.z = REST + CARRY * (1 - ease((t - wait - CARRY_MS) / LIFT_MS));
+          if (t >= wait + CARRY_MS + LIFT_MS) {
+            p.set(to, laneY(s.row), REST);
+            s.trip = null;
+          }
+        }
+        busy = true;
+      }
+    }
+    return busy;
   }
   const lined = () => strips.filter((s) => s.slot === ANCHOR).length;
   function changed(speak = true) {
@@ -291,8 +328,12 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
     start: (g, e) => {
       const p = ptr.onZ(e.clientX, e.clientY, TILE_H);
       g.x0 = p ? p.x : 0;
-      g.left0 = g.strip.model.position.x;
-      focus = g.strip.row;
+      const s = g.strip,
+        now = performance.now();
+      g.left0 = s.model.position.x;
+      s.trip = null;
+      s.held = { to: g.left0, up: raised(s), t0: now, last: now };
+      focus = s.row;
     },
     move: (g, e) => {
       const p = ptr.onZ(e.clientX, e.clientY, TILE_H);
@@ -300,12 +341,13 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
       const s = g.strip;
       const lo = leftFor(s.n, minSlot(s.n)),
         hi = leftFor(s.n, maxSlot(s.n));
-      s.model.position.x = Math.max(lo, Math.min(hi, g.left0 + p.x - g.x0));
+      s.held.to = Math.max(lo, Math.min(hi, g.left0 + p.x - g.x0));
+      if (reduced()) s.model.position.set(s.held.to, laneY(s.row), REST + CARRY);
     },
     drop: (g, e, cancelled) => {
       const s = g.strip;
       if (cancelled) return move(s, s.slot);
-      const raw = s.model.position.x + onesIndex(s.n);
+      const raw = s.held.to + onesIndex(s.n);
       let t = clamp(s.n, Math.round(raw));
       if (state.s.magnet && Math.abs(raw - ANCHOR) < 0.42) t = ANCHOR;
       move(s, t);
@@ -345,12 +387,12 @@ ${button('s-magnet', 'Magnet', '<svg viewBox="0 0 16 16" aria-hidden="true"><pat
       const t = {};
       for (const s of strips) {
         const p = s.model.position;
-        t['s' + s.row] = new V3(p.x + onesIndex(s.n) + 0.5, p.y, TILE_H + 0.012);
+        t['s' + s.row] = new V3(p.x + onesIndex(s.n) + 0.5, p.y, TILE_H + REST);
       }
-      for (let c = 0; c < COLS; c++) for (const s of strips) t[`c${c}r${s.row}`] = new V3(c + 0.5, laneY(s.row), TILE_H + 0.012);
+      for (let c = 0; c < COLS; c++) for (const s of strips) t[`c${c}r${s.row}`] = new V3(c + 0.5, laneY(s.row), TILE_H + REST);
       return t;
     },
-    tick: (now) => anim.tick(now),
+    tick: stepStrips,
     leave() {
       if (ctx.canvas) ctx.canvas.style.cursor = '';
     },

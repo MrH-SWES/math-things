@@ -1,6 +1,6 @@
 // Line Up the Ones, with no browser.
 //   node garden/tests/line-up-the-ones.mjs
-import { load, check, done, catalogued, assert, module } from './native-kit.mjs';
+import { load, check, done, catalogued, assert, module, THREE } from './native-kit.mjs';
 const { SETS, startSlot, clamp, parseSets, ANCHOR, COLS } = await module('line-up-the-ones');
 
 await check('line up the ones: a floor tool in Base ten, held at its zero', async () => {
@@ -54,5 +54,42 @@ await check('it opens with the rail alone; custom numbers go on the tray; suppor
   t.press('s-colors');
   t.press('s-guides');
   assert.deepEqual(t.save().supports, { rail: true, colors: true, guides: true, marks: false, magnet: false });
+});
+await check('a strip is carried over the brass rail, not through it', async () => {
+  globalThis.matchMedia = () => ({ matches: false });
+  const real = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  try {
+    const t = await load('line-up-the-ones');
+    t.el('custom').value = '253, 47, 6';
+    t.el('custom').onkeydown({ key: 'Enter' });
+    const box = (o) => new THREE.Box3().setFromObject(o);
+    let brass = [];
+    t.group.traverse((o) => { if (o.isMesh) { const b = box(o), s = b.getSize(new THREE.Vector3()); if (s.x < 0.14 && s.y > 1 && Math.abs(s.z - 0.18) < 1e-6) brass.push(o); } });
+    assert.equal(brass.length, 3);
+    const tiles = [];
+    t.group.traverse((o) => { if (o.isMesh) { const s = box(o).getSize(new THREE.Vector3()); if (Math.abs(s.x - 0.9) < 1e-6 && Math.abs(s.z - 0.16) < 1e-6) tiles.push(o); } });
+    assert.equal(tiles.length, 6);
+    let crossed = 0;
+    const watch = (ms) => {
+      for (let k = 0; k < ms / 8; k++) {
+        t.api.tick((clock += 8), 0.008);
+        t.group.updateMatrixWorld(true);
+        for (const o of tiles) for (const r of brass) {
+          const a = box(o), b = box(r).expandByScalar(-0.02);
+          if (a.max.x > b.min.x && a.min.x < b.max.x && a.max.y > b.min.y && a.min.y < b.max.y) (crossed += 1), assert.ok(a.min.z >= b.max.z, 'a tile went through the rail');
+        }
+      }
+    };
+    // out past the rail one key at a time, and back by hand
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) t.key(['ArrowRight', 'ArrowLeft', 'ArrowRight'][k]), watch(500);
+    t.drag('s1', 'c0r1', 3);
+    watch(600);
+    assert.ok(crossed > 20, 'and it did cross');
+    assert.equal(t.api.tick((clock += 16), 0.016), false, 'then the tool rests');
+  } finally {
+    performance.now = real;
+  }
 });
 done();
