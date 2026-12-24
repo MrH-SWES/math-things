@@ -60,4 +60,33 @@ await check('two at once: the board counts every pair', async () => {
   t.press('clearBtn');
   assert.equal(t.save().trials, 0);
 });
+await check('with motion, the board keeps a result to itself until its maker has come to rest', async () => {
+  const still = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: false });
+  try {
+    for (const maker of ['spinner', 'cube', 'bag'])
+      for (const pair of [false, true]) {
+        const t = await load('chance-lab');
+        t.press('kind_' + maker);
+        if (pair) t.press('pairBtn');
+        t.key('1');
+        const from = performance.now();
+        assert.deepEqual([t.save().trials, t.save().board.trials], [1, 0], 'nothing up while it turns');
+        t.api.tick(from + 700);
+        assert.equal(t.save().board.trials, 0, 'nor halfway');
+        t.press('recordBtn');
+        assert.equal(t.save().board.trials, 0, 'the eye does not give it away either');
+        t.api.tick(from + 1300);
+        assert.deepEqual(t.save().board, { trials: 1, counts: t.save().counts }, 'up once it rests');
+        // run again before the second has landed: the second goes up, the third waits
+        t.key('1');
+        t.key('1');
+        assert.deepEqual([t.save().trials, t.save().board.trials], [3, 2]);
+        t.press('clearBtn');
+        assert.equal(t.save().board.trials, 0);
+      }
+  } finally {
+    globalThis.matchMedia = still;
+  }
+});
 done();

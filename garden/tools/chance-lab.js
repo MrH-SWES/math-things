@@ -4,7 +4,8 @@
 // The teaching move (7.SP.5–8): a chance says what to expect in the long run, and many trials show it.
 // One number maker (or two at once) stands on a tray: a spinner of 2 to 8 equal parts, a number cube, or a
 // cloth bag of coloured marbles (up to 9 of each of four colours). Run it once, 10, 100 or 1,000 times;
-// a results board stands behind and shows how often each result came up, as a share of all the trials.
+// a results board stands behind and shows how often each result came up, as a share of all the trials. A
+// result goes up on the board only when its maker has come to rest, so the board never gives it away.
 // With two makers the board shows a grid of every pair, darker where a pair came up more. The eye adds
 // each count, a dashed line where the chance says each bar should land, and the number of trials.
 // Changing a maker starts the results over, because they belong to the old one.
@@ -71,6 +72,7 @@ ${button('clearBtn', 'Start over', CLEAR)}
     counts = new Map(),
     trials = 0,
     last = [null, null],
+    seen = { counts, trials }, // what the board shows: a result goes up only once its maker has come to rest
     rand = Math.random;
   const outs = () => outcomes(kind, sections, bag);
   const pick = (os) => {
@@ -246,7 +248,8 @@ ${button('clearBtn', 'Start over', CLEAR)}
     const g = boardCanvas.getContext('2d'),
       W = boardCanvas.width,
       H = boardCanvas.height,
-      os = outs();
+      os = outs(),
+      { counts, trials } = seen;
     g.fillStyle = '#FBFAF7';
     g.fillRect(0, 0, W, H);
     g.textAlign = 'center';
@@ -340,7 +343,15 @@ ${button('clearBtn', 'Start over', CLEAR)}
 
   // ── RUNNING ──
   const anims = new Set();
+  function show() {
+    seen = { counts: new Map(counts), trials };
+    drawBoard();
+    live.textContent =
+      `${trials} trials.` + (record && !two ? ' ' + outs().map((o) => `${o.label || COLOUR_NAMES[o.key]} ${counts.get(String(o.key)) || 0}`).join(', ') : '');
+  }
   function run(n) {
+    // asked again before the last one has landed: that one goes up now
+    if (anims.size) show();
     const os = outs();
     for (let k = 0; k < n; k++) {
       const a = pick(os),
@@ -372,10 +383,8 @@ ${button('clearBtn', 'Start over', CLEAR)}
         else anims.add({ d, kind: 'draw', t0: performance.now(), ms: ms * 0.7 });
       }
     });
-    drawBoard();
+    if (!anims.size) show();
     buzz(n === 1 ? 6 : 12);
-    live.textContent =
-      `${trials} trials.` + (record && !two ? ' ' + outs().map((o) => `${o.label || COLOUR_NAMES[o.key]} ${counts.get(String(o.key)) || 0}`).join(', ') : '');
     requestRender();
   }
   function reset() {
@@ -383,6 +392,7 @@ ${button('clearBtn', 'Start over', CLEAR)}
     trials = 0;
     last = [null, null];
     anims.clear();
+    seen = { counts, trials };
     buildDevices();
     drawControls();
     drawBoard();
@@ -461,6 +471,7 @@ ${button('clearBtn', 'Start over', CLEAR)}
       }
       if (raw >= 1) anims.delete(a);
     }
+    if (!anims.size) show();
     return true;
   }
   const bounds = () => new THREE.Box3(new V3(-BOARD.w / 2 - 0.5, DEV_Y - 1.7, -0.12), new V3(BOARD.w / 2 + 0.5, BOARD.y + 0.3, BOARD.z0 + BOARD.h));
@@ -473,7 +484,7 @@ ${button('clearBtn', 'Start over', CLEAR)}
     pivot: () => new V3(0, DEV_Y, 0),
     directTap: (x, y) => !!grabAt(x, y),
     tick,
-    save: () => ({ kind, two, sections, bag: [...bag], record, trials, counts: Object.fromEntries(counts), last: last.map((o) => (o ? o.key : null)) }),
+    save: () => ({ kind, two, sections, bag: [...bag], record, trials, counts: Object.fromEntries(counts), board: { trials: seen.trials, counts: Object.fromEntries(seen.counts) }, last: last.map((o) => (o ? o.key : null)) }),
     targets: () => {
       const t = {};
       devs.slice(0, two ? 2 : 1).forEach((d, i) => d.g && (t['maker' + i] = d.g.position.clone().setZ(kind === 'cube' ? DIE : kind === 'bag' ? 0.9 : 0.15).add(new V3(kind === 'bag' ? -0.35 : 0, 0, 0))));
