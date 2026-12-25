@@ -12,6 +12,7 @@ No words and no directions. What you can do is always the thing that is lit, rai
 | **Four in a Row** | 2 | Tap a column, or put a finger on the rack and slide the disc along, then let go. A ring shows where it will land. The button under the rack lets them all fall and starts again. |
 | **Cribbage** (stored, not in the room) | 2 | Two hands on one screen can't stay hidden well enough, so this one waits in `stored.js`; `?stored` shows it. Both hands lie face down. The shelf that is lit is whose turn it is: tap it and those cards turn up, so the other player looks away; tap one to play it and the rest turn down again. Tap two for the crib, then the crib. Tap the pack to turn one up or to deal. Every point is shown as the sum it comes from and walked along the board. First to 121, twice round; the loop button makes it 61, once round. |
 | **Prime Race** | 2 to 4 | Played by the rules of Math for Love's Prime Climb, with our own board, cards and name (see the top of `race-rules.js`). Roll two ten-sided dice, tap one of your two runners, and tap a lit step: its sign says which number takes you there and how. Every number has to be used; a double is used four times. Finish on somebody and they go back to 0. Finish on a burning step and a card comes up: tap it. Grey-edged cards stay on your rack, face up; tap one on a later turn to use it. Both runners to exactly 101 wins. The runner button makes it a short game: the first one home. |
+| **Secret Rule** | 1 to 4 | A find-the-rule game that follows Looney Labs' Zendo closely, with our own pieces and tiles (see the top of `secret-rules.js`). The game holds a secret rule about what is built. Build something with up to five pieces, everybody taps the tick or the cross for which way they think it goes, and the round button marks it and stands it on the right shelf. A right call earns a key. A key tries the four tiles as the rule: a wrong try is answered with something new that shows why. The bars in the strip pick how hard; the person with a tick lets a person hold the rule and do the marking; the eye gives up and shows it. Alone there are no keys to earn. |
 | **Puzzle Cube** | nobody has to win | The Garden's own cube ([garden/tools/puzzle-cube.js](../../garden/tools/puzzle-cube.js)), just to mess with. |
 
 ## Files
@@ -23,6 +24,7 @@ No words and no directions. What you can do is always the thing that is lit, rai
 - `five-dice.js` is what you see and touch, `five-dice-rules.js` the scoring, `dice-physics.js` the tumbling.
 - `four-in-a-row.js` is what you see and touch, `four-rules.js` the rules.
 - `prime-race.js` is what you see and touch, `race-rules.js` the rules. `dice-tray.js` is its two dice in their tray, for any other game that needs some.
+- `secret-rule.js` is what you see and touch, `secret-rules.js` the rules, the list of secrets, and the finding of the smallest thing that shows a guess is wrong.
 
 ## Making another game
 
@@ -36,4 +38,4 @@ A game is a module that exports `mount(ctx)`, like a Garden tool, and gets the s
 
 ## Checks
 
-`five-dice.test.mjs`, `four.test.mjs`, `race.test.mjs`, `ten.test.mjs` and `cribbage.test.mjs` in `apps/games/tests/` need no browser: the rules, whole games, and that thrown dice stay in the tray, land flat and are fair. `browser.mjs`, `hands.mjs`, `four-browser.mjs` and `race-browser.mjs` play whole games and try real gestures at five screen sizes; they need Playwright and Chromium (see [stage.mjs](tests/stage.mjs)). `REDUCED=1` tries the last two as somebody who has asked their device for less motion.
+`five-dice.test.mjs`, `four.test.mjs`, `race.test.mjs`, `ten.test.mjs`, `secret.test.mjs` and `cribbage.test.mjs` in `apps/games/tests/` need no browser: the rules, whole games, and that thrown dice stay in the tray, land flat and are fair. `browser.mjs`, `hands.mjs`, `four-browser.mjs`, `race-browser.mjs` and `secret-browser.mjs` play whole games and try real gestures at five screen sizes; they need Playwright and Chromium (see [stage.mjs](tests/stage.mjs)). `REDUCED=1` tries the last three as somebody who has asked their device for less motion.
