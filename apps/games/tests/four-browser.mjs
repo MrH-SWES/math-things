@@ -2,7 +2,7 @@
 //   node apps/games/tests/four-browser.mjs [phone|side|tablet|laptop|board]
 import { open, SIZES } from './stage.mjs';
 const [,, size = 'phone'] = process.argv;
-const S = SIZES[size], g = await open({ ...S, dpr: 1 }), id = 'four-in-a-row';
+const S = SIZES[size], g = await open({ ...S, dpr: 1, reduced: !!process.env.REDUCED }), id = 'four-in-a-row';
 let bad = 0;
 const ok = (name, v, more = '') => (v || bad++, console.log(size, v ? 'ok  ' : 'FAIL', name, v ? '' : JSON.stringify(more).slice(0, 260)));
 const quiet = (ms) => g.ev((n) => { __blind(true); __step(n); __blind(false); }, Math.round(ms / 16.7));

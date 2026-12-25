@@ -78,6 +78,7 @@ export const sfx = {
   none: () => tone(330, 0.22, { gain: 0.07, to: 247 }),
   flap: (i) => knock(1300 + (i % 5) * 90, 0.02, 0.12, 2),
   great: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.26, { type: 'triangle', gain: 0.09, when: i * 0.07 })),
+  bell: () => [1, 2.02, 2.76, 4.1].forEach((k, i) => [0, 0.32].forEach((when) => tone(980 * k, 1.3 - i * 0.22, { gain: 0.09 / (i + 1), when }))),
   win: () => {
     [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.7 : 0.18, { type: 'triangle', gain: 0.1, when: i * 0.13 }));
     [1319, 1568].forEach((f) => tone(f, 0.7, { type: 'triangle', gain: 0.05, when: 0.65 }));

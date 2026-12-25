@@ -10,6 +10,7 @@ No words and no directions. What you can do is always the thing that is lit, rai
 |---|---|---|
 | **Five Dice** | 1 to 4, or one against the owl | Push the button, or scoop up the felt and fling it. Tap a die to keep it. Every open place on the card shows what the dice are worth there; tap one to take it. Six turns, or thirteen with the beads button. |
 | **Four in a Row** | 2, or one against the owl | Tap a column, or put a finger on the rack and slide the disc along, then let go. A ring shows where it will land. The button under the rack lets them all fall and starts again. The owl looks further ahead each time a child beats it, and less far when it wins. |
+| **Prime Race** | 1 to 4, or one against the owl | Sixty steps, ten to a stair, so ten more is straight up. Roll two dice; every step a die can reach by adding, taking away, multiplying or dividing rises with a sign on it. Tap one to go. Adding is counted out step by step, multiplying goes in equal leaps, and the whole sum is written underneath. Primes are alight: finish a turn on one and its light is yours for another roll. Land on somebody (not on a prime) and they tumble down one stair, which is ten. Exactly 60 rings the bell. About nine rolls for two players. |
 | **Puzzle Cube** | nobody has to win | The Garden's own cube ([garden/tools/puzzle-cube.js](../../garden/tools/puzzle-cube.js)), just to mess with. |
 
 ## Files
@@ -20,6 +21,7 @@ No words and no directions. What you can do is always the thing that is lit, rai
 - `players.js`: the star, heart, moon, flower and owl. `sound.js`: every sound, worked out on the spot. `parts.js`: dice, prints, the round button, confetti, and a clock for things that happen one after another.
 - `five-dice.js` is what you see and touch, `five-dice-rules.js` the scoring and the owl, `dice-physics.js` the tumbling.
 - `four-in-a-row.js` is what you see and touch, `four-rules.js` the rules and the owl.
+- `prime-race.js` is what you see and touch, `race-rules.js` the rules and the owl. `dice-tray.js` is its two dice in their tray, for any other game that needs some.
 
 ## Making another game
 
@@ -33,4 +35,4 @@ A game is a module that exports `mount(ctx)`, like a Garden tool, and gets the s
 
 ## Checks
 
-`five-dice.test.mjs` and `four.test.mjs` in `apps/games/tests/` need no browser: the rules, whole games, the owl, and that thrown dice stay in the tray, land flat and are fair. `browser.mjs`, `hands.mjs` and `four-browser.mjs` play whole games and try real gestures at five screen sizes; they need Playwright and Chromium (see [stage.mjs](tests/stage.mjs)).
+`five-dice.test.mjs`, `four.test.mjs` and `race.test.mjs` in `apps/games/tests/` need no browser: the rules, whole games, the owl, and that thrown dice stay in the tray, land flat and are fair. `browser.mjs`, `hands.mjs`, `four-browser.mjs` and `race-browser.mjs` play whole games and try real gestures at five screen sizes; they need Playwright and Chromium (see [stage.mjs](tests/stage.mjs)). `REDUCED=1` tries the last two as somebody who has asked their device for less motion.

@@ -8,5 +8,6 @@
 export const roster = [
   { id: 'five-dice', name: 'Five Dice', load: () => import('./five-dice.js'), seats: ['alone', 'two', 'owl', 'three', 'four'] },
   { id: 'four-in-a-row', name: 'Four in a Row', load: () => import('./four-in-a-row.js'), seats: ['two', 'owl'] },
+  { id: 'prime-race', name: 'Prime Race', load: () => import('./prime-race.js'), seats: ['two', 'owl', 'three', 'four', 'alone'] },
   { id: 'puzzle-cube', name: 'Puzzle Cube', load: () => import('../../garden/tools/puzzle-cube.js') },
 ];

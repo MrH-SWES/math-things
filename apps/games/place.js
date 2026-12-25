@@ -126,7 +126,7 @@ async function stand(row) {
 function arrange() {
   for (const g of games) g.api.arrange?.(playing?.game === g && wide() ? 'wide' : 'tall');
   if (playing) return; // each one is put back in its place before anybody sees the room again
-  const most = wide() ? 34 : 19.5,
+  const most = wide() ? 38 : 19.5,
     gap = 2.4;
   const size = new Map(games.map((g) => [g, g.api.bounds().getSize(new V3())]));
   const rows = [[]];
@@ -283,6 +283,7 @@ function sit(g, key) {
   g.seatButton.innerHTML = party(key).map(badgeSVG).join('');
   g.seatButton.setAttribute('aria-label', 'Playing: ' + partyName(key) + '. Change who is playing');
   g.api.seat(party(key));
+  if (playing?.game === g) playing.fit = true; // a fresh start is seen whole, wherever the view had been slid to
   g.changed = true;
   invalidate();
 }
