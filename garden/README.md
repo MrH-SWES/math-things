@@ -28,7 +28,16 @@ The room is for standing, Focus is for leaning in. The Garden opens with the doc
 - **Change the math** by dragging a bead, rail or piece. With controls visible, you can tap a printed Array Board cell directly, even when another tool is selected.
 - **Step back** with the corners button beside **Docks**: first to where you were standing, then to a view of the whole ring.
 - **Put a tool away** with its **×** or the **−** on its thumbnail. Bring it back from the picker. It keeps its work and heading, and returns to its spot if clear.
-- **Move around like a map.** Drag empty floor with one finger or the left mouse button: the spot under your finger stays under it, and a quick flick glides. **Zoom** with a pinch or the wheel; the floor between your fingers stays put. **Turn** the room by twisting two fingers. **Tilt** by sliding two fingers up or down together. With a mouse, right-drag (or hold Shift or Ctrl while left-dragging) to orbit. Two fingers always move the room, even if the first one landed on a tool.
+- **Move around, the same way everywhere:** on the floor, over a tool, over its buttons, in the room and in Focus.
+
+  | | Touchscreen | Touchpad | Mouse |
+  |---|---|---|---|
+  | **Slide** | one finger on the floor | click and drag the floor | left drag on the floor |
+  | **Turn and tilt** | two fingers together | two-finger swipe | right drag, or Shift or Ctrl and left drag |
+  | **Zoom** | pinch | pinch | wheel |
+  | **Slide when a tool fills the screen** | keep moving a pinch, or three fingers | Shift and swipe | middle drag |
+
+  What is under your fingers stays under them as you slide or zoom, and you turn round the tool under your hand, or the one nearest to it. Two fingers always move the view, even if they land on a tool or a button; one finger on a piece moves the piece.
 - **Zooming Number Line** starts at 1. Drag the metal bead or its flag. Spread two fingers over 1 or use the wheel to reveal tenths. The three colored bars open **Wall heights** at 100. Choose a height along the bottom, or 0.1 or 0.01 to open up the marks around the bead, then use the curved arrow to return to the view you left. The target button and **Find bead** in the floor picker bring the current bead into close view.
 
 Every fresh load begins empty. Tools keep their state for the life of this tab. Reloading starts a new room. Nothing is saved remotely or written to browser storage.
@@ -395,7 +404,9 @@ Summon **Array Board** beside the bars and open the grid-shaped filters control.
 
 ## Structure and scope
 
-[room.js](room.js) owns the scene, 35° perspective camera, OrbitControls, lighting, floor and renderer. It hands the floor, walls and contact shadows to [architecture.js](architecture.js). The Z-up orientation, home direction, neutral backdrop, shadow-only floor at −0.14 and materials come from Volume Space. The starting distance leaves space for the full-size prism and array. Summoning frames the tool at its full physical scale, including the other tools on that dock, without entering Focus. The machines reserve space for a final carry and the Zooming Number Line opens near its bead. That framing is for loose tools and the wall; a tool on a dock leaves you standing. Changing problems, seating an already-open tool, moving it or putting it away does not auto-frame.
+[room.js](room.js) owns the scene, 35° perspective camera, its movement, lighting, floor and renderer. It hands the floor, walls and contact shadows to [architecture.js](architecture.js). The Z-up orientation, home direction, neutral backdrop, shadow-only floor at −0.14 and materials come from Volume Space. The starting distance leaves space for the full-size prism and array. Summoning frames the tool at its full physical scale, including the other tools on that dock, without entering Focus. The machines reserve space for a final carry and the Zooming Number Line opens near its bead. That framing is for loose tools and the wall; a tool on a dock leaves you standing. Changing problems, seating an already-open tool, moving it or putting it away does not auto-frame.
+
+[moves.js](moves.js) is the one place that knows what fingers, touchpads and mice mean, and `SPEED` at its top holds every speed. It turns them into slide, look (turn and tilt) and hold (zoom, twist and carry), and knows nothing of cameras. `RoomControls` in room.js does those three to the room's camera. Another view does the same by giving `createMoves` its own three. A pair of fingers is judged by what it is doing now, so a gesture that starts clumsily comes right without lifting. A touchpad swipe and a mouse wheel arrive as the same browser event: small uneven steps are a swipe, whole notches are a wheel.
 
 [units.js](units.js) defines the shared cube. One grid interval measures one world unit. Each enamel face sits 0.05 units inside its cell, giving the prism and array identical 0.90-unit edges and 1-unit center spacing. The same spacing applies to the cube grids in Division Architect and the sharing tools. Viewing angle and distance affect apparent size. Part-whole diagrams and proportional bar scales retain their own mathematical meaning.
 
@@ -437,6 +448,8 @@ Run the suite from the worktree root with Node 22+, Playwright and Chromium avai
 
 ```sh
 python3 garden/tests/audit.py
+node garden/tests/moves.test.mjs
+node garden/tests/moves.mjs
 node garden/tests/gestures.mjs
 node garden/tests/native.mjs
 node garden/tests/plates-bags.mjs
@@ -497,7 +510,9 @@ The Focus suite opens a docked tool while another tool is selected, checks bead 
 
 The earlier `plates-bags.mjs` checks the retained legacy model. The active whole-bag tool is covered by `plates-and-bags.test.mjs`, the packed preview and the Focus suite.
 
-The gesture checks use Chromium directly at 1366 × 768 with a mouse and at 390 × 844 and 844 × 390 with emulated touch. They check floor-grab panning, orbiting, tilting, twisting and pinching, board picking, moving and turning, pose and math recall, and the scale and opacity of the units. Use `--offline` to check the rebuilt file.
+`moves.test.mjs` tries moves.js with thousands of simulated shaky fingers, touchpad swipes and mouse wheels, with no browser. `moves.mjs` checks in Chromium that the same hands do the same thing in the room and in Focus, on a phone, a tablet, a classroom board and a laptop.
+
+The gesture checks predate the docks and moves.js, and stop at their first step until they are rewritten. They use Chromium directly at 1366 × 768 with a mouse and at 390 × 844 and 844 × 390 with emulated touch. They check floor-grab panning, orbiting, tilting, twisting and pinching, board picking, moving and turning, pose and math recall, and the scale and opacity of the units. Use `--offline` to check the rebuilt file.
 
 The line and wall checks add 1024 × 768 touch. Use `test=wall layout=custom size=320x568` for a smaller touch viewport. The wall sequence samples rendered colors, checks full-size measuring fixtures against the world-space band edges, and verifies camera identity, floor scale, shadow bounds and the nearby prism through the return trip. The parked Altar model test checks all targets and the source CSS hash.
 

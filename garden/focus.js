@@ -46,7 +46,7 @@ export function restorePose(camera, controls, pose, baseMin = pose.minDistance) 
   controls.maxDistance = pose.maxDistance;
   controls.target.copy(pose.target);
   camera.position.copy(pose.position);
-  // OrbitControls.update() would convert the saved numbers to spherical
+  // The controls' update() could convert the saved numbers to spherical
   // coordinates and back. Keep the original pose bit for bit.
   camera.quaternion.copy(pose.quaternion);
   camera.updateMatrixWorld();

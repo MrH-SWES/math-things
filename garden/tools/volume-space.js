@@ -1066,7 +1066,7 @@ export function mount(ctx) {
     const t0 = rayAxisParam(ray, origin, dir);
     if (t0 === null) return;
     e.preventDefault();
-    e.stopImmediatePropagation(); // OrbitControls never sees this gesture
+    e.stopImmediatePropagation(); // the room never sees this gesture
 
     drag = {
       axis,

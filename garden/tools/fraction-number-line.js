@@ -843,7 +843,7 @@ export function mount(ctx) {
     const t = clamp(((e.clientX - a.x) * dx + (e.clientY - a.y) * dy) / (dx * dx + dy * dy), 0, 1);
     return { t, dist: Math.hypot(e.clientX - a.x - t * dx, e.clientY - a.y - t * dy) };
   }
-  // Bead receives the gesture before OrbitControls, as in the parent application.
+  // Bead receives the gesture before the room's controls, as in the parent application.
   on('pointerdown', (e) => {
     camera.updateMatrixWorld();
     const hit = where(e);

@@ -136,10 +136,20 @@ async function run(width, height, touch) {
   }
   assert.equal(await page.locator('#picker').isHidden(), true, 'a pad is floor to a hand holding a block');
 
-  // Step back returns you to standing, then shows the whole ring.
-  await press('#stepBack');
-  await settled();
+  // Tapping the floor hasn't moved you, so you are still standing. Once a hand has moved the view,
+  // Step back returns you to standing. From there it shows the whole ring.
   assert.equal((await view()).at, 0);
+  if (!touch) {
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.wheel(0, 7); // a touchpad's two fingers, a little
+    await page.mouse.wheel(0, 23);
+    await settled();
+    assert.equal((await view()).at, null, 'a hand has moved you');
+    await press('#stepBack');
+    await settled();
+    assert.equal((await view()).at, 0);
+    same((await view()).camera, stood, 'Step back returns you to standing');
+  }
   await press('#stepBack');
   await settled();
   v = await view();

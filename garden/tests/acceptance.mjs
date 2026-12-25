@@ -449,6 +449,7 @@ async function run(touch) {
     const size = before.rect;
     const amount = Math.max(1.6, Math.min(4.8, 1.28 * Math.max(size.w / width, size.h / height)));
     const oldPose = (await inspect()).camera;
+    const distance = ({ camera: c }) => Math.hypot(c[0] - c[7], c[1] - c[8], c[2] - c[9]);
     if (touch) {
       // The written record can occupy the middle of a portrait screen.
       // Start both fingers on the canvas and keep the pinch centered.
@@ -463,9 +464,17 @@ async function run(touch) {
         { x: width * 0.5 - s, y: height * 0.5 },
         { x: width * 0.5 + s, y: height * 0.5 },
       ];
-      await fingers('touchStart', pair(spread));
-      for (let n = 1; n <= 6; n++) await fingers('touchMove', pair(spread / Math.pow(amount, n / 6 / 1.1)));
-      await fingers('touchEnd', []);
+      // The view follows a pinch gently, so a big change takes a few of them.
+      for (let k = 0, left = 1; k < 12 && left > 0; k++) {
+        await fingers('touchStart', pair(spread));
+        for (let n = 1; n <= 6; n++) {
+          await fingers('touchMove', pair(spread / Math.pow(2.2, n / 6)));
+          await wait(20);
+        }
+        await fingers('touchEnd', []);
+        await wait(40);
+        left = amount * distance({ camera: oldPose }) - distance(await inspect());
+      }
     } else {
       // A scrollable record can sit across the middle of a phone.
       // Wheel over the nearest exposed canvas, never through the slate.
@@ -480,7 +489,10 @@ async function run(touch) {
       });
       assert.ok(at, 'no clear canvas for the room wheel');
       await page.mouse.move(at.x, at.y);
-      await page.mouse.wheel(0, (Math.log(amount) * 100) / (-1.1 * Math.log(0.95)));
+      for (let k = 0; k < 60 && distance(await inspect()) < amount * distance({ camera: oldPose }); k++) {
+        await page.mouse.wheel(0, 120); // one notch
+        await wait(20);
+      }
     }
     await wait(500);
     // Stop any residual pan with the normal picker.
@@ -650,8 +662,7 @@ async function run(touch) {
     await wait(400);
     const orb = await inspect();
     assert.notDeepEqual(orb.camera.slice(3, 7), pan.camera.slice(3, 7));
-    // A twist turns about the fingers, so only the mouse orbit keeps its target.
-    if (!touch) checkCamera(pan.camera.slice(-3), orb.camera.slice(-3), 'orbit moved target');
+    // Turning goes round the tool nearest the hand, so the middle of the view may move with it.
     assert.ok(Math.abs(distance(pan) - distance(orb)) < 1e-7, 'orbit changed distance');
     assert.deepEqual(
       orb.tools.map((t) => t.state),

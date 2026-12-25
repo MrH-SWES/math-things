@@ -610,6 +610,21 @@ controls.surface = (x, y) => {
   }
   return best;
 };
+// What a hand at that spot turns the view about: the tool under it, or else the one in view nearest to it.
+controls.subject = (x, y) => {
+  let best = controls.surface(x, y),
+    least = Infinity;
+  if (best) return best;
+  for (const t of live()) {
+    if (!t.out || t.animating || !t.root.visible) continue;
+    const c = t.api.bounds().getCenter(new V3()).applyMatrix4(t.group.matrixWorld),
+      p = screen(c.clone().project(camera));
+    if (p.behind || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) continue;
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (d < least) [best, least] = [c, d];
+  }
+  return best;
+};
 function rect(t, box) {
   const boxes = !box && focus?.tool === t ? focusBoxes(t) : [box ?? t.api.workArea ?? t.api.bounds()];
   const xs = [],

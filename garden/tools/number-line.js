@@ -507,7 +507,7 @@ export function mount(ctx) {
     const p = planePoint(e.clientX, e.clientY);
     if (!p) return;
     e.preventDefault();
-    e.stopImmediatePropagation(); // OrbitControls never sees this gesture
+    e.stopImmediatePropagation(); // the room never sees this gesture
     const ax = bead.axis;
     drag = { axis: ax, pointerId: e.pointerId, t0: p[ax], start: valueOf(ax), raw: valueOf(ax), x: e.clientX, y: e.clientY };
     bead.dragging = true;

@@ -15,7 +15,7 @@ export const home = new V3(-0.5 * Math.cos(STANDING), -0.866 * Math.cos(STANDING
 
 // The room's own camera, moved by the hands in moves.js. Three rules hold in the room and in Focus alike:
 //   slide   the floor that was under the finger stays under it
-//   look    you turn and tilt about whatever is in the middle of the view, a tool or the floor
+//   look    you turn and tilt about the tool under your hand, or else the one nearest to it, so it never swings away
 //   hold    what is between the fingers (or under the pointer) stays there while it grows and turns
 const ray = new THREE.Raycaster(),
   ndc = new THREE.Vector2(),
@@ -45,6 +45,7 @@ class RoomControls extends THREE.EventDispatcher {
     this.flight = null; // a move the Garden makes itself: frame()
     this.glide = null;
     this.surface = null; // (x, y) → the point of a tool under that spot on the screen, or null (garden.js)
+    this.subject = null; // (x, y) → what to turn about for a hand at that spot, or null for the middle of the view (garden.js)
     this.facing = false; // looking square at one tool: a slide follows the tool, not the floor (garden.js, Focus)
     this.seen = { position: new V3(Infinity), target: new V3() };
     this.moves = createMoves(
@@ -58,7 +59,7 @@ class RoomControls extends THREE.EventDispatcher {
       { calm: () => matchMedia('(prefers-reduced-motion:reduce)').matches },
     );
     const on = (types, fn, options) => types.split(' ').forEach((type) => canvas.addEventListener(type, fn, options));
-    on('pointerdown', (e) => this.enabled && this.take(e));
+    on('pointerdown', (e) => this.take(e));
     on('pointermove', (e) => this.moves.move(e));
     on('pointerup pointercancel lostpointercapture', (e) => this.moves.up(e));
     on('contextmenu', (e) => e.preventDefault());
@@ -67,9 +68,11 @@ class RoomControls extends THREE.EventDispatcher {
       e.preventDefault();
       if (this.enabled) this.moves.gesture(e);
     });
+    this.update(); // look at the target from the start: the Garden measures its opening view through this camera
   }
   // A finger or the mouse is the view's from now on.
   take(e) {
+    if (!this.enabled) return;
     try {
       this.domElement.setPointerCapture(e.pointerId);
     } catch {}
@@ -113,14 +116,15 @@ class RoomControls extends THREE.EventDispatcher {
   _start(kind, x, y) {
     this.flight = this.glide = null;
     this.dispatchEvent({ type: 'start' });
-    this._pivot();
+    this._reach();
+    this.about = (kind === 'look' && this.subject?.(x, y)) || this.target.clone();
     this.last = { x, y };
     this.trail = [[performance.now(), this.target.clone()]];
     if (kind === 'hold') this._grip(x, y);
   }
-  // Turn and zoom about what is in the middle of the view. Sliding `target` along the line of sight
-  // changes nothing on the screen.
-  _pivot() {
+  // How far off is what we look at? Slide `target` along the line of sight to whatever is in the middle
+  // of the view. Nothing moves on the screen.
+  _reach() {
     const { position } = this.object,
       r = this.domElement.getBoundingClientRect(),
       x = r.left + r.width / 2,
@@ -186,13 +190,23 @@ class RoomControls extends THREE.EventDispatcher {
     this._ground();
     this.update();
   }
+  // The camera goes round `about` as one piece, so that point stays exactly where it is on the screen.
   _look(right, down) {
-    const { position } = this.object;
-    eyeV.copy(position).sub(this.target);
-    const d = eyeV.length(),
-      yaw = Math.atan2(eyeV.x, -eyeV.y) - right,
-      el = Math.asin(clamp(eyeV.z / d, -1, 1));
-    this._place(yaw, clamp(el + down, Math.min(this.facing ? LOWEST : LOW, el), HIGHEST), d);
+    const { position } = this.object,
+      { target, about } = this;
+    eyeV.copy(position).sub(target);
+    const el = Math.asin(clamp(eyeV.z / eyeV.length(), -1, 1)),
+      yaw = Math.atan2(eyeV.x, -eyeV.y);
+    let tilt = clamp(el + down, Math.min(this.facing ? LOWEST : LOW, el), HIGHEST) - el;
+    // Going round something far off to one side, the eye could dip under the floor before the view is flat.
+    const far = position.distanceTo(about);
+    if (far > 1e-6) {
+      const lowest = Math.asin(clamp((floor + 0.3 - about.z) / far, -1, 1)) - Math.asin(clamp((position.z - about.z) / far, -1, 1));
+      tilt = Math.max(tilt, Math.min(0, lowest));
+    }
+    dirV.set(Math.cos(yaw), Math.sin(yaw), 0); // the camera's right
+    for (const p of [position, target]) p.sub(about).applyAxisAngle(dirV, -tilt).applyAxisAngle(up, -right).add(about);
+    this._ground();
     this.update();
   }
   _place(yaw, el, d) {

@@ -19,12 +19,12 @@
 
 // Every speed is here. Change a number and it changes everywhere.
 export const SPEED = {
-  touch: 0.36, // degrees turned or tilted for each pixel two fingers move together
+  touch: 0.34, // degrees turned or tilted for each pixel two fingers move together
   swipe: 0.16, // the same for each pixel of a touchpad swipe; below 0 flips its direction
   drag: 0.3, // the same for each pixel of a right-button drag
-  pinch: 1, // touch: 1 keeps a thing exactly between the fingers; less is calmer
-  padPinch: 0.006, // touchpad: how much closer for each step a pinch reports
-  notch: 0.06, // mouse wheel: how much closer for each notch
+  pinch: 0.5, // touch: at 1 a thing grows exactly as the fingers spread; less is calmer (Will, Dec 24: zoom was too quick)
+  padPinch: 0.004, // touchpad: how much closer for each step a pinch reports
+  notch: 0.04, // mouse wheel: how much closer for each notch
 };
 // What one finger does, and what two fingers sliding together do: 'slide' or 'look'.
 export const HANDS = { one: 'slide', two: 'look' };
@@ -225,10 +225,9 @@ export function createMoves(on, { hands = HANDS, speed = SPEED, now = () => perf
       if (x || y) on.look(x * speed.touch * RAD, y * speed.touch * RAD);
       return;
     }
-    const grow = (log + more) * speed.pinch;
-    pair.grown ||= Math.abs((pair.grow += grow)) > 0.12;
+    pair.grown ||= Math.abs((pair.grow += log + more)) > 0.12;
     pair.turned ||= Math.abs((pair.turn += turn)) > 0.2;
-    on.hold(Math.exp(grow), turn, s.x, s.y);
+    on.hold(Math.exp((log + more) * speed.pinch), turn, s.x, s.y);
   }
 
   // ── Three fingers ── slide anything, wherever they are.
@@ -284,6 +283,7 @@ export function createMoves(on, { hands = HANDS, speed = SPEED, now = () => perf
     roll.size = size;
     if (size < was * 0.995) roll.fall = (roll.fall ?? 0) + 1;
     else if (size > was * 1.25 && size - was > 1) roll.fall = 0;
+    else if (size > was * 1.02) roll.fall = Math.max(0, (roll.fall ?? 0) - 2); // a finger moving slowly wavers; a fading swipe only fades
     return (1 - clamp(((roll.fall ?? 0) - 2) / 5, 0, 1)) * (size > 1 ? (45 * Math.tanh(size / 45)) / size : 1);
   }
 

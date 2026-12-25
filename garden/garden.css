@@ -27,8 +27,13 @@ body {
   color: #303034;
   user-select: none;
   -webkit-user-select: none;
-  /* Two fingers move the room from anywhere, so the browser must not zoom the page. Lists still scroll. */
+}
+/* Two fingers move the room from anywhere, so the browser must not scroll or zoom the page itself. Lists still
+   scroll. A sideways swipe turns the room and must not also go back a page. */
+html,
+body {
   touch-action: none;
+  overscroll-behavior: none;
 }
 /* The wordmark and tagline float over the room without catching gestures. */
 .garden-brand,
