@@ -19,7 +19,6 @@ await g.hold();
 await g.step(300);
 await g.ev((id) => place.enter(place.games.find((x) => x.id === id)), id);
 await quiet(100);
-await g.pg.click('[data-seats=two]');
 let s = await ready();
 await quiet(500);
 const cam = () => g.ev(() => [...place.camera.position.toArray(), ...place.controls.target.toArray()]);
@@ -99,20 +98,6 @@ while (games < 4 && Date.now() - T0 < 22000) {
 }
 s = await save();
 ok(`${games} whole games, wins ${s.wins.join(' and ')}`, over >= 2 && s.wins[0] + s.wins[1] >= over - 1, s.wins);
-// the owl
-await g.pg.click('[data-tool=four-in-a-row] #seats');
-await g.pg.click('[data-seats=owl]');
-let guard = 0;
-for (s = await ready(); s.phase !== 'over' && guard++ < 40; s = await ready()) {
-  if (s.now !== 0) { ok('it is the child\'s turn', false, s); break; }
-  const open = [3, 2, 4, 1, 5, 0, 6].filter((c) => s.cells[c + 35] === null);
-  await g.press(await at('col' + open[Math.floor(Math.random() * Math.min(4, open.length))]));
-  await quiet(200);
-}
-await quiet(1500);
-s = await save();
-ok('a whole game against the owl', s.phase === 'over' && agrees(s), s);
-ok('its level moved the right way', s.winner === null ? s.level === 1 : s.level === (s.winner ? 0 : 2), [s.winner, s.level]);
 ok('no errors', !g.errs.filter((e) => !/parallel_shader/.test(e)).length, g.errs);
 await g.close();
 process.exitCode = bad ? 1 : 0;

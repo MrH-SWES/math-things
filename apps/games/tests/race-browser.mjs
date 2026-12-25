@@ -96,8 +96,8 @@ if (S.touch) {
 const buttons = await g.ev(() => { place.invalidate(); __step(70); return [...document.querySelectorAll('#choices button')].map((b) => b.textContent); });
 ok('every move is a button for a screen reader', buttons.length === s.options.length && buttons.every((t) => /^1 (times|plus) \d: go to \d/.test(t)), buttons);
 
-// whole games by random taps with four, then against the owl
-for (const [seats, budget] of [['four', 20000], ['owl', 25000]]) {
+// whole games by random taps with four, then three
+for (const [seats, budget] of [['four', 20000], ['three', 20000]]) {
   await g.pg.click(`[data-tool=${id}] #seats`);
   await g.pg.click(`[data-seats=${seats}]`);
   let turns = 0;
@@ -112,7 +112,7 @@ for (const [seats, budget] of [['four', 20000], ['owl', 25000]]) {
     await g.press(await at('step' + to));
     await quiet(100);
     const m = await ready();
-    const fell = [to, to - 10, to - 20, 1].includes(m.at[who]); // the owl may have been and knocked them down
+    const fell = [to, to - 10, to - 20, 1].includes(m.at[who]); // somebody may have knocked them down since
     if (!fell && m.phase !== 'over' && m.now === who) { ok(`tap on ${to}`, false, m); break; }
   }
   await quiet(1500);

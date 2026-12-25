@@ -1,4 +1,4 @@
-// Five Dice: the rules, the scoring and the owl. No page and no pictures, so node can test all of it.
+// Five Dice: the rules and the scoring. No page and no pictures, so node can test all of it.
 //
 // On a turn you roll five dice, then roll any of them again up to twice. Then you fill one open place on your
 // card and score what the dice are worth there, even if that is nothing. A quick game is six turns, so you
@@ -134,54 +134,3 @@ export class Game {
     return all.flatMap((t, p) => (t === best ? [p] : []));
   }
 }
-
-// ── THE OWL ──
-// What a place is worth on an ordinary turn. A place is well spent when it earns more than this.
-const USUAL = { n1: 2, n2: 5, n3: 8, n4: 12, n5: 15, n6: 19, three: 21, four: 13, house: 22, run4: 29, run5: 32, five: 16, any: 22 };
-const KEY = (dice) => [...dice].sort().join('');
-const HANDS = []; // all 252 ways five dice can land, and every smaller handful that could be kept
-(function build(hand, from) {
-  HANDS.push(hand);
-  if (hand.length < 5) for (let v = from; v <= 6; v++) build([...hand, v], v);
-})([], 1);
-const FULL = HANDS.filter((h) => h.length === 5),
-  BY_SIZE = [5, 4, 3, 2, 1, 0].map((n) => HANDS.filter((h) => h.length === n));
-const parts = new Map(FULL.map((h) => [KEY(h), [...new Set([...Array(32).keys()].map((m) => KEY(h.filter((_, i) => m & (1 << i)))))]]));
-
-export function best(dice, card, long) {
-  const care = long ? 0.85 : 0.45; // six turns leave places to spare, so the owl can be freer with them
-  let pick = null,
-    most = -Infinity;
-  for (const p of open(card)) {
-    const v = score(dice, p) - care * USUAL[p];
-    if (v > most) (most = v), (pick = p);
-  }
-  return { place: pick, value: most };
-}
-// Which dice to keep, by weighing every way the rest could land. `slip` from 0 to 1 is how often the owl keeps
-// something else that looked fine, so a child can beat it.
-export function owlKeeps(game, slip = 0.22) {
-  const { dice, left, card, long, random } = game;
-  if (!left) return dice.map(() => true);
-  let value = new Map(FULL.map((h) => [KEY(h), best(h, card, long).value]));
-  let chance;
-  for (let r = 0; r < left; r++) {
-    chance = new Map(value);
-    for (const size of BY_SIZE.slice(1))
-      for (const h of size) {
-        let sum = 0;
-        for (let v = 1; v <= 6; v++) sum += chance.get(KEY([...h, v]));
-        chance.set(KEY(h), sum / 6);
-      }
-    if (r < left - 1) value = new Map(FULL.map((h) => [KEY(h), Math.max(...parts.get(KEY(h)).map((k) => chance.get(k)))]));
-  }
-  const ways = parts.get(KEY(dice)).sort((a, b) => chance.get(b) - chance.get(a));
-  const want = [...(random() < slip ? ways[1 + Math.floor(random() * Math.min(3, ways.length - 1))] : ways[0])].map(Number);
-  return dice.map((d) => {
-    const i = want.indexOf(d);
-    if (i < 0) return false;
-    want.splice(i, 1);
-    return true;
-  });
-}
-export const owlPlace = (game) => best(game.dice, game.card, game.long).place;

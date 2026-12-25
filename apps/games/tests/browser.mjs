@@ -1,5 +1,5 @@
 // Whole games by real taps on a held clock: every tap lands on what it aims at, and what is drawn agrees with the rules.
-//   node apps/games/tests/browser.mjs [phone|side|tablet|laptop|board] [alone|owl|two|three|four] [long]
+//   node apps/games/tests/browser.mjs [phone|side|tablet|laptop|board] [alone|two|three|four|five|six] [long]
 import { open, SIZES } from './stage.mjs';
 const [,, size = 'laptop', seats = 'two', long = ''] = process.argv;
 const g = await open({ ...SIZES[size], dpr: 1 });
@@ -15,7 +15,7 @@ const T0 = Date.now();
 for (;;) {
   s = await g.save(id);
   if (s.phase === 'over' || Date.now() - T0 > 80000) break;
-  if (s.phase === 'owl' || s.phase === 'busy') { await quiet(4); continue; }
+  if (s.phase === 'busy') { await quiet(4); continue; }
   if (s.phase === 'roll') { await g.press(await g.at(id, 'button')); taps++; await quiet(2); const n = await g.save(id); if (n.left !== 2) fail('the button did not roll', n); continue; }
   // play
   if (String(s.dice) !== String(s.rules) || String(s.dice) !== String(s.shown)) fail('dice disagree', s);

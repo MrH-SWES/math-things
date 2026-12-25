@@ -1,12 +1,12 @@
-// Four in a Row, standing in the Garden's room. The rules and the owl are in four-rules.js; this file is what
-// you see and touch. Local to ctx.group: x across, y away from you, z up, one unit = 10 cm.
+// Four in a Row, standing in the Garden's room. The rules are in four-rules.js; this file is what you see and
+// touch. Local to ctx.group: x across, y away from you, z up, one unit = 10 cm.
 //
 // A white rack you can see through, on a console with every disc still to come lying in it like a roll of coins.
 // Whoever's turn it is, their next disc floats over the rack. Tap a column and it drops there, or put a finger on
 // the rack, slide until the disc is where you want it, and let go. A ring shows the hole it will land in.
 import * as THREE from 'three';
 import { aluminium, box, buzz, gestures, mesh, phys, pointer, porcelain, V3 } from '../../garden/kit.js';
-import { COLS, Four, LEVELS, ROWS, START, cell, owlColumn } from './four-rules.js';
+import { COLS, Four, ROWS, cell } from './four-rules.js';
 import { INK, clock, confetti, easeInOut, easeOut, picture, print, pushButton, write } from './parts.js';
 import { drawBadge, party } from './players.js';
 import { sfx } from './sound.js';
@@ -54,24 +54,7 @@ function discGeometry() {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return g;
 }
-function discMaterial(who) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = who.color;
-  g.fillRect(0, 0, 256, 256);
-  g.fillStyle = who.deep;
-  g.globalAlpha = 0.28;
-  g.beginPath();
-  g.arc(128, 128, 97, 0, 7);
-  g.fill();
-  g.globalAlpha = 1;
-  drawBadge(g, who, 128, 128, 172, { plain: true });
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  return new THREE.MeshPhysicalMaterial({ map, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.22 });
-}
+const discMaterial = (who) => phys(who.color, { roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.1, emissive: who.color, emissiveIntensity: 0.16 });
 
 export function mount(ctx) {
   const { group, on } = ctx;
@@ -89,9 +72,8 @@ export function mount(ctx) {
   let people = party('two'),
     game = null,
     first = 0,
-    level = START,
     wins = [0, 0],
-    phase = 'wait'; // wait: nobody has sat down · play · drop · owl · over · clear
+    phase = 'wait'; // wait: nobody has sat down · play · drop · over · clear
   const time = clock();
   const china = porcelain(),
     metal = aluminium();
@@ -183,11 +165,11 @@ export function mount(ctx) {
       const n = wins[i],
         room = w - b - 0.4,
         from = -s * (w / 2 - 0.3);
-      if (n > 5) return write(g, n, from + (s * room) / 2 - s * 0.1, 0, h * 0.74, '#fff');
+      if (n > 5) return write(g, n, from + (s * room) / 2 - s * 0.1, 0, h * 0.74, who.ink);
       for (let k = 0; k < 5; k++) {
         g.beginPath();
         g.arc(from + s * k * 0.36, 0, 0.13, 0, 7);
-        g.fillStyle = k < n ? '#fff' : who.deep;
+        g.fillStyle = k < n ? who.ink : who.deep;
         g.globalAlpha = k < n ? 1 : 0.38;
         g.fill();
       }
@@ -274,9 +256,9 @@ export function mount(ctx) {
       col = 3;
     d.used = true;
     up = { d, col, x: colX(col), risen: false, shown: false };
-    phase = who.owl ? 'owl' : 'play';
+    phase = 'play';
     refresh();
-    ctx.say(`${who.name}${who.owl ? "'s turn." : ', your turn.'}`);
+    ctx.say(`${who.name}, your turn.`);
     // out of the roll, over the top of the rack, turning to show its face
     const from = d.m.position.clone(),
       a0 = d.m.rotation.z,
@@ -296,7 +278,6 @@ export function mount(ctx) {
       },
       { calm: calm() },
     );
-    if (who.owl) time.after(calm() ? 500 : 820, owlLooks);
   }
   function aimAt(col) {
     if (!up || col === up.col) return;
@@ -307,7 +288,7 @@ export function mount(ctx) {
     ctx.requestRender();
   }
   function letGo(col) {
-    if (phase !== 'play' && phase !== 'owl') return;
+    if (phase !== 'play') return;
     const mine = up;
     if (!mine) return;
     if (game.height(col) >= ROWS) {
@@ -317,11 +298,10 @@ export function mount(ctx) {
       return;
     }
     aimAt(col);
-    const owl = phase === 'owl';
     phase = 'drop';
     refresh();
     // a quick tap may come while the disc is still on its way up
-    const go = () => slide(mine, () => fall(mine.d, col, owl));
+    const go = () => slide(mine, () => fall(mine.d, col));
     if (mine.risen) go();
     else mine.then = go;
   }
@@ -391,9 +371,8 @@ export function mount(ctx) {
     }
     const who = people[w];
     wins[w]++;
-    if (people.some((p) => p.owl)) level = Math.max(0, Math.min(LEVELS.length - 1, level + (who.owl ? -1 : 1)));
     plaques[w].crown = true;
-    ctx.say(`${who.name} ${who.owl ? 'has' : 'made'} four in a row.`);
+    ctx.say(`${who.name} made four in a row.`);
     // the four step out one after another, each with its ring lit
     game.four.forEach((at, n) => {
       time.after(calm() ? 0 : 140 + n * 170, () => {
@@ -414,8 +393,8 @@ export function mount(ctx) {
     });
     time.after(calm() ? 0 : 200 + game.four.length * 170, () => {
       drawPlaque(w);
-      who.owl ? sfx.keep() : sfx.win();
-      if (!who.owl && !calm()) cheer.burst(performance.now());
+      sfx.win();
+      if (!calm()) cheer.burst(performance.now());
       refresh();
     });
     plaques.forEach((p, i) => (p.aim = i === w ? 0.16 : -0.05));
@@ -458,19 +437,6 @@ export function mount(ctx) {
     });
   }
 
-  // ── THE OWL ── it slides along, looks, and drops
-  function owlLooks() {
-    if (phase !== 'owl') return;
-    const col = owlColumn(game, level),
-      over = game.open.filter((c) => c !== col && Math.abs(c - col) < 3),
-      glance = over.length && Math.random() < 0.55 ? over[Math.floor(Math.random() * over.length)] : col;
-    aimAt(glance);
-    time.after(calm() ? 0 : 380, () => {
-      aimAt(col);
-      time.after(calm() ? 200 : 380, () => letGo(col));
-    });
-  }
-
   // ── HANDS ──
   const ptr = pointer(ctx);
   const things = () => [rack, again, ...discs.map((d) => d.m), desk];
@@ -481,7 +447,7 @@ export function mount(ctx) {
   function grabAt(px, py) {
     const o = ptr.pick(px, py, [again]);
     if (o) return again.ready ? { again: true } : null;
-    if (phase !== 'play' && phase !== 'drop' && phase !== 'owl') return null;
+    if (phase !== 'play' && phase !== 'drop') return null;
     const p = onRack(px, py);
     if (!nearRack(p)) return null;
     // the console may be in the way
@@ -581,7 +547,7 @@ export function mount(ctx) {
     seat(list) {
       const same = list.map((p) => p.name).join() === people.map((p) => p.name).join() && game;
       people = list;
-      if (!same) (wins = [0, 0]), (level = START), (first = 0);
+      if (!same) (wins = [0, 0]), (first = 0);
       buildDiscs();
       plaques.forEach((p, i) => ((p.crown = false), drawPlaque(i)));
       newGame();
@@ -629,7 +595,7 @@ export function mount(ctx) {
       mark();
       ctx.requestRender();
     },
-    save: () => ({ phase, players: people.map((p) => p.name), now: game?.now, cells: game && [...game.cells], moves: game?.moves.length, winner: game?.winner, four: game?.four, wins: [...wins], level, up: up && { col: up.col, x: up.d.m.position.x, risen: up.risen, who: up.d.i }, crown: plaques.map((p) => p.crown), seen: discs.filter((d) => d.at !== null && d.m.visible).map((d) => [d.at, d.i, +d.m.position.x.toFixed(2), +d.m.position.z.toFixed(2)]), rolls: [0, 1].map((i) => discs.filter((d) => d.i === i && !d.used).length) }),
+    save: () => ({ phase, players: people.map((p) => p.name), now: game?.now, cells: game && [...game.cells], moves: game?.moves.length, winner: game?.winner, four: game?.four, wins: [...wins], up: up && { col: up.col, x: up.d.m.position.x, risen: up.risen, who: up.d.i }, crown: plaques.map((p) => p.crown), seen: discs.filter((d) => d.at !== null && d.m.visible).map((d) => [d.at, d.i, +d.m.position.x.toFixed(2), +d.m.position.z.toFixed(2)]), rolls: [0, 1].map((i) => discs.filter((d) => d.i === i && !d.used).length) }),
     targets() {
       group.updateMatrixWorld(true);
       const o = { button: group.worldToLocal(again.localToWorld(new V3(0, 0, 0.2))), desk: new V3(2.3, FACE.y0 + 0.2, 0.5) };

@@ -1,5 +1,5 @@
-// Prime Race, standing in the Garden's room. The rules and the owl are in race-rules.js; this file is what you see
-// and touch. Local to ctx.group: x across, y away from you, z up, one unit = 10 cm.
+// Prime Race, standing in the Garden's room. The rules are in race-rules.js; this file is what you see and touch.
+// Local to ctx.group: x across, y away from you, z up, one unit = 10 cm.
 //
 // Sixty steps up a flight of stairs, ten to a stair, so ten more is always straight up. Primes are lit like embers
 // and everything else is steel. Roll, and every step one of your dice could take you to rises with a little sign on
@@ -7,7 +7,7 @@
 // adding is counted step by step, multiplying goes up in equal leaps.
 import * as THREE from 'three';
 import { aluminium, box, buzz, gestures, mesh, phys, pointer, porcelain, V3 } from '../../garden/kit.js';
-import { GOAL, LEVEL, LEVELS, Race, START, isPrime, owlMove } from './race-rules.js';
+import { GOAL, Race, START, isPrime } from './race-rules.js';
 import { diceTray } from './dice-tray.js';
 import { INK, clamp01, clock, confetti, easeInOut, easeOut, picture, print, pushButton, roundRect, write } from './parts.js';
 import { drawBadge, party } from './players.js';
@@ -43,15 +43,15 @@ export function mount(ctx) {
 .strip button { height: 44px; min-width: 44px; border-radius: 12px; }
 .strip #again svg { width: 26px; height: 26px; }
 .seats { display: flex; gap: 2px; padding: 0 6px; }
-.strip .seats .badge { width: 34px; height: 34px; fill: initial; stroke: initial; }`,
+.strip .seats .badge { width: 34px; height: 34px; fill: initial; stroke: initial; }
+.strip .seats .badge:nth-child(n + 5), .strip .seats .badge:nth-last-child(n + 5) ~ .badge { margin-left: -18px; }`,
   );
   const $ = (id) => ui.getElementById(id);
   let people = party('two'),
     race = null,
     first = 0,
-    level = LEVEL,
     wins = [0, 0],
-    phase = 'wait'; // wait · roll · move · owl · busy · over
+    phase = 'wait'; // wait · roll · move · busy · over
   const time = clock(),
     china = porcelain(),
     metal = aluminium();
@@ -231,11 +231,11 @@ export function mount(ctx) {
         b = small ? h * 0.72 : h * 0.9;
       drawBadge(g, who, -w / 2 + b / 2 + 0.06, p.crown ? h * 0.1 : 0, b * (p.crown ? 0.84 : 1), { crown: p.crown });
       const n = wins[i];
-      if (small || n > 4) return n && write(g, n, (-w / 2 + b + 0.1 + w / 2) / 2, 0, h * (small ? 0.62 : 0.7), '#fff', { most: 0.6 });
+      if (small || n > 4) return n && write(g, n, (-w / 2 + b + 0.1 + w / 2) / 2, 0, h * (small ? 0.62 : 0.7), who.ink, { most: 0.6 });
       for (let k = 0; k < 4; k++) {
         g.beginPath();
         g.arc(-w / 2 + b + 0.36 + k * 0.4, 0, 0.13, 0, 7);
-        g.fillStyle = k < n ? '#fff' : who.deep;
+        g.fillStyle = k < n ? who.ink : who.deep;
         g.globalAlpha = k < n ? 1 : 0.38;
         g.fill();
       }
@@ -388,16 +388,15 @@ export function mount(ctx) {
   }
   function beginTurn(again = false) {
     const who = people[race.now];
-    phase = who.owl ? 'owl' : 'roll';
+    phase = 'roll';
     tray.ready();
     say(race.at[race.now], who.deep);
     refresh();
-    ctx.say(`${who.name}${again ? ' lit up a prime and rolls again.' : who.owl ? "'s turn." : `, your turn. You're on ${race.at[race.now]}.`}`);
-    if (who.owl) time.after(calm() ? 500 : 750, () => (press(), rollNow()));
+    ctx.say(`${who.name}${again ? ' lit up a prime and rolls again.' : `, your turn. You're on ${race.at[race.now]}.`}`);
   }
   function rollNow(flick = null) {
-    if (phase !== 'roll' && phase !== 'owl') return;
-    if (phase === 'roll') phase = 'busy';
+    if (phase !== 'roll') return;
+    phase = 'busy';
     buzz(8);
     refresh();
     tray.roll(flick);
@@ -407,21 +406,13 @@ export function mount(ctx) {
     buzz(5);
     if (forced) (values = forced), (forced = null);
     race.set(...values);
-    const who = people[race.now];
-    phase = who.owl ? 'owl' : 'move';
     ctx.say(`${values.join(' and ')}.`);
     choose();
   }
   function choose() {
-    const who = people[race.now];
+    phase = 'move';
     offer(race.options());
     refresh();
-    if (!who.owl) return;
-    time.after(calm() ? 400 : 700, () => {
-      const to = owlMove(race, level);
-      point(to);
-      time.after(calm() ? 200 : 480, () => go(to));
-    });
   }
   function point(to) {
     hot = to;
@@ -438,8 +429,7 @@ export function mount(ctx) {
   function go(to) {
     const did = race.move(to);
     if (!did) return;
-    const owl = phase === 'owl',
-      who = people[did.who],
+    const who = people[did.who],
       r = runners[did.who];
     phase = 'busy';
     hot = null;
@@ -488,7 +478,7 @@ export function mount(ctx) {
       let wait = calm() ? 250 : 130;
       for (const b of did.bumped) tumble(b), (wait = calm() ? 400 : 760);
       if (did.won) return time.after(150, finish);
-      if (!did.done) return time.after(wait, () => ((phase = owl ? 'owl' : 'move'), choose()));
+      if (!did.done) return time.after(wait, choose);
       if (did.again) return time.after(wait, () => takeLight(did.to));
       time.after(wait + (calm() ? 500 : 620), () => beginTurn());
     }
@@ -540,7 +530,6 @@ export function mount(ctx) {
     const w = race.winner,
       who = people[w];
     wins[w]++;
-    if (people.some((p) => p.owl)) level = Math.max(0, Math.min(LEVELS.length - 1, level + (who.owl ? -1 : 1)));
     plaques[w].crown = true;
     drawPlaque(w);
     refresh();
@@ -550,7 +539,6 @@ export function mount(ctx) {
     const r = runners[w],
       z = r.g.position.z;
     time.run(900, (k) => (r.g.position.z = z + Math.abs(Math.sin(Math.PI * 3 * k)) * 0.7 * (1 - k * 0.6)), () => (r.g.position.z = z), { calm: calm() });
-    if (who.owl) return;
     time.after(300, sfx.win);
     if (!calm()) cheer.burst(performance.now());
   }
@@ -648,7 +636,7 @@ export function mount(ctx) {
     seat(list) {
       const same = race && list.map((p) => p.name).join() === people.map((p) => p.name).join();
       people = list;
-      if (!same) (wins = list.map(() => 0)), (level = LEVEL), (first = 0);
+      if (!same) (wins = list.map(() => 0)), (first = 0);
       buildPlaques();
       buildRunners();
       newGame();
@@ -690,7 +678,7 @@ export function mount(ctx) {
       return [...options].sort((a, b) => a.to - b.to).map((o) => ({ id: 'to' + o.to, label: `${race.at[race.now]} ${spoken[o.op]} ${o.die}: go to ${o.to}${race.lit.has(o.to) ? ', a prime, lit' : isPrime(o.to) ? ', a prime' : ''}`, act: () => go(o.to) }));
     },
     point: (id) => phase === 'move' && point(id?.startsWith('to') ? +id.slice(2) : null),
-    save: () => ({ phase, players: people.map((p) => p.name), now: race?.now, at: race && [...race.at], dice: race?.dice && [...race.dice], shown: tray.dice.map((_, i) => tray.valueOf(i)), options: options.map((o) => o.to), signs: signs.filter((s) => s.o && s.g.visible).map((s) => s.o.op + s.o.die), stand: runners.map((r) => ({ n: r.n, moving: !!r.moving, x: +r.g.position.x.toFixed(2), y: +r.g.position.y.toFixed(2), z: +r.g.position.z.toFixed(2) })), lit: race && race.lit.size, winner: race?.winner, wins: [...wins], level, rolls: race && [...race.rolls], crown: plaques.map((p) => p.crown) }),
+    save: () => ({ phase, players: people.map((p) => p.name), now: race?.now, at: race && [...race.at], dice: race?.dice && [...race.dice], shown: tray.dice.map((_, i) => tray.valueOf(i)), options: options.map((o) => o.to), signs: signs.filter((s) => s.o && s.g.visible).map((s) => s.o.op + s.o.die), stand: runners.map((r) => ({ n: r.n, moving: !!r.moving, x: +r.g.position.x.toFixed(2), y: +r.g.position.y.toFixed(2), z: +r.g.position.z.toFixed(2) })), lit: race && race.lit.size, winner: race?.winner, wins: [...wins], rolls: race && [...race.rolls], crown: plaques.map((p) => p.crown) }),
     targets() {
       group.updateMatrixWorld(true);
       const o = { button: new V3(BUTTON.x, BUTTON.y, DESK + 0.2), felt: new V3(WALLS.x0 + 0.5, WALLS.y1 - 0.3, DESK), sum: sum.position.clone() };

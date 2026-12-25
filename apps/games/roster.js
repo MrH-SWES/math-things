@@ -6,8 +6,8 @@
 //                { id: 'chess', name: 'Chess', door: '../chess/', load: () => import('./chess-door.js') }
 //              where chess-door.js mounts the board as it looks from across the room, with bounds() and nothing else.
 export const roster = [
-  { id: 'five-dice', name: 'Five Dice', load: () => import('./five-dice.js'), seats: ['alone', 'two', 'owl', 'three', 'four'] },
-  { id: 'four-in-a-row', name: 'Four in a Row', load: () => import('./four-in-a-row.js'), seats: ['two', 'owl'] },
-  { id: 'prime-race', name: 'Prime Race', load: () => import('./prime-race.js'), seats: ['two', 'owl', 'three', 'four', 'alone'] },
+  { id: 'five-dice', name: 'Five Dice', load: () => import('./five-dice.js'), seats: ['alone', 'two', 'three', 'four', 'five', 'six'] },
+  { id: 'four-in-a-row', name: 'Four in a Row', load: () => import('./four-in-a-row.js'), seats: ['two'] },
+  { id: 'prime-race', name: 'Prime Race', load: () => import('./prime-race.js'), seats: ['alone', 'two', 'three', 'four'] },
   { id: 'puzzle-cube', name: 'Puzzle Cube', load: () => import('../../garden/tools/puzzle-cube.js') },
 ];

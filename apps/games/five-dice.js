@@ -1,4 +1,4 @@
-// Five Dice, standing in the Garden's room. The rules and the owl are in five-dice-rules.js, the tumbling in
+// Five Dice, standing in the Garden's room. The rules are in five-dice-rules.js, the tumbling in
 // dice-physics.js; this file is what you see and touch. Local to ctx.group: x across, y away from you, z up,
 // one unit = 10 cm, so a die is a chunky 9.5 cm.
 //
@@ -8,7 +8,7 @@
 // there: tap one to take it. Nothing is explained, because what you can do is always what is lit, raised or loose.
 import * as THREE from 'three';
 import { aluminium, box, buzz, gestures, mesh, phys, pointer, porcelain, V3 } from '../../garden/kit.js';
-import { BONUS, FIXED, Game, NAMES, NUMBERS, PLACES, SETS, counted, open, owlKeeps, owlPlace, upper } from './five-dice-rules.js';
+import { BONUS, FIXED, Game, NAMES, NUMBERS, PLACES, SETS, counted, open, upper } from './five-dice-rules.js';
 import { fairStart, faceUp, flatten, poseAt, throwDice, SQUARE } from './dice-physics.js';
 import { DIE_RED, FACES, INK, PALE, clamp01, clock, confetti, dieGeometry, dieMaterial, drawDie, easeInOut, easeOut, picture, print, pushButton, roundRect, write } from './parts.js';
 import { drawBadge, party } from './players.js';
@@ -42,6 +42,7 @@ export function mount(ctx) {
 .strip #again svg, .strip #long svg { width: 26px; height: 26px; }
 .seats { display: flex; gap: 2px; padding: 0 6px; }
 .strip .seats .badge { width: 34px; height: 34px; fill: initial; stroke: initial; }
+.strip .seats .badge:nth-child(n + 5), .strip .seats .badge:nth-last-child(n + 5) ~ .badge { margin-left: -18px; }
 #long { display: flex; align-items: center; gap: 5px; padding: 0 9px; }
 #long b { font-size: 17px; font-weight: 800; min-width: 1.2em; text-align: center; }`,
   );
@@ -52,7 +53,7 @@ export function mount(ctx) {
     long = false,
     first = 0,
     whose = 0, // the player whose card is showing
-    phase = 'wait'; // wait: nobody has sat down · roll · play · owl · busy · over
+    phase = 'wait'; // wait: nobody has sat down · roll · play · busy · over
   const time = clock();
 
   // ── THE TRAY ──
@@ -184,11 +185,16 @@ export function mount(ctx) {
   function drawPlaque(i) {
     const p = plaques[i];
     p.face.redraw((g, w, h) => {
+      if (w < 1.3) {
+        // five or six side by side: the shape on top and the number under it
+        drawBadge(g, people[i], 0, p.crown ? -h * 0.2 : -h * 0.27, h * 0.42, { crown: p.crown });
+        return write(g, p.shown, 0, h * 0.2, h * 0.52, people[i].ink, { most: w - 0.12 });
+      }
       const small = w < 1.9,
         b = small ? h * 0.62 : h * 0.84;
       drawBadge(g, people[i], -w / 2 + b / 2 + 0.05, p.crown ? h * 0.1 : 0, b * (p.crown ? 0.84 : 1), { crown: p.crown });
       const left = -w / 2 + b + 0.1;
-      write(g, p.shown, (left + w / 2 - 0.05) / 2, 0, h * 0.72, '#fff', { most: w / 2 - left - 0.12 });
+      write(g, p.shown, (left + w / 2 - 0.05) / 2, 0, h * 0.72, people[i].ink, { most: w / 2 - left - 0.12 });
     });
   }
   // the turns still to come: beads on a rail, one slid across for each round played
@@ -241,11 +247,12 @@ export function mount(ctx) {
   card.add(sums);
 
   // The picture of a place: what the dice have to look like.
-  function drawSign(g, place, x, s, gone) {
-    const a = gone ? '#fff' : SLOT_COLORS[0],
-      b = gone ? '#ffffff90' : SLOT_COLORS[1],
-      none = { fill: null, line: gone ? '#ffffff80' : PALE },
-      dot = gone ? '#00000055' : '#fff';
+  // `gone` is the ink to draw it in once the place is taken.
+  function drawSign(g, place, x, s, gone = '') {
+    const a = gone || SLOT_COLORS[0],
+      b = gone ? gone + '90' : SLOT_COLORS[1],
+      none = { fill: null, line: gone ? gone + '80' : PALE },
+      dot = gone ? (gone === '#ffffff' ? '#00000055' : '#ffffffb0') : '#fff';
     if (place[0] === 'n' && place.length === 2) return drawDie(g, x + s * 0.62, 0, s * 1.24, +place[1], { fill: a, dot });
     const step = s * 1.12,
       at = (i, y = 0) => [x + s / 2 + i * step, y];
@@ -269,6 +276,7 @@ export function mount(ctx) {
     if (place === 'bonus') {
       const sum = game ? upper(c) : 0,
         won = long && sum >= BONUS.from;
+      ink = people[now].ink;
       key = `bonus ${sum} ${now} ${long}`;
       mat = won ? fullMat(people[now].color) : tileMat;
       up = won ? SUNK : 0;
@@ -282,22 +290,22 @@ export function mount(ctx) {
         const x = -w / 2 + 0.14,
           len = w * 0.56;
         roundRect(g, x, -0.13, len, 0.26, 0.13);
-        g.fillStyle = won ? '#ffffff55' : '#dcd9d2';
+        g.fillStyle = won ? ink + '55' : '#dcd9d2';
         g.fill();
         if (sum) {
           roundRect(g, x, -0.13, Math.max(0.26, len * clamp01(sum / BONUS.from)), 0.26, 0.13);
-          g.fillStyle = won ? '#fff' : SLOT_COLORS[0];
+          g.fillStyle = won ? ink : SLOT_COLORS[0];
           g.fill();
         }
-        write(g, `${sum}/${BONUS.from}`, x + len / 2, 0, 0.2, won ? people[now].deep : sum > BONUS.from * 0.45 ? '#fff' : INK);
-        write(g, '+' + BONUS.points, w / 2 - 0.5, 0, 0.42, won ? '#fff' : PALE, { most: 0.9 });
+        write(g, `${sum}/${BONUS.from}`, x + len / 2, 0, 0.2, won ? people[now].color : sum > BONUS.from * 0.45 ? '#fff' : INK);
+        write(g, '+' + BONUS.points, w / 2 - 0.5, 0, 0.42, won ? ink : PALE, { most: 0.9 });
       });
       return;
     }
     const got = c[place],
-      worth = (phase === 'play' || phase === 'owl') && now === game.now ? game.worth(place) : null,
+      worth = phase === 'play' && now === game.now ? game.worth(place) : null,
       gone = got !== null;
-    if (gone) [ink, value, mat, up] = ['#fff', got, got ? fullMat(people[now].color) : goneMat, SUNK];
+    if (gone) [ink, value, mat, up] = [people[now].ink, got, got ? fullMat(people[now].color) : goneMat, SUNK];
     else if (worth !== null) [ink, value, mat, up] = [worth ? INK : PALE, worth, tileMat, worth ? UP : 0];
     else [ink, value, mat, up] = ['#d3d0c9', FIXED[place] ?? '', tileMat, 0];
     if (gone && !got) ink = '#a9a59c';
@@ -309,7 +317,7 @@ export function mount(ctx) {
     t.face.redraw((g, w, h) => {
       const zero = gone && !got;
       if (zero) g.globalAlpha = 0.35;
-      drawSign(g, place, -w / 2 + 0.13, 0.36, gone && !zero);
+      drawSign(g, place, -w / 2 + 0.13, 0.36, gone && !zero ? ink : '');
       g.globalAlpha = 1;
       write(g, value, w / 2 - 0.5, 0, h * 0.7, ink, { most: 0.9 });
     });
@@ -422,10 +430,9 @@ export function mount(ctx) {
     });
     const ready = () => {
       const who = people[game.now];
-      phase = who.owl ? 'owl' : 'roll';
+      phase = 'roll';
       refresh();
-      ctx.say(`${who.name}${who.owl ? "'s turn." : ', your turn.'}`);
-      if (who.owl) time.after(650, owlRolls);
+      ctx.say(`${who.name}, your turn.`);
     };
     if (fresh) (phase = 'roll'), tiles.forEach((t) => (t.drawn = '')), refresh(), ready();
     else flipCard(game.now, ready), refreshHeads();
@@ -494,7 +501,7 @@ export function mount(ctx) {
   // Scoop them up, then let them go across the tray. `flick` is how fast a finger was moving, in units a second.
   function rollNow(flick = null) {
     if (!game.canRoll) return refused(button.cap);
-    phase = phase === 'owl' ? 'owl' : 'busy';
+    phase = 'busy';
     whose = game.now;
     const go = free();
     game.roll();
@@ -578,11 +585,9 @@ export function mount(ctx) {
       d.m.quaternion.copy(d.turn);
     }
     buzz(5);
-    const who = people[game.now];
-    phase = who.owl ? 'owl' : 'play';
+    phase = 'play';
     refresh();
     ctx.say(`${game.dice.join(', ')}. ${game.left ? game.left + (game.left === 1 ? ' roll' : ' rolls') + ' left.' : 'No rolls left.'}`);
-    if (who.owl) time.after(750, owlThinks);
   }
   // Take a place: the dice that earn it hop one after another while the sum is written, then the next turn.
   function take(place) {
@@ -605,9 +610,9 @@ export function mount(ctx) {
     t.body.material = points ? fullMat(people[by].color) : goneMat;
     t.face.redraw((g, w, h) => {
       if (!points) g.globalAlpha = 0.35;
-      drawSign(g, place, -w / 2 + 0.13, 0.36, !!points);
+      drawSign(g, place, -w / 2 + 0.13, 0.36, points ? people[by].ink : '');
       g.globalAlpha = 1;
-      write(g, points, w / 2 - 0.5, 0, h * 0.7, points ? '#fff' : '#a9a59c', { most: 0.9 });
+      write(g, points, w / 2 - 0.5, 0, h * 0.7, points ? people[by].ink : '#a9a59c', { most: 0.9 });
     });
     drawButton();
     lightsOn();
@@ -643,7 +648,7 @@ export function mount(ctx) {
     if (t.place === 'bonus') return;
     t.drawn = '';
     t.face.redraw((g, w, h) => {
-      drawSign(g, t.place, -w / 2 + 0.13, 0.36, false);
+      drawSign(g, t.place, -w / 2 + 0.13, 0.36);
       write(g, FIXED[t.place] ?? '', w / 2 - 0.5, 0, h * 0.7, '#d3d0c9', { most: 0.9 });
     });
   }
@@ -658,35 +663,12 @@ export function mount(ctx) {
     plaques.forEach((p, i) => (p.aim = win.includes(i) ? UP + 0.08 : SUNK));
     const all = people.map((_, i) => game.total(i));
     sumLine(people.length > 1 ? [...all].sort((a, b) => b - a).filter((v, i, l) => i < 1 || v !== l[i - 1]).join(' > ') : String(all[0]));
-    if (!(win.length === 1 && people[win[0]].owl)) {
-      sfx.win();
-      if (!calm()) cheer.burst(performance.now());
-    } else sfx.keep();
+    sfx.win();
+    if (!calm()) cheer.burst(performance.now());
     if (whose !== win[0]) flipCard(win[0], () => {}); // the winning card, for everyone to see
     ctx.say(`${win.map((i) => people[i].name).join(' and ')} ${people.length === 1 ? 'finished with' : win.length > 1 ? 'tied with' : 'won with'} ${all[win[0]]}.`);
     ctx.requestRender();
   }
-  // ── THE OWL ── it does what a child does, at a pace a child can follow
-  function owlRolls() {
-    press();
-    rollNow();
-  }
-  function owlThinks() {
-    if (!game.left) return owlTakes();
-    const want = owlKeeps(game);
-    if (want.every(Boolean)) return owlTakes();
-    let wait = 0;
-    want.forEach((k, i) => {
-      if (k !== dice[i].well >= 0) time.after((wait += 330), () => toggle(i));
-    });
-    time.after(wait + 620, owlRolls);
-  }
-  function owlTakes() {
-    const place = owlPlace(game);
-    tiles.get(place).aim = UP * 2.4;
-    time.after(620, () => take(place));
-  }
-
   // ── HANDS ──
   function press() {
     sfx.press();
@@ -700,7 +682,6 @@ export function mount(ctx) {
     press();
     if (phase === 'over') return newGame();
     if (phase === 'roll' || phase === 'play') rollNow();
-    else if (phase !== 'owl') return;
   }
   const ptr = pointer(ctx);
   const things = () => [button, felt, ...dice.map((d) => d.m), ...[...tiles.values()].map((t) => t.g), ...plaques.map((p) => p.g), ...wells];

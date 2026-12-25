@@ -1,4 +1,4 @@
-// Five Dice with no browser: scoring, whole games, the owl, and the tumbling dice.
+// Five Dice with no browser: scoring, whole games, and the tumbling dice.
 //   node apps/games/tests/five-dice.test.mjs
 import { assert, check, done, seeded } from './kit.mjs';
 const R = await import('../five-dice-rules.js');
@@ -60,34 +60,6 @@ await check('three rolls at most; kept dice stay as they are', () => {
   for (let i = 0; i < 5; i++) h.keep(i);
   assert.equal(h.canRoll, false, 'nothing left to roll');
 });
-const owlGame = (long, seed, slip) => {
-  const g = new R.Game({ players: 1, long, random: seeded(seed) });
-  while (!g.over) {
-    g.roll();
-    while (g.left) {
-      const keep = R.owlKeeps(g, slip);
-      if (keep.every(Boolean)) break;
-      g.kept = keep;
-      g.roll();
-    }
-    g.put(R.owlPlace(g));
-  }
-  return g.total(0);
-};
-await check('the owl plays sensibly, and quickly', () => {
-  const t0 = performance.now();
-  const avg = (long, slip, n = 120) => [...Array(n).keys()].reduce((a, i) => a + owlGame(long, i + 1, slip), 0) / n;
-  const [quick, sharp, long] = [avg(false, 0.22), avg(false, 0), avg(true, 0)];
-  assert.ok(long > 195, 'long ' + long);
-  assert.ok(sharp >= quick);
-  const g = new R.Game({ random: seeded(2) });
-  g.roll();
-  const t1 = performance.now();
-  R.owlKeeps(g);
-  const one = performance.now() - t1;
-  return `quick game ${quick.toFixed(0)} (${sharp.toFixed(0)} without slips), long ${long.toFixed(0)}, one choice ${one.toFixed(1)} ms`;
-});
-
 const size = 0.95,
   walls = { x0: -3.2, x1: 3.2, y0: -2.2, y1: 2.2 };
 function throwOne(rand, n = 5) {

@@ -1,4 +1,4 @@
-// Prime Race: sixty steps, two dice, and the owl. No drawing here.
+// Prime Race: sixty steps and two dice. No drawing here.
 //
 // Everybody starts on 1. Roll two dice and use them one at a time, whichever first: add it to the step you're on,
 // take it away, multiply by it or divide by it. Whole numbers from 1 to 60 only. First to land exactly on 60 wins.
@@ -80,67 +80,4 @@ export class Race {
     }
     return { who, from, to, op: way.op, die: way.die, i: way.i, bumped, won: this.over, done, again };
   }
-}
-
-// ── THE OWL ── It knows how many more turns each step is worth, because it has worked all of them out: from every
-// step, for every roll, the best place to finish. Now and then it just takes a big jump, the way a child does.
-let table = null;
-export function turnsFrom() {
-  if (table) return table;
-  let t = Array(GOAL + 1).fill(6);
-  t[GOAL] = 0;
-  const ends = []; // for each step and roll, where a turn can finish
-  for (let n = 1; n < GOAL; n++) {
-    ends[n] = [];
-    for (let a = 1; a <= 6; a++)
-      for (let b = a; b <= 6; b++) {
-        const set = new Set();
-        for (const [x, y] of [[a, b], [b, a]])
-          for (const w of ways(n, x)) {
-            if (w.to === GOAL) set.add(GOAL);
-            else for (const v of ways(w.to, y)) set.add(v.to);
-          }
-        ends[n].push([a === b ? 1 : 2, [...set]]);
-      }
-  }
-  for (let k = 0; k < 60; k++) {
-    const next = [...t];
-    for (let n = 1; n < GOAL; n++) {
-      let s = 0;
-      for (const [times, set] of ends[n]) {
-        let best = Infinity;
-        for (const m of set) best = Math.min(best, t[m]);
-        s += times * best;
-      }
-      next[n] = 1 + s / 36;
-    }
-    t = next;
-  }
-  return (table = t);
-}
-export const LEVELS = [0.35, 0.55, 0.72, 0.86, 0.96, 1]; // how often it thinks, from level 0 to 5
-export const LEVEL = 1;
-export function owlMove(race, level = LEVEL, random = Math.random) {
-  const options = race.options();
-  if (!options.length) return null;
-  const win = options.find((o) => o.to === GOAL);
-  if (random() > LEVELS[Math.max(0, Math.min(LEVELS.length - 1, level))]) {
-    const up = options.filter((o) => o.to > race.at[race.now]);
-    const list = up.length ? up : options;
-    return list[Math.floor(random() * list.length)].to;
-  }
-  if (win) return GOAL;
-  const t = turnsFrom(),
-    worth = (n) => t[n] - (race.lit.has(n) ? 0.9 : 0);
-  // knocking somebody down is worth what it costs them, shared among everyone else
-  const bump = (n) => (isPrime(n) ? 0 : race.at.reduce((s, m, i) => s + (i !== race.now && m === n && n !== START ? (t[Math.max(START, n - 10)] - t[n] + 0.2) / race.at.length : 0), 0));
-  let best = Infinity,
-    pick = null;
-  for (const o of options) {
-    const other = race.dice.find((d, i) => d && i !== o.i);
-    let v = -bump(o.to);
-    v += other ? Math.min(...ways(o.to, other).map((w) => (w.to === GOAL ? 0 : worth(w.to) - bump(w.to)))) : worth(o.to);
-    if (v < best - 1e-9) [best, pick] = [v, o.to];
-  }
-  return pick;
 }

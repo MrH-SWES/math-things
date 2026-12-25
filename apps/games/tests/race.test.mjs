@@ -1,7 +1,7 @@
-// Prime Race with no browser: the rules, whole games, and the owl.
+// Prime Race with no browser: the rules and whole games.
 //   node apps/games/tests/race.test.mjs
 import { assert, check, done, seeded } from './kit.mjs';
-const { GOAL, LEVELS, Race, isPrime, owlMove, turnsFrom, ways } = await import('../race-rules.js');
+const { GOAL, Race, isPrime, ways } = await import('../race-rules.js');
 const PRIMES = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59];
 const did = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a * b, '÷': (a, b) => a / b };
 
@@ -67,33 +67,25 @@ await check('exactly sixty wins, at once', () => {
   assert.ok(!h.options().some((o) => o.to > 60));
 });
 const roll = (random) => 1 + Math.floor(random() * 6);
-function whole(levels, random, first = 0) {
-  const g = new Race({ players: levels.length, first });
+// A child who grabs sixty when it's there, otherwise mostly the biggest jump.
+function pick(g, random) {
+  const list = g.options().map((o) => o.to);
+  return list.includes(GOAL) ? GOAL : random() < 0.7 ? Math.max(...list) : list[Math.floor(random() * list.length)];
+}
+function whole(players, random, first = 0) {
+  const g = new Race({ players, first });
   while (!g.over) {
     g.set(roll(random), roll(random));
-    while (g.dice && !g.over) assert.ok(g.move(owlMove(g, levels[g.now], random)));
+    while (g.dice && !g.over) assert.ok(g.move(pick(g, random)));
   }
   return g;
 }
 await check('games are quick, and nobody is ever stuck', () => {
   const random = seeded(7);
-  for (const [levels, half, most] of [[[0, 0], 12, 24], [[0, 0, 0, 0], 17, 34], [[1], 9, 18]]) {
-    const rolls = [...Array(600).keys()].map((k) => whole(levels, random, k % levels.length).rolls.reduce((a, b) => a + b)).sort((a, b) => a - b);
-    console.log(`      ${levels.length} playing: half are over in ${rolls[300]} rolls, nine in ten in ${rolls[540]}`);
+  for (const [players, half, most] of [[2, 14, 30], [4, 20, 42], [1, 12, 26]]) {
+    const rolls = [...Array(600).keys()].map((k) => whole(players, random, k % players).rolls.reduce((a, b) => a + b)).sort((a, b) => a - b);
+    console.log(`      ${players} playing: half are over in ${rolls[300]} rolls, nine in ten in ${rolls[540]}`);
     assert.ok(rolls[300] <= half && rolls[540] <= most);
   }
-});
-await check('each owl beats the one below', () => {
-  const random = seeded(12);
-  const out = [];
-  for (let level = 1; level < LEVELS.length; level++) {
-    let won = 0;
-    for (let k = 0; k < 1500; k++) won += whole([level - 1, level], random, k % 2).winner;
-    out.push(`${level}: ${((won / 1500) * 100).toFixed(0)}%`);
-    assert.ok(won > 1500 * 0.5, out.at(-1));
-  }
-  console.log('      ' + out.join(', '));
-  const t = turnsFrom();
-  assert.ok(t[60] === 0 && t[55] < t[41] && t.slice(1, 60).every((v) => v > 1 && v < 6));
 });
 done();

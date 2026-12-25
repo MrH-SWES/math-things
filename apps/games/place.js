@@ -61,7 +61,7 @@ function controlsFor(g, markup, css) {
   g.under = Object.assign(document.createElement('div'), { className: 'under' });
   g.accessory.append(ui.querySelector('.strip'));
   ui.append(g.accessory, g.under);
-  if (g.seats) seatButton(g, ui);
+  if (g.seats?.length > 1) seatButton(g, ui);
   for (const el of [g.accessory, g.under]) sizes.observe(el);
   for (const type of ['click', 'input', 'change']) ui.addEventListener(type, () => (wake(), (g.changed = true), invalidate()));
   document.body.append(host);
@@ -213,7 +213,7 @@ function enter(g) {
     canvas.setAttribute('aria-label', g.name + '. Press Escape to go back to the games.');
     canvas.focus({ preventScroll: true });
     drawChoices();
-    if (g.seats && !g.seat) askSeats(g);
+    if (g.seats && !g.seat) g.seats.length > 1 ? askSeats(g) : sit(g, g.seats[0]);
     g.fire('enter');
   });
 }
@@ -280,8 +280,10 @@ function closeSeats() {
 }
 function sit(g, key) {
   g.seat = key;
-  g.seatButton.innerHTML = party(key).map(badgeSVG).join('');
-  g.seatButton.setAttribute('aria-label', 'Playing: ' + partyName(key) + '. Change who is playing');
+  if (g.seatButton) {
+    g.seatButton.innerHTML = party(key).map(badgeSVG).join('');
+    g.seatButton.setAttribute('aria-label', 'Playing: ' + partyName(key) + '. Change who is playing');
+  }
   g.api.seat(party(key));
   if (playing?.game === g) playing.fit = true; // a fresh start is seen whole, wherever the view had been slid to
   g.changed = true;

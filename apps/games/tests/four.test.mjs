@@ -1,7 +1,7 @@
-// Four in a Row with no browser: the rules, and an owl that gets better as it should.
+// Four in a Row with no browser: the rules.
 //   node apps/games/tests/four.test.mjs
 import { assert, check, done, seeded } from './kit.mjs';
-const { COLS, ROWS, LINES, LEVELS, Four, cell, owlColumn } = await import('../four-rules.js');
+const { COLS, ROWS, LINES, Four, cell } = await import('../four-rules.js');
 const play = (cols, o) => cols.reduce((g, c) => (g.drop(c), g), new Four(o));
 
 await check('there are 69 ways to make four', () => assert.equal(LINES.length, 69));
@@ -43,43 +43,5 @@ await check('a full column takes no more; a full rack is over', () => {
     if (h.winner === null) assert.equal(h.moves.length, COLS * ROWS), ties++;
   }
   assert.ok(ties > 0);
-});
-await check('an owl that is awake takes a win and stops one', () => {
-  for (let level = 4; level < LEVELS.length; level++) {
-    assert.equal(owlColumn(play([0, 1, 0, 1, 0, 1]), level), 0); // win rather than stop
-    assert.equal(owlColumn(play([0, 6, 0, 6, 0]), level), 0); // stop three standing up
-  }
-  // two side by side on the floor with room on both sides win in two more unless they are answered now
-  assert.ok([1, 4, 5].includes(owlColumn(play([3, 3, 2]), 4)));
-});
-await check('each level beats the one below', () => {
-  const random = seeded(11),
-    games = 60;
-  const table = [];
-  for (let level = 1; level < LEVELS.length; level++) {
-    let won = 0;
-    for (let n = 0; n < games; n++) {
-      const g = new Four({ first: n % 2 });
-      while (!g.over) g.drop(owlColumn(g, g.now ? level : level - 1, random));
-      won += g.winner === 1 ? 1 : g.winner === null ? 0.5 : 0;
-    }
-    table.push(`${level} beats ${level - 1}: ${won}/${games}`);
-    assert.ok(won > games * 0.53, table.at(-1));
-  }
-  console.log('      ' + table.join(', '));
-});
-await check('it thinks fast enough not to be noticed', () => {
-  let worst = 0;
-  const random = seeded(5);
-  for (let n = 0; n < 6; n++) {
-    const g = new Four();
-    while (!g.over) {
-      const t = performance.now();
-      g.drop(owlColumn(g, 5, random));
-      worst = Math.max(worst, performance.now() - t);
-    }
-  }
-  console.log(`      slowest thought ${worst.toFixed(0)} ms`);
-  assert.ok(worst < 400);
 });
 done();
