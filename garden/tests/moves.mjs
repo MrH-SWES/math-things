@@ -183,7 +183,10 @@ async function run(width, height, touch, id) {
     }
   }
   await ev(() => free());
-  await ev(() => document.querySelector('#stepBack').click());
+  // The menu turns you back to the tool. A tap on it goes in to Focus.
+  await page.keyboard.press('g');
+  await page.locator('#picker').waitFor({ state: 'visible' });
+  await ev((id) => document.querySelector('#picker button[data-id="' + id + '"]').click(), id);
   await page.waitForTimeout(100);
   await page.waitForFunction(() => !garden.inspect().framing);
   await page.waitForTimeout(100);
