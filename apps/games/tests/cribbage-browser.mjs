@@ -4,7 +4,7 @@
 import { open, SIZES } from './stage.mjs';
 const { value } = await import('../cribbage-rules.js');
 const [,, size = 'phone'] = process.argv;
-const S = SIZES[size], g = await open({ ...S, dpr: 1, reduced: !!process.env.REDUCED }), id = 'cribbage';
+const S = SIZES[size], g = await open({ ...S, dpr: 1, q: '?test&stored', reduced: !!process.env.REDUCED }), id = 'cribbage';
 let bad = 0;
 const seen = new Set();
 const ok = (name, v, more = '') => { if (!v) bad++; if (v && seen.has(name)) return; seen.add(name); console.log(size, v ? 'ok  ' : 'FAIL', name, v ? '' : JSON.stringify(more).slice(0, 420)); };

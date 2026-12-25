@@ -589,6 +589,7 @@ await Promise.all([
   room.ready,
 ]);
 // One that won't load must not take the others with it.
+if (new URLSearchParams(location.search).has('stored')) roster.push(...(await import('./stored.js')).stored);
 await Promise.all(roster.map((row) => stand(row).catch((err) => console.error(row.id, err))));
 arrange();
 standBack(true);

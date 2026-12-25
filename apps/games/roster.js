@@ -5,10 +5,11 @@
 //   door       a page of its own. Tapping the thing opens that page instead of leaning in. Chess will use this:
 //                { id: 'chess', name: 'Chess', door: '../chess/', load: () => import('./chess-door.js') }
 //              where chess-door.js mounts the board as it looks from across the room, with bounds() and nothing else.
+// Everybody shares one screen, so nothing here may ask a player to hide something on it. A finished game that does is
+// kept in stored.js, out of the room, for a day when there are two screens.
 export const roster = [
   { id: 'five-dice', name: 'Five Dice', load: () => import('./five-dice.js'), seats: ['alone', 'two', 'three', 'four', 'five', 'six'] },
   { id: 'four-in-a-row', name: 'Four in a Row', load: () => import('./four-in-a-row.js'), seats: ['two'] },
   { id: 'prime-race', name: 'Prime Race', load: () => import('./prime-race.js'), seats: ['alone', 'two', 'three', 'four'] },
-  { id: 'cribbage', name: 'Cribbage', load: () => import('./cribbage.js'), seats: ['two'] },
   { id: 'puzzle-cube', name: 'Puzzle Cube', load: () => import('../../garden/tools/puzzle-cube.js') },
 ];
