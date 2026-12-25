@@ -8,7 +8,7 @@ No words and no directions. What you can do is always the thing that is lit, rai
 
 | | Players | About |
 |---|---|---|
-| **Five Dice** | 1 to 6 | Push the button, or scoop up the felt and fling it. Tap a die to keep it. Every open place on the card shows what the dice are worth there; tap one to take it. Six turns, or thirteen with the beads button. |
+| **Five Dice** | 1 to 6 | Push the button, or scoop up the felt and fling it. Tap a die to keep it. Every open place on the card shows what the dice are worth there; tap one to take it. Thirteen turns each, counted down beside the beads; 63 on the left is 35 more, and every five the same after the first is 100 more. The beads button makes it a short game of six, or long again, without losing anything. |
 | **Four in a Row** | 2 | Tap a column, or put a finger on the rack and slide the disc along, then let go. A ring shows where it will land. The button under the rack lets them all fall and starts again. |
 | **Prime Race** | 1 to 4 | Sixty steps, ten to a stair, so ten more is straight up. Roll two dice; every step a die can reach by adding, taking away, multiplying or dividing rises with a sign on it. Tap one to go. Adding is counted out step by step, multiplying goes in equal leaps, and the whole sum is written underneath. Primes are alight: finish a turn on one and its light is yours for another roll. Land on somebody (not on a prime) and they tumble down one stair, which is ten. Exactly 60 rings the bell. About ten rolls for two players. |
 | **Puzzle Cube** | nobody has to win | The Garden's own cube ([garden/tools/puzzle-cube.js](../../garden/tools/puzzle-cube.js)), just to mess with. |

@@ -8,7 +8,7 @@
 // there: tap one to take it. Nothing is explained, because what you can do is always what is lit, raised or loose.
 import * as THREE from 'three';
 import { aluminium, box, buzz, gestures, mesh, phys, pointer, porcelain, V3 } from '../../garden/kit.js';
-import { BONUS, FIXED, Game, NAMES, NUMBERS, PLACES, SETS, counted, open, upper } from './five-dice-rules.js';
+import { BONUS, EXTRA, FIXED, Game, NAMES, NUMBERS, PLACES, SETS, SHORT, counted, spare, upper } from './five-dice-rules.js';
 import { fairStart, faceUp, flatten, poseAt, throwDice, SQUARE } from './dice-physics.js';
 import { DIE_RED, FACES, INK, PALE, clamp01, clock, confetti, dieGeometry, dieMaterial, drawDie, easeInOut, easeOut, picture, print, pushButton, roundRect, write } from './parts.js';
 import { drawBadge, party } from './players.js';
@@ -34,23 +34,23 @@ export function mount(ctx) {
   const NEWGAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 9A8 8 0 1 0 20 14"/><path d="M20 4v5.2h-5.2"/></svg>';
   const ui = ctx.controls(
     `<div class="strip"><div class="tools" role="group" aria-label="Game">
-<button type="button" id="long" title="A quick game of six turns, or a long one of thirteen" aria-label="Long game: thirteen turns" aria-pressed="false">${LONG}<b id="turns">6</b></button>
+<button type="button" id="short" title="The whole game is thirteen turns, a short one is six" aria-label="Short game: six turns" aria-pressed="false">${LONG}<b id="turns">13</b></button>
 <button type="button" id="again" title="New game" aria-label="New game">${NEWGAME}</button>
 </div></div>`,
     `.strip { gap: 6px; padding: 5px 8px; }
 .strip button { height: 44px; min-width: 44px; border-radius: 12px; }
-.strip #again svg, .strip #long svg { width: 26px; height: 26px; }
+.strip #again svg, .strip #short svg { width: 26px; height: 26px; }
 .seats { display: flex; gap: 2px; padding: 0 6px; }
 .strip .seats .badge { width: 34px; height: 34px; fill: initial; stroke: initial; }
 .strip .seats .badge:nth-child(n + 5), .strip .seats .badge:nth-last-child(n + 5) ~ .badge { margin-left: -18px; }
-#long { display: flex; align-items: center; gap: 5px; padding: 0 9px; }
-#long b { font-size: 17px; font-weight: 800; min-width: 1.2em; text-align: center; }`,
+#short { display: flex; align-items: center; gap: 5px; padding: 0 9px; }
+#short b { font-size: 17px; font-weight: 800; min-width: 1.2em; text-align: center; }`,
   );
   const $ = (id) => ui.getElementById(id);
 
   let people = party('two'),
     game = null,
-    long = false,
+    short = false,
     first = 0,
     whose = 0, // the player whose card is showing
     phase = 'wait'; // wait: nobody has sat down · roll · play · busy · over
@@ -197,17 +197,28 @@ export function mount(ctx) {
       write(g, p.shown, (left + w / 2 - 0.05) / 2, 0, h * 0.72, people[i].ink, { most: w / 2 - left - 0.12 });
     });
   }
-  // the turns still to come: beads on a rail, one slid across for each round played
-  const rail = mesh(box(CARD.w - 0.7, 0.07, 0.07, 0.03), metal, false);
-  rail.position.set(0, RAIL_Y, 0.08);
+  // the turns still to come: beads on a rail, one slid across for each round played, and how many are left
+  const RAIL = { x0: -(CARD.w - 0.7) / 2, x1: (CARD.w - 0.7) / 2 - 0.86 };
+  const rail = mesh(box(RAIL.x1 - RAIL.x0, 0.07, 0.07, 0.03), metal, false);
+  rail.position.set((RAIL.x0 + RAIL.x1) / 2, RAIL_Y, 0.08);
   card.add(rail);
   const beadGeo = new THREE.SphereGeometry(0.14, 28, 20),
     beadMat = phys(0xe3e5ea, { metalness: 0.35, roughness: 0.3 });
-  let beads = [];
+  const left = print(0.8, 0.46, 240);
+  left.position.set((CARD.w - 0.7) / 2 - 0.34, RAIL_Y + 0.02, 0.012);
+  card.add(left);
+  let beads = [],
+    leftShown = null;
+  function drawLeft() {
+    const n = !game ? PLACES.length : phase === 'over' ? 0 : game.turns - game.round;
+    if (n === leftShown) return;
+    leftShown = n;
+    left.redraw((g, w, h) => write(g, n, 0, 0, h * 0.94, INK));
+  }
   const beadAt = (i, n) => {
     const done = game ? Math.min(game.round, n) : 0,
-      gap = Math.min(0.34, (CARD.w - 1.7) / n);
-    return i < done ? -(CARD.w - 0.7) / 2 + 0.2 + i * gap : (CARD.w - 0.7) / 2 - 0.2 - (n - 1 - i) * gap;
+      gap = 0.325;
+    return i < done ? RAIL.x0 + 0.2 + i * gap : RAIL.x1 - 0.2 - (n - 1 - i) * gap;
   };
   function buildBeads() {
     beads.forEach((b) => card.remove(b));
@@ -275,9 +286,9 @@ export function mount(ctx) {
     let key, ink, value, mat, up;
     if (place === 'bonus') {
       const sum = game ? upper(c) : 0,
-        won = long && sum >= BONUS.from;
+        won = sum >= BONUS.from;
       ink = people[now].ink;
-      key = `bonus ${sum} ${now} ${long}`;
+      key = `bonus ${sum} ${now}`;
       mat = won ? fullMat(people[now].color) : tileMat;
       up = won ? SUNK : 0;
       t.aim = up;
@@ -285,7 +296,6 @@ export function mount(ctx) {
       t.drawn = key;
       t.body.material = mat;
       t.face.redraw((g, w) => {
-        if (!long) return; // a quick game leaves it blank
         // how far along to 63, then the 35
         const x = -w / 2 + 0.14,
           len = w * 0.56;
@@ -302,7 +312,7 @@ export function mount(ctx) {
       });
       return;
     }
-    const got = c[place],
+    const got = c[place] && place === 'five' ? c.five + game.extras[now] * EXTRA : c[place], // 50, then 150, 250
       worth = phase === 'play' && now === game.now ? game.worth(place) : null,
       gone = got !== null;
     if (gone) [ink, value, mat, up] = [people[now].ink, got, got ? fullMat(people[now].color) : goneMat, SUNK];
@@ -327,7 +337,7 @@ export function mount(ctx) {
   function flipCard(to, then) {
     whose = to;
     let n = 0;
-    const list = [...tiles.values()].filter((t) => long || t.place !== 'bonus');
+    const list = [...tiles.values()];
     if (calm()) return drawCard(), then();
     for (const t of list) {
       let turned = false;
@@ -397,17 +407,18 @@ export function mount(ctx) {
   }
   function refresh() {
     drawCard();
+    drawLeft();
     drawButton();
     lightsOn();
     plaques.forEach((p, i) => (p.aim = phase === 'over' ? (game.winners.includes(i) ? UP + 0.08 : SUNK) : game && i === game.now ? UP : SUNK));
-    $('turns').textContent = String(long ? PLACES.length : 6);
+    $('turns').textContent = String(short ? SHORT : PLACES.length);
     ctx.requestRender();
   }
   function newGame() {
     time.clear();
     cheer.end();
     hand = throwing = null;
-    game = new Game({ players: people.length, long, first: first % people.length });
+    game = new Game({ players: people.length, short, first: first % people.length });
     plaques.forEach((p, i) => ((p.shown = 0), (p.crown = false), drawPlaque(i)));
     for (const t of tiles.values()) t.tip = 0;
     whose = game.now;
@@ -437,7 +448,7 @@ export function mount(ctx) {
     if (fresh) (phase = 'roll'), tiles.forEach((t) => (t.drawn = '')), refresh(), ready();
     else flipCard(game.now, ready), refreshHeads();
   }
-  const refreshHeads = () => (drawButton(), lightsOn(), plaques.forEach((p, i) => (p.aim = i === game.now ? UP : SUNK)));
+  const refreshHeads = () => (drawLeft(), drawButton(), lightsOn(), plaques.forEach((p, i) => (p.aim = i === game.now ? UP : SUNK)));
   // every die to its own place, unless it's in the air
   function settleDice(ms = 260) {
     for (const d of dice) {
@@ -595,7 +606,8 @@ export function mount(ctx) {
     phase = 'busy';
     const by = game.now,
       values = [...game.dice],
-      hop = counted(values, place),
+      stands = spare(values, game.card),
+      hop = counted(values, place, stands),
       t = tiles.get(place),
       points = game.worth(place),
       p = plaques[by];
@@ -637,10 +649,15 @@ export function mount(ctx) {
         const v = Math.round(from + (to - from) * easeOut(k));
         if (v !== p.shown) (p.shown = v), drawPlaque(by);
       }, null, { calm: calm() });
-      if (got.bonus) sfx.great();
+      if (got.extra) {
+        // the hundred for another five the same goes on top of the fifty
+        sumLine('+' + EXTRA, people[by].deep);
+        if (place !== 'five') drawTile(tiles.get('five'));
+      }
+      if (got.bonus || got.extra) sfx.great();
     });
-    ctx.say(`${said} ${people[by].name} has ${to}.`);
-    time.after(counting + (calm() ? 500 : 1050), () => (game.over ? finish() : beginTurn(false)));
+    ctx.say(`${said}${got.extra ? ` And ${EXTRA} more for another five the same.` : ''} ${people[by].name} has ${to}.`);
+    time.after(counting + (calm() ? 500 : 1050) + (got.extra ? 900 : 0), () => (game.over ? finish() : beginTurn(false)));
     ctx.requestRender();
   }
   // an open place at rest again, still on the card of whoever has just played
@@ -658,6 +675,7 @@ export function mount(ctx) {
     const win = game.winners;
     beads.forEach((b, i) => (b.position.x = beadAt(i, beads.length)));
     win.forEach((i) => ((plaques[i].crown = true), drawPlaque(i)));
+    drawLeft();
     drawButton();
     lightsOn();
     plaques.forEach((p, i) => (p.aim = win.includes(i) ? UP + 0.08 : SUNK));
@@ -712,7 +730,7 @@ export function mount(ctx) {
     tap: (p) => {
       if (p.button) return push();
       if (p.plaque !== undefined) return peek(p.plaque);
-      if (p.place) return phase === 'play' ? (game.card[p.place] === null ? take(p.place) : refused(tiles.get(p.place).g)) : phase === 'roll' ? refused(button.cap) : undefined;
+      if (p.place) return phase === 'play' ? (game.worth(p.place) !== null ? take(p.place) : refused(tiles.get(p.place).g)) : phase === 'roll' ? refused(button.cap) : undefined;
       if (p.die !== undefined) return phase === 'play' ? toggle(p.die) : phase === 'roll' ? push() : undefined;
     },
     // a drag that starts on the felt or a loose die scoops up every loose die; let go and they fly
@@ -764,15 +782,21 @@ export function mount(ctx) {
     if (n >= 0 && phase === 'play') toggle([...dice].sort((a, b) => a.well - b.well || a.home.x - b.home.x)[n].i);
   });
   $('again').onclick = () => game && newGame();
-  $('long').onclick = () => {
-    long = !long;
-    $('long').setAttribute('aria-pressed', String(long));
-    if (game) newGame();
+  // shorter or longer, keeping what has been played
+  $('short').onclick = () => {
+    if (game && phase !== 'over' && !game.length(!short)) return refused(rail, left);
+    short = !short;
+    $('short').setAttribute('aria-pressed', String(short));
+    $('turns').textContent = String(short ? SHORT : PLACES.length);
+    if (game && phase === 'over') return newGame();
+    if (game) buildBeads(), drawLeft();
+    ctx.requestRender();
   };
 
   // before anyone sits down the set just stands there, looking like itself
   buildPlaques();
   drawCard();
+  drawLeft();
   drawButton();
   lightsOn();
   dice.forEach((d) => d.m.quaternion.copy((d.turn = facing(d.value))));
@@ -828,7 +852,7 @@ export function mount(ctx) {
       if (button.ready) list.push({ id: 'button', label: phase === 'over' ? 'Play again' : `Roll ${game.rolled ? 'the loose dice' : 'five dice'}, ${game.left} left`, act: push });
       if (phase === 'play') {
         dice.forEach((d) => list.push({ id: 'die' + d.i, label: `${d.value}, ${d.well >= 0 ? 'kept. Put it back' : 'loose. Keep it'}`, act: () => toggle(d.i) }));
-        open(game.card).forEach((p) => list.push({ id: p, label: `${NAMES[p]}: take ${game.worth(p)}`, act: () => take(p) }));
+        PLACES.filter((p) => game.worth(p) !== null).forEach((p) => list.push({ id: p, label: `${NAMES[p]}: take ${game.worth(p)}`, act: () => take(p) }));
       }
       return list;
     },
@@ -836,7 +860,7 @@ export function mount(ctx) {
       for (const t of tiles.values()) if (t.place !== 'bonus' && game?.card[t.place] === null) t.aim = t.place === id ? UP * 2.2 : game.worth(t.place) ? UP : 0;
       ctx.requestRender();
     },
-    save: () => ({ phase, whose, peeking, players: people.map((p) => p.name), now: game?.now, round: game?.round, left: game?.left, dice: dice.map((d) => d.value), rules: game && [...game.dice], shown: dice.map((d) => valueOf(d.m.quaternion)), wells: dice.map((d) => d.well), cards: game?.cards, totals: plaques.map((p) => p.shown), crown: plaques.map((p) => p.crown), layout, long }),
+    save: () => ({ phase, whose, peeking, players: people.map((p) => p.name), now: game?.now, round: game?.round, left: game?.left, dice: dice.map((d) => d.value), rules: game && [...game.dice], shown: dice.map((d) => valueOf(d.m.quaternion)), wells: dice.map((d) => d.well), cards: game?.cards, totals: plaques.map((p) => p.shown), crown: plaques.map((p) => p.crown), layout, short, turns: game?.turns, extras: game?.extras, can: game && PLACES.filter((p) => game.worth(p) !== null), togo: leftShown }),
     targets() {
       group.updateMatrixWorld(true);
       const here = (o, z = 0) => group.worldToLocal(o.localToWorld(new V3(0, 0, z)));

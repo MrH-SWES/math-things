@@ -1,14 +1,20 @@
 // Five Dice: the rules and the scoring. No page and no pictures, so node can test all of it.
 //
 // On a turn you roll five dice, then roll any of them again up to twice. Then you fill one open place on your
-// card and score what the dice are worth there, even if that is nothing. A quick game is six turns, so you
-// choose your best six places. A long game fills all thirteen. The most points wins.
+// card and score what the dice are worth there, even if that is nothing. A game fills all thirteen places. A short
+// one stops after six turns, so you choose your best six. The most points wins.
+//
+// 63 or more across the six number places is 35 extra. All five the same, when you already have 50 for that, is 100
+// extra, and then those dice have to go somewhere else: their own number if it is open; if it isn't, any open place
+// on the right, where they stand for three and two or for a run; and if there is none, nothing in an open number.
+// With a 0 already there they go by the same order, without the 100.
 export const NUMBERS = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'];
 export const SETS = ['three', 'four', 'house', 'run4', 'run5', 'five', 'any'];
 export const PLACES = [...NUMBERS, ...SETS];
 export const FIXED = { house: 25, run4: 30, run5: 40, five: 50 };
-export const QUICK = 6;
-export const BONUS = { from: 63, points: 35 }; // long game: 63 or more across the six number places
+export const SHORT = 6;
+export const BONUS = { from: 63, points: 35 };
+export const EXTRA = 100; // for each five the same after the first
 export const NAMES = {
   n1: 'Ones', n2: 'Twos', n3: 'Threes', n4: 'Fours', n5: 'Fives', n6: 'Sixes',
   three: 'Three the same', four: 'Four the same', house: 'Three of one and two of another',
@@ -30,9 +36,19 @@ function longestRun(n) {
   }
   return best;
 }
-export function score(dice, place) {
+// Five the same when that place is already filled: they stand in for something else.
+export const spare = (dice, card) => card.five !== null && dice.every((d) => d === dice[0]);
+export function allowed(dice, card) {
+  const free = open(card);
+  if (!spare(dice, card)) return free;
+  const own = 'n' + dice[0],
+    right = free.filter((p) => SETS.includes(p));
+  return free.includes(own) ? [own] : right.length ? right : free;
+}
+export function score(dice, place, stands = false) {
   const n = counts(dice),
     most = Math.max(...n);
+  if (stands && FIXED[place] && place !== 'five') return FIXED[place];
   if (place[0] === 'n' && place.length === 2) return n[+place[1]] * +place[1];
   switch (place) {
     case 'three': return most >= 3 ? total(dice) : 0;
@@ -47,9 +63,10 @@ export function score(dice, place) {
   throw new Error('No such place: ' + place);
 }
 // Which of these dice earn the points there? Their places in the list, for the counting-up.
-export function counted(dice, place) {
-  if (!score(dice, place)) return [];
+export function counted(dice, place, stands = false) {
+  if (!score(dice, place, stands)) return [];
   const all = dice.map((_, i) => i);
+  if (stands && FIXED[place]) return all;
   if (place[0] === 'n' && place.length === 2) return all.filter((i) => dice[i] === +place[1]);
   if (place === 'run4' || place === 'run5') {
     const n = counts(dice),
@@ -64,18 +81,24 @@ export function counted(dice, place) {
 export const newCard = () => Object.fromEntries(PLACES.map((p) => [p, null]));
 export const open = (card) => PLACES.filter((p) => card[p] === null);
 export const upper = (card) => total(NUMBERS.map((p) => card[p] ?? 0));
-export function cardTotal(card, long) {
-  const sum = total(PLACES.map((p) => card[p] ?? 0));
-  return sum + (long && upper(card) >= BONUS.from ? BONUS.points : 0);
-}
+export const bonus = (card) => (upper(card) >= BONUS.from ? BONUS.points : 0);
+export const cardTotal = (card, extras = 0) => total(PLACES.map((p) => card[p] ?? 0)) + bonus(card) + extras * EXTRA;
 
 export class Game {
-  constructor({ players = 2, long = false, first = 0, random = Math.random } = {}) {
-    Object.assign(this, { players, long, first, random });
+  constructor({ players = 2, short = false, first = 0, random = Math.random } = {}) {
+    Object.assign(this, { players, first, random });
     this.cards = Array.from({ length: players }, newCard);
-    this.turns = long ? PLACES.length : QUICK;
+    this.extras = Array(players).fill(0); // how many more fives the same each has rolled
+    this.turns = short ? SHORT : PLACES.length;
     this.played = 0; // turns finished, everybody's together
     this.begin();
+  }
+  // Longer or shorter, without losing what has been played. Too late to be short once six turns are over.
+  length(short) {
+    const turns = short ? SHORT : PLACES.length;
+    if (this.over || turns <= this.round) return false;
+    this.turns = turns;
+    return true;
   }
   begin() {
     this.dice = [1, 2, 3, 4, 5];
@@ -111,21 +134,23 @@ export class Game {
     return true;
   }
   worth(place) {
-    return this.rolled && this.card[place] === null ? score(this.dice, place) : null;
+    return this.rolled && allowed(this.dice, this.card).includes(place) ? score(this.dice, place, spare(this.dice, this.card)) : null;
   }
   put(place) {
-    if (this.over || !this.rolled || this.card[place] !== null) return null;
-    const points = score(this.dice, place),
-      by = this.now,
-      before = cardTotal(this.card, this.long);
+    const points = this.over ? null : this.worth(place);
+    if (points === null) return null;
+    const by = this.now,
+      had = bonus(this.card),
+      extra = spare(this.dice, this.card) && this.card.five > 0 ? EXTRA : 0;
+    if (extra) this.extras[by]++;
     this.card[place] = points;
-    const bonus = cardTotal(this.card, this.long) - before - points;
+    const more = bonus(this.card) - had;
     this.played++;
     this.begin();
-    return { by, place, points, bonus };
+    return { by, place, points, bonus: more, extra };
   }
   total(p) {
-    return cardTotal(this.cards[p], this.long);
+    return cardTotal(this.cards[p], this.extras[p]);
   }
   // Everyone with the most points. Two names is a tie, and both win.
   get winners() {

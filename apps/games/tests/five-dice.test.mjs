@@ -27,23 +27,73 @@ await check('the dice that count are the dice that hop', () => {
   assert.deepEqual(R.counted([3, 6, 4, 3, 5], 'run4').length, 4);
   assert.deepEqual(R.counted([1, 1, 2, 3, 5], 'five'), []);
 });
-await check('a quick game is six turns each; a long one fills the card, with the 35', () => {
-  for (const [long, turns] of [[false, 6], [true, 13]]) {
-    const g = new R.Game({ players: 3, long, random: seeded(4) });
-    let n = 0;
-    while (!g.over) {
-      assert.equal(g.now, n % 3);
-      assert.equal(g.put('any'), null, 'nothing to put before a roll');
-      g.roll();
-      assert.ok(g.put(R.open(g.card)[0]));
-      n++;
+await check('a game is all thirteen places for everybody, zeros and all; a short one is six turns', () => {
+  for (const [short, turns] of [[false, 13], [true, 6]])
+    for (let players = 1; players <= 6; players++) {
+      const g = new R.Game({ players, short, random: seeded(4 + players), first: players - 1 });
+      let n = 0;
+      while (!g.over) {
+        assert.equal(g.now, (n + players - 1) % players);
+        assert.equal(g.put('any'), null, 'nothing to put before a roll');
+        g.roll();
+        // whatever is worth least, so there are plenty of zeros
+        const can = R.PLACES.filter((p) => g.worth(p) !== null).sort((a, b) => g.worth(a) - g.worth(b));
+        assert.ok(g.put(can[0]));
+        n++;
+      }
+      assert.equal(n, turns * players);
+      assert.ok(g.cards.every((c) => R.open(c).length === 13 - turns));
+      assert.equal(g.roll(), null);
     }
-    assert.equal(n, turns * 3);
-    assert.equal(g.roll(), null);
-  }
+});
+await check('63 on the left is 35 more', () => {
   const card = { ...R.newCard(), n1: 3, n2: 6, n3: 9, n4: 12, n5: 15, n6: 18 };
-  assert.equal(R.cardTotal(card, true), 98);
-  assert.equal(R.cardTotal(card, false), 63);
+  assert.equal(R.cardTotal(card), 98);
+  assert.equal(R.cardTotal({ ...card, n1: 2 }), 62);
+});
+// a game with this card where these dice have just been rolled
+const holding = (filled, dice) => {
+  const g = new R.Game({ players: 2 });
+  g.cards[0] = { ...R.newCard(), ...filled };
+  g.roll();
+  g.dice = dice;
+  return g;
+};
+const can = (g) => R.PLACES.filter((p) => g.worth(p) !== null);
+await check('another five the same: 100 more, then its own number, then the right, then nothing', () => {
+  const rights = { three: 9, four: 9, house: 25, run4: 30, run5: 40, any: 20 };
+  let g = holding({}, [4, 4, 4, 4, 4]);
+  assert.equal(can(g).length, 13, 'the first one may go anywhere');
+  assert.equal(g.worth('house'), 0);
+  g = holding({ five: 50 }, [4, 4, 4, 4, 4]);
+  assert.deepEqual(can(g), ['n4']);
+  assert.equal(g.put('house'), null);
+  assert.deepEqual(g.put('n4'), { by: 0, place: 'n4', points: 20, bonus: 0, extra: 100 });
+  assert.equal(g.total(0), 170);
+  g = holding({ five: 50, n4: 8 }, [4, 4, 4, 4, 4]);
+  assert.deepEqual(can(g).map((p) => [p, g.worth(p)]), [['three', 20], ['four', 20], ['house', 25], ['run4', 30], ['run5', 40], ['any', 20]]);
+  assert.equal(R.counted(g.dice, 'run5', true).length, 5);
+  assert.equal(g.put('run5').points, 40);
+  assert.equal(g.total(0), 198);
+  g = holding({ five: 50, n4: 8, ...rights }, [4, 4, 4, 4, 4]);
+  assert.deepEqual(can(g).map((p) => [p, g.worth(p)]), [['n1', 0], ['n2', 0], ['n3', 0], ['n5', 0], ['n6', 0]]);
+  assert.equal(g.put('n6').extra, 100, 'the hundred comes even so');
+  g = holding({ five: 0, n4: 8 }, [4, 4, 4, 4, 4]);
+  assert.equal(g.worth('run5'), 40);
+  assert.equal(g.put('run5').extra, 0, 'no hundred after a nothing');
+  g = holding({ five: 50 }, [4, 4, 4, 4, 1]);
+  assert.equal(can(g).length, 12);
+});
+await check('longer or shorter without losing a turn', () => {
+  const g = new R.Game({ players: 2, short: true, random: seeded(2) });
+  const turn = () => (g.roll(), g.put(can(g)[0]));
+  for (let i = 0; i < 11; i++) turn();
+  assert.ok(g.length(false));
+  turn();
+  assert.equal(g.over, false);
+  assert.equal(g.length(true), false, 'six are played already');
+  while (!g.over) turn();
+  assert.equal(g.played, 26);
 });
 await check('three rolls at most; kept dice stay as they are', () => {
   const g = new R.Game({ random: seeded(9) });
