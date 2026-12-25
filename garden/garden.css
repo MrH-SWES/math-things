@@ -27,6 +27,8 @@ body {
   color: #303034;
   user-select: none;
   -webkit-user-select: none;
+  /* Two fingers move the room from anywhere, so the browser must not zoom the page. Lists still scroll. */
+  touch-action: none;
 }
 /* The wordmark and tagline float over the room without catching gestures. */
 .garden-brand,

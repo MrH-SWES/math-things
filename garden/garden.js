@@ -169,6 +169,7 @@ function enterFocus(tool) {
   changeView(() => {
     focus = { tool, pose, previous, fit: true, lit: room.lit, size: innerWidth + 'x' + innerHeight };
     clearTimeout(lightDue);
+    controls.facing = true;
     room.faceLight(tool.root.rotation.z);
     document.body.dataset.focus = tool.id;
     focusFrame.hidden = false;
@@ -193,6 +194,7 @@ function exitFocus() {
   leaveHover();
   changeView(() => {
     focus = null;
+    controls.facing = false;
     delete document.body.dataset.focus;
     focusFrame.hidden = true;
     tool.host.removeAttribute('focused');
@@ -591,6 +593,23 @@ async function mount(spec) {
   return t;
 }
 
+// The nearest tool under a spot on the screen: the view turns about it, and a pinch holds on to it. A
+// tool the eye is already inside of, like a tall wall seen close up, doesn't count.
+controls.surface = (x, y) => {
+  const r = ray(x, y);
+  let best = null,
+    least = Infinity;
+  for (const t of live()) {
+    if (!t.out || t.animating || !t.root.visible) continue;
+    const local = r.clone().applyMatrix4(t.group.matrixWorld.clone().invert()),
+      box = t.api.bounds();
+    if (box.containsPoint(local.origin) || (t.api.includes && !t.api.includes(local, x, y))) continue;
+    const p = local.intersectBox(box, new V3())?.applyMatrix4(t.group.matrixWorld);
+    const d = p ? p.distanceTo(r.origin) : Infinity;
+    if (d < least) [best, least] = [p, d];
+  }
+  return best;
+};
 function rect(t, box) {
   const boxes = !box && focus?.tool === t ? focusBoxes(t) : [box ?? t.api.workArea ?? t.api.bounds()];
   const xs = [],
@@ -1281,7 +1300,7 @@ shelf.append(list, closeButton);
 list.prepend(dockControls, locate);
 picker.append(pickerTitle, jumps, shelf);
 
-// Capture phase runs before OrbitControls. Ownership lasts through pointerup,
+// Capture phase runs before the room's own moves (moves.js). Ownership lasts through pointerup,
 // even if a finger leaves a rail, passes over a different tool or is cancelled.
 let owner, tap, hover;
 const navigation = new Set(),
@@ -1536,8 +1555,10 @@ function down(e) {
   }
   // Fingers rarely land together. A second finger soon after the first,
   // before the first has really dragged anything, means the pair is for the
-  // room, even when the first one landed on a tool.
-  const early = owner?.tool && !owner.tool.api.multi && e.timeStamp - owner.since < 350 && owner.travel < 24;
+  // room, even when the first one landed on a tool. A finger that has only
+  // been resting on a tool can wait longer for the other.
+  const age = e.timeStamp - (owner?.since ?? 0);
+  const early = owner?.tool && !owner.tool.api.multi && ((age < 350 && owner.travel < 24) || (age < 1500 && owner.travel < 8));
   const previous = owner?.pending || ((owner?.tool?.api.roomPinch || early) && owner.lastTouch);
   if (previous?.pointerType === 'touch' && e.pointerType === 'touch') {
     // A large instrument can fill the view. Hand the pair to the room's own
@@ -1547,7 +1568,7 @@ function down(e) {
     owner = null;
     navigation.add(first.pointerId);
     navigation.add(e.pointerId);
-    controls._onPointerDown(first);
+    controls.take(first);
     return;
   }
   if (owner || uiHands.size) {
@@ -1730,6 +1751,36 @@ function up(e) {
   }
   tap = null;
 }
+// Two fingers move the view wherever they land: on a readout, a panel or a button as much as on the
+// floor. The first finger there waits; if a second joins it, the page's own controls hear nothing more.
+let resting;
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    const [target] = e.composedPath(),
+      page = target !== canvas;
+    if (e.pointerType !== 'touch' || changingView || !picker.hidden || !(page || resting)) return;
+    if (!resting && !navigation.size && !owner?.tool) {
+      resting = { e, target };
+      return;
+    }
+    if (resting) {
+      const first = resting;
+      resting = fingerButton = null;
+      uiHands.delete(first.e.pointerId);
+      if (owner) return;
+      first.target.dispatchEvent(new PointerEvent('pointercancel', { pointerId: first.e.pointerId, pointerType: 'touch', bubbles: true, composed: true }));
+      navigation.add(first.e.pointerId);
+      controls.take(first.e);
+    }
+    if (!page) return; // the canvas's own listener takes it from here
+    down(e);
+    if (navigation.has(e.pointerId)) controls.take(e);
+    stop(e);
+  },
+  true,
+);
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, (e) => e.pointerId === resting?.e.pointerId && (resting = null), true);
 canvas.addEventListener('pointerdown', down, true);
 canvas.addEventListener('pointermove', move, true);
 canvas.addEventListener('pointerleave', () => {
@@ -1747,6 +1798,16 @@ canvas.addEventListener(
     }
   },
   { capture: true, passive: false },
+);
+// A touchpad swipe or pinch works over the buttons and readouts too, unless what is under it scrolls.
+document.addEventListener(
+  'wheel',
+  (e) => {
+    if (e.defaultPrevented || e.target === canvas || owner || changingView || !picker.hidden) return;
+    const scrolls = (el) => el instanceof Element && el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+    if (e.ctrlKey || !e.composedPath().some(scrolls)) controls.wheel(e);
+  },
+  { passive: false },
 );
 document.addEventListener('keydown', (e) => {
   if (owner || navigation.size || e.altKey || e.composedPath()[0].matches?.('input,select,textarea')) return;
@@ -1876,6 +1937,8 @@ if (location.search.includes('test')) {
     architecture: () => room.architecture.inspect(),
     world: (x, y, z) => screen(new V3(x, y, z).project(camera)),
     floorAt: (x, y) => controls.floorAt(x, y)?.toArray() ?? null,
+    surface: (x, y) => controls.surface(x, y)?.toArray() ?? null,
+    hands: () => ({ mode: controls.moves.mode, fingers: controls.moves.fingers }),
     redraw: invalidate,
     pace: () => ({ moving: room.pace.moving, still: room.pace.still, frame: room.pace.frame, ratio: room.renderer.getPixelRatio(), loose: room.loose() }),
     point: (id, ...p) => store.get(id).ctx.screen(new V3(...p)),
