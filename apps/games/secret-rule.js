@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { aluminium, box, buzz, gestures, mesh, phys, pointer, porcelain, V3 } from '../../garden/kit.js';
 import { MADE, MOST, POSES, SHAPES, Secret, TILES, canStack, holds } from './secret-rules.js';
-import { INK, clock, confetti, easeInOut, picture, print, pushButton, roundRect, write } from './parts.js';
+import { INK, clock, confetti, easeInOut, picture, print, pushButton, roundRect, write, wood } from './parts.js';
 import { drawBadge, party } from './players.js';
 import { sfx } from './sound.js';
 
@@ -69,30 +69,7 @@ export function mount(ctx) {
     feltMat = new THREE.MeshStandardMaterial({ color: 0x8d99a5, roughness: 0.95 });
 
   // ── THE PIECES ── three shapes in three materials that nobody could take for a player's color, or for each other
-  const grain = (() => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 256;
-    const g = c.getContext('2d');
-    g.fillStyle = '#d9a566';
-    g.fillRect(0, 0, 256, 256);
-    let seed = 5;
-    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 46; i++) {
-      const x = rand() * 256,
-        bend = (rand() - 0.5) * 26;
-      g.beginPath();
-      g.moveTo(x, -4);
-      g.bezierCurveTo(x + bend, 80, x - bend, 170, x + bend * 0.4, 260);
-      g.strokeStyle = rand() < 0.5 ? '#b67f3f' : '#c48d4c';
-      g.globalAlpha = 0.25 + rand() * 0.5;
-      g.lineWidth = 1 + rand() * 4;
-      g.stroke();
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-  })();
+  const grain = wood();
   const MAT = {
     white: phys(0xffffff, { roughness: 0.5, clearcoat: 0.4, emissive: 0xffffff, emissiveIntensity: 0.1 }),
     wood: phys(0xffffff, { map: grain, roughness: 0.55, clearcoat: 0.25 }),

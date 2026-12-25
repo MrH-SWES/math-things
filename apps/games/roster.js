@@ -15,5 +15,7 @@ export const roster = [
   { id: 'go', name: 'Go', load: () => import('./go.js'), seats: ['two'] },
   { id: 'product', name: 'Product Game', load: () => import('./product.js'), seats: ['two'] },
   { id: 'box', name: 'Shut the Box', load: () => import('./box.js'), seats: ['alone', 'two', 'three', 'four', 'five', 'six'] },
+  { id: 'mancala', name: 'Mancala', load: () => import('./mancala.js'), seats: ['two'] },
+  { id: 'alike', name: 'Four Alike', load: () => import('./alike.js'), seats: ['two'] },
   { id: 'puzzle-cube', name: 'Puzzle Cube', load: () => import('../../garden/tools/puzzle-cube.js') },
 ];

@@ -75,8 +75,9 @@ ${css}`,
   let kind = 'none';
   const FACES = { ...FACE, ...faces };
   const drawFace = () => button.face.redraw((g, w) => FACES[kind](g, w * 0.5, button.ready ? INK : FAINT));
-  // what the button is for just now, and whether it may be pressed
-  function face(k, ready) {
+  // what the button is for just now, and whether it may be pressed. A quiet one may be, but doesn't ask for it.
+  function face(k, ready, quiet = false) {
+    button.quiet = quiet;
     if (k === kind && !!ready === !!button.ready) return;
     kind = k;
     button.ready = !!ready;
@@ -248,7 +249,7 @@ ${css}`,
             else p.z = p.aim;
             p.g.position.z = H + p.z;
           }
-          if (T.glow(button, button.ready, button.glow, now)) moving = true;
+          if (T.glow(button, button.ready && !button.quiet, button.glow, now)) moving = true;
           if (own?.(now)) moving = true;
           return moving;
         },

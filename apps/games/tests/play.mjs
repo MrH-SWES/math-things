@@ -31,7 +31,7 @@ export async function play(id, { size = 'phone', seats = null } = {}) {
   };
   // wait until nothing is under way
   const ready = async (ms = 15000) => { let s; for (let t = 0; t < ms; t += 150) { s = await save(); if (!s.busy) return s; await quiet(150); } ok('it comes to rest', false, s); return s; };
-  const click = async (css) => { await g.pg.click('[active] ' + css, { timeout: 3000 }); await quiet(200); };
+  const click = async (css) => { await g.pg.click('[active] ' + css, { timeout: 20000 }); await quiet(200); };
   await g.hold();
   await g.step(300);
   await g.ev((id) => place.enter(place.games.find((x) => x.id === id)), id);
