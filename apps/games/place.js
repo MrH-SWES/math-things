@@ -126,8 +126,18 @@ async function stand(row) {
 function arrange() {
   for (const g of games) g.api.arrange?.(playing?.game === g && wide() ? 'wide' : 'tall');
   if (playing) return; // each one is put back in its place before anybody sees the room again
-  const most = wide() ? 38 : 19.5,
-    gap = 2.4;
+  if (!games.length) return;
+  // however many side by side lets whoever comes in stand closest
+  let best = null;
+  for (let most = 14; most <= 62; most += 6) {
+    setOut(most);
+    const far = wholeRoom().distance;
+    if (!best || far < best.far - 0.5) best = { most, far };
+  }
+  setOut(best.most);
+}
+function setOut(most) {
+  const gap = 2.4;
   const size = new Map(games.map((g) => [g, g.api.bounds().getSize(new V3())]));
   const rows = [[]];
   let w = 0;
@@ -161,12 +171,15 @@ const pointsOf = (g) => {
   const { min, max } = g.api.bounds();
   return [...Array(8).keys()].map((i) => new V3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(g.group.matrixWorld));
 };
+function wholeRoom() {
+  const side = Math.max(14, innerWidth * 0.05),
+    top = Math.max(56, innerHeight * 0.16);
+  return fit(camera, games.flatMap(pointsOf), YAW, STANDING, { left: side, right: innerWidth - side, top, bottom: innerHeight - Math.max(44, innerHeight * 0.09) }, { rest: 0.5 });
+}
 function standBack(immediate = false) {
   if (!games.length) return;
   mine = false;
-  const side = Math.max(14, innerWidth * 0.05),
-    top = Math.max(56, innerHeight * 0.16);
-  const v = fit(camera, games.flatMap(pointsOf), YAW, STANDING, { left: side, right: innerWidth - side, top, bottom: innerHeight - Math.max(44, innerHeight * 0.09) }, { rest: 0.5 });
+  const v = wholeRoom();
   controls.frame(v.target, YAW, STANDING, v.distance, immediate || reduced.matches);
   if (immediate) controls.advance(performance.now());
   room.faceLight(YAW);
