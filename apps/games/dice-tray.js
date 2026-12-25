@@ -45,8 +45,10 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
     m.position.copy(rest(i));
     m.quaternion.copy(facing(start(i)));
     parent.add(m);
-    return { i, m, value: start(i), spent: false };
+    return { i, m, value: start(i), spent: false, aside: null };
   });
+  // the ones being thrown: all of them, unless a game has set some aside
+  const live = () => dice.filter((d) => !d.aside);
   let hand = null,
     throwing = null;
   const middle = new V3((walls.x0 + walls.x1) / 2, (walls.y0 + walls.y1) / 2, 0);
@@ -78,7 +80,7 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
     for (let tries = 0; tries < 14 && !t?.good; tries++) {
       const speed = flick ? flick.clone().clampLength(8, 19) : new V3((Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 5), -4 + Math.random() * 8, 0);
       t = throwDice(
-        dice.map((d) => ({
+        live().map((d) => ({
           p: inside(d.m.position.clone(), size * 0.72).setZ(Math.max(size * 0.9, d.m.position.z - felt)),
           q: d.fair,
           v: new V3(speed.x + (Math.random() - 0.5) * 7, speed.y + (Math.random() - 0.5) * 7, -1 - Math.random() * 3),
@@ -87,19 +89,19 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
         { size, walls, shape: kind.shape },
       );
     }
-    dice.forEach((d, i) => ((d.frames = t.frames[i]), (d.end = t.rest[i]), (d.value = valueOf(d.end.q))));
+    live().forEach((d, i) => ((d.frames = t.frames[i]), (d.end = t.rest[i]), (d.value = valueOf(d.end.q))));
     throwing = { t, from: performance.now(), knock: 0 };
     if (calm()) settle();
   }
   function settle() {
     throwing = null;
-    for (const d of dice) {
+    for (const d of live()) {
       d.m.position.copy(d.end.p).setZ(felt + kind.rest);
       d.m.quaternion.copy(d.end.q);
     }
     // numbers written on a die are easier to read the right way up, so it turns where it lies
-    if (kind.upright) for (const d of dice) to(d, d.m.position.clone(), kind.upright(d.m.quaternion), 240, 0);
-    landed(dice.map((d) => d.value));
+    if (kind.upright) for (const d of live()) to(d, d.m.position.clone(), kind.upright(d.m.quaternion), 240, 0);
+    landed(live().map((d) => d.value));
   }
   const api = {
     dice,
@@ -119,8 +121,13 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
         d.home = null;
         d.m.material = mat;
         d.m.castShadow = true;
-        to(d, rest(d.i), facing(d.value, d.m.quaternion), 280, 0.7, () => sfx.put());
+        to(d, d.aside ?? rest(d.i), facing(d.value, d.m.quaternion), 280, 0.7, () => sfx.put());
       });
+    },
+    // out of the throw, waiting at this place; null brings it back
+    aside(i, place) {
+      dice[i].aside = place;
+      to(dice[i], place ?? rest(i), facing(dice[i].value, dice[i].m.quaternion), 280, 1.1, () => sfx.put());
     },
     // this one has been used
     spend(i) {
@@ -133,23 +140,23 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
       to(d, d.home, facing(d.value, d.m.quaternion), 240, 0.35, () => ((d.m.material = used), (d.m.castShadow = false)));
     },
     roll(flick = null) {
-      dice.forEach((d) => {
+      live().forEach((d) => {
         d.spent = false;
         d.m.material = mat;
         d.m.castShadow = true;
         d.fair = kind.fair(d.m.quaternion);
       });
       if (hand || calm()) {
-        dice.forEach((d) => (time.stop(d.run), d.m.quaternion.copy(d.fair)));
+        live().forEach((d) => (time.stop(d.run), d.m.quaternion.copy(d.fair)));
         hand = null;
         return cast(flick);
       }
-      let left = n;
-      dice.forEach((d) => to(d, middle.clone().setZ(felt + 2.1).add(huddle(d.i)), d.fair, 260, 0.4, () => --left === 0 && cast(flick)));
+      let left = live().length;
+      live().forEach((d) => to(d, middle.clone().setZ(felt + 2.1).add(huddle(d.i)), d.fair, 260, 0.4, () => --left === 0 && cast(flick)));
     },
     scoop() {
       hand = { trail: [], at: null, shake: 0 };
-      dice.forEach((d) => time.stop(d.run));
+      live().forEach((d) => time.stop(d.run));
       sfx.pick();
     },
     // a finger at p, a point on the level the dice float at
@@ -185,7 +192,7 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
           const h = t.hits[throwing.knock++];
           sfx.clack(h.hard, h.kind === 'felt');
         }
-        for (const d of dice) {
+        for (const d of live()) {
           poseAt(d.frames, at, d.m.position, d.m.quaternion);
           d.m.position.z += felt;
         }
@@ -193,7 +200,7 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
         return true;
       }
       if (!hand?.at) return false;
-      dice.forEach((d, i) => {
+      live().forEach((d, i) => {
         const p = hand.at.clone().add(huddle(i));
         p.x += Math.sin(now / 47 + i * 2) * 0.05;
         p.z += Math.sin(now / 39 + i) * 0.06;
