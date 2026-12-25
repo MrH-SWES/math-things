@@ -1,4 +1,5 @@
-// Real cubes, tumbling: weight, spin, bounce, scrape, and dice knocking each other about in a walled tray.
+// Real dice, tumbling: cubes, or anything whose sides come in opposite pairs, like the ten-sided one in ten.js.
+// They have weight, spin, bounce, scrape, and knock each other about in a walled tray.
 // A whole throw is worked out in one go, a few milliseconds, and then played back. So the dice always come
 // to rest flat, the same throw looks the same on every machine, and a slow one can't change where they land.
 //
@@ -75,10 +76,33 @@ function corners(d, h) {
 }
 const turnAxes = (d) => (d.ax = AXES.map((a) => a.clone().applyQuaternion(d.q)));
 
+// Dice that aren't cubes knock against each other like balls: at the sizes and speeds here nobody can tell.
+function balls(a, b, r) {
+  const n = b.p.clone().sub(a.p),
+    far = n.length();
+  if (far >= r * 2 || !far) return null;
+  n.divideScalar(far);
+  return { normal: n, deep: r * 2 - far, points: [a.p.clone().add(b.p).multiplyScalar(0.5)] };
+}
+// Which way a die of some other shape lies: the side most nearly up, and how flat it is.
+export function sideUp(q, sides) {
+  const up = V(0, 0, 1).applyQuaternion(q.clone().invert());
+  let side = 0;
+  sides.forEach((n, i) => n.dot(up) > sides[side].dot(up) && (side = i));
+  return { side, flat: sides[side].dot(up) };
+}
+const layFlat = (q, sides) => new Quaternion().setFromUnitVectors(sides[sideUp(q, sides).side].clone().applyQuaternion(q), V(0, 0, 1)).multiply(q).normalize();
+
 // dice: [{ p, q, v, w }] at the moment of letting go. walls: { x0, x1, y0, y1 } and the felt at z = 0.
-export function throwDice(dice, { size, walls, most = 4.5 }) {
-  const h = size / 2,
-    spin = 6 / (size * size), // one over how hard a cube of weight 1 is to turn
+// shape, if they aren't cubes: { points: its corners, sides: which way each faces, rest: how high its middle is when it
+// lies flat, ball: how close two may come, spin: one over how hard it is to turn }
+export function throwDice(dice, { size, walls, most = 4.5, shape = null }) {
+  const h = shape ? shape.rest : size / 2,
+    spin = shape ? shape.spin : 6 / (size * size), // one over how hard a cube of weight 1 is to turn
+    flatOf = shape ? (q) => sideUp(q, shape.sides).flat : (q) => faceUp(q).flat,
+    cornersOf = shape ? (d) => shape.points.map((p) => p.clone().applyQuaternion(d.q).add(d.p)) : (d) => corners(d, h),
+    meet = shape ? (a, b) => balls(a, b, shape.ball) : (a, b) => touching(a, b, h),
+    apart = shape ? shape.ball * 2 : size * 0.98,
     all = dice.map((d) => ({ p: d.p.clone(), q: d.q.clone().normalize(), v: d.v.clone(), w: d.w.clone(), still: 0 }));
   const frames = all.map(() => []),
     hits = [];
@@ -133,13 +157,13 @@ export function throwDice(dice, { size, walls, most = 4.5 }) {
       d.v.z -= G * STEP;
       d.w.multiplyScalar(0.9985);
       turnAxes(d);
-      d.c = corners(d, h);
+      d.c = cornersOf(d);
       d.hit = 0;
     }
     const pairs = [];
     for (let i = 0; i < all.length; i++)
       for (let j = 0; j < i; j++) {
-        const t = touching(all[i], all[j], h);
+        const t = meet(all[i], all[j]);
         if (t) pairs.push([all[i], all[j], t]);
       }
     for (let round = 0; round < 5; round++) {
@@ -175,7 +199,7 @@ export function throwDice(dice, { size, walls, most = 4.5 }) {
       const turn = d.w.length();
       if (turn > 1e-6) d.q.premultiply(dq.setFromAxisAngle(tan.copy(d.w).divideScalar(turn), turn * STEP)).normalize();
       // Lying flat and hardly moving: the felt holds it.
-      const calm = d.hit >= 4 && d.v.lengthSq() < 0.35 && d.w.lengthSq() < 0.6 && faceUp(d.q).flat > 0.995;
+      const calm = d.hit >= 4 && d.v.lengthSq() < 0.35 && d.w.lengthSq() < 0.6 && flatOf(d.q) > 0.995;
       d.still = calm ? d.still + 1 : 0;
       if (d.still > 6) d.v.multiplyScalar(0.8), d.w.multiplyScalar(0.8);
     }
@@ -183,10 +207,10 @@ export function throwDice(dice, { size, walls, most = 4.5 }) {
     if (all.every((d) => d.still > 26)) break;
   }
   // At rest: exactly flat, exactly on the felt. The last few frames ease into it.
-  const rest = all.map((d) => ({ p: V(d.p.x, d.p.y, h), q: flatten(d.q) }));
+  const rest = all.map((d) => ({ p: V(d.p.x, d.p.y, h), q: shape ? layFlat(d.q, shape.sides) : flatten(d.q) }));
   const good =
-    all.every((d) => d.still > 6 && Math.abs(d.p.z - h) < 0.06 && faceUp(d.q).flat > 0.99) &&
-    rest.every((r, i) => rest.every((s, j) => j <= i || r.p.distanceTo(s.p) > size * 0.98));
+    all.every((d) => d.still > 6 && Math.abs(d.p.z - h) < 0.06 && flatOf(d.q) > 0.99) &&
+    rest.every((r, i) => rest.every((s, j) => j <= i || r.p.distanceTo(s.p) > apart * 0.99));
   const q = new Quaternion();
   frames.forEach((f, i) => {
     const n = Math.min(10, f.length - 1);

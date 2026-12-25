@@ -6,22 +6,34 @@ import { SQUARE, faceUp, fairStart, poseAt, throwDice } from './dice-physics.js'
 import { FACES, dieGeometry, dieMaterial, easeInOut } from './parts.js';
 import { sfx } from './sound.js';
 
-const valueOf = (q) => {
-  const { axis, sign } = faceUp(q);
-  return FACES[axis + ',' + sign];
+// What a kind of die has to know: its look, its number, how to lie with a number on top, and a fair way to start.
+const cube = (size) => {
+  const valueOf = (q) => {
+    const { axis, sign } = faceUp(q);
+    return FACES[axis + ',' + sign];
+  };
+  return {
+    geometry: dieGeometry(size),
+    material: dieMaterial,
+    rest: size / 2,
+    valueOf,
+    // one of the four ways to sit square with this number on top, the way it already faces if it can
+    facing(value, q = null) {
+      const all = SQUARE.filter((s) => valueOf(s) === value);
+      return q ? all.sort((a, b) => Math.abs(b.dot(q)) - Math.abs(a.dot(q)))[0].clone() : all[0].clone();
+    },
+    fair: (q) => fairStart(q, Math.random),
+  };
 };
-// one of the four ways to sit square with this number on top, the way it already faces if it can
-function facing(value, q = null) {
-  const all = SQUARE.filter((s) => valueOf(s) === value);
-  return q ? all.sort((a, b) => Math.abs(b.dot(q)) - Math.abs(a.dot(q)))[0].clone() : all[0].clone();
-}
 
 // n dice this big, between these walls, on a felt this high. `rest(i)` is where die i waits before a roll. One that
 // has been used goes pale, in whichever corner is furthest from the others.
-export function diceTray({ parent, n, size, walls, felt, time, calm, rest, landed, start = (i) => i + 1 }) {
-  const geo = dieGeometry(size),
-    mat = dieMaterial(),
-    used = dieMaterial();
+// `kind` is for dice that aren't cubes (ten.js).
+export function diceTray({ parent, n, size, walls, felt, time, calm, rest, landed, start = (i) => i + 1, kind = cube(size) }) {
+  const { valueOf, facing } = kind,
+    geo = kind.geometry,
+    mat = kind.material(),
+    used = kind.material();
   used.color.set(0xffffff);
   used.vertexColors = true;
   used.transparent = true;
@@ -72,7 +84,7 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
           v: new V3(speed.x + (Math.random() - 0.5) * 7, speed.y + (Math.random() - 0.5) * 7, -1 - Math.random() * 3),
           w: new V3((Math.random() - 0.5) * 22 - speed.y * 1.1, (Math.random() - 0.5) * 22 + speed.x * 1.1, (Math.random() - 0.5) * 14),
         })),
-        { size, walls },
+        { size, walls, shape: kind.shape },
       );
     }
     dice.forEach((d, i) => ((d.frames = t.frames[i]), (d.end = t.rest[i]), (d.value = valueOf(d.end.q))));
@@ -82,9 +94,11 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
   function settle() {
     throwing = null;
     for (const d of dice) {
-      d.m.position.copy(d.end.p).setZ(felt + size / 2);
+      d.m.position.copy(d.end.p).setZ(felt + kind.rest);
       d.m.quaternion.copy(d.end.q);
     }
+    // numbers written on a die are easier to read the right way up, so it turns where it lies
+    if (kind.upright) for (const d of dice) to(d, d.m.position.clone(), kind.upright(d.m.quaternion), 240, 0);
     landed(dice.map((d) => d.value));
   }
   const api = {
@@ -113,7 +127,7 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
       const d = dice[i],
         room = size * 0.62;
       d.spent = true;
-      const corners = [walls.x0 + room, walls.x1 - room].flatMap((x) => [walls.y0 + room, walls.y1 - room].map((y) => new V3(x, y, felt + size / 2)));
+      const corners = [walls.x0 + room, walls.x1 - room].flatMap((x) => [walls.y0 + room, walls.y1 - room].map((y) => new V3(x, y, felt + kind.rest)));
       const near = (c) => Math.min(...dice.filter((o) => o !== d).map((o) => (o.home ?? o.m.position).distanceTo(c)));
       d.home = corners.reduce((a, b) => (Math.min(near(b), 2 * size) - b.distanceTo(d.m.position) * 0.1 > Math.min(near(a), 2 * size) - a.distanceTo(d.m.position) * 0.1 ? b : a));
       to(d, d.home, facing(d.value, d.m.quaternion), 240, 0.35, () => ((d.m.material = used), (d.m.castShadow = false)));
@@ -123,7 +137,7 @@ export function diceTray({ parent, n, size, walls, felt, time, calm, rest, lande
         d.spent = false;
         d.m.material = mat;
         d.m.castShadow = true;
-        d.fair = fairStart(d.m.quaternion, Math.random);
+        d.fair = kind.fair(d.m.quaternion);
       });
       if (hand || calm()) {
         dice.forEach((d) => (time.stop(d.run), d.m.quaternion.copy(d.fair)));
