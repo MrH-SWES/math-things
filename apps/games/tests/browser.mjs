@@ -7,7 +7,7 @@ const id = 'five-dice', fail = (m, s) => { console.log('FAIL', m, JSON.stringify
 await g.hold();
 await g.ev(() => { __blind(true); place.enter(place.games[0]); });
 await g.pg.click(`[data-seats=${seats}]`);
-if (short) await g.pg.click('#short');
+if (short) await g.pg.click('[active] #short');
 await g.step(600);
 const quiet = (n) => g.ev((n) => { __blind(true); for (let i = 0; i < n; i++) __step(6); __blind(false); }, n);
 let turns = 0, taps = 0, s;

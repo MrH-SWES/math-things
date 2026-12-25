@@ -221,6 +221,7 @@ function leave() {
   if (!playing || changing) return;
   if (!sitting.hidden) closeSeats();
   const { game: g, pose, lit, size } = playing;
+  g.api.leave?.();
   g.fire('leave');
   changeView(() => {
     playing = null;
