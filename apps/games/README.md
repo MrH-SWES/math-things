@@ -1,0 +1,34 @@
+# Games
+
+Quick games that stand in the Tool Garden's room. Open `apps/games/`. Nothing links to it yet.
+
+It is the Garden's own room, light and floor ([garden/room.js](../../garden/room.js)), and hands move the view exactly as they do everywhere in the Garden ([garden/moves.js](../../garden/moves.js)): one finger slides the floor, two fingers together turn and tilt, a pinch zooms. There are no docks and nothing here is in the Garden's menu. Tap a game to lean in and **Done** to stand back up in the same spot.
+
+No words and no directions. What you can do is always the thing that is lit, raised or loose. Our own names, rules text, boards and pieces throughout.
+
+| | Players | About |
+|---|---|---|
+| **Five Dice** | 1 to 4, or one against the owl | Push the button, or scoop up the felt and fling it. Tap a die to keep it. Every open place on the card shows what the dice are worth there; tap one to take it. Six turns, or thirteen with the beads button. |
+| **Puzzle Cube** | nobody has to win | The Garden's own cube ([garden/tools/puzzle-cube.js](../../garden/tools/puzzle-cube.js)), just to mess with. |
+
+## Files
+
+- `index.html`, `games.css`: the page. It uses the Garden's stylesheet first.
+- `place.js`: the room, getting in and out, whose finger is whose, who is playing.
+- `roster.js`: what stands there, and in what order. **Add a game here.** A row with `door` opens a page of its own, which is how chess can join.
+- `players.js`: the star, heart, moon, flower and owl. `sound.js`: every sound, worked out on the spot. `parts.js`: dice, prints, the round button, confetti, and a clock for things that happen one after another.
+- `five-dice.js` is what you see and touch, `five-dice-rules.js` the scoring and the owl, `dice-physics.js` the tumbling.
+
+## Making another game
+
+A game is a module that exports `mount(ctx)`, like a Garden tool, and gets the same `ctx` (`group`, `on`, `controls`, `localRay`, `hits`, `refuse`, `requestRender`). A plain Garden tool stands here unchanged. A game with players also returns:
+
+- `seat(people)`: they have sat down, so start. Each is `{ id, name, color, deep, owl }`.
+- `directTap(x, y)`: would a press here do something? `holds()`: is a finger holding a piece now? A drag that holds nothing slides the view, so sliding across a scorecard never marks it.
+- `corners()` and `view()`: the points to keep on the screen and the angle to look from. `arrange('wide' | 'tall')` when the screen changes shape.
+- `choices()`: every move there is now, as `[{ id, label, act }]`. They become real buttons, out of sight, for the Tab key and screen readers.
+- `tick(now)`: true while anything moves. Rest when nothing does: a room that never rests is drawn roughly and wears out batteries.
+
+## Checks
+
+`node apps/games/tests/five-dice.test.mjs` needs no browser: the scoring, whole games, the owl, and that thrown dice stay in the tray, land flat and are fair. `browser.mjs` plays whole games by real taps and `hands.mjs` tries real gestures, at five screen sizes; both need Playwright and Chromium (see [stage.mjs](tests/stage.mjs)).

@@ -1,0 +1,139 @@
+/* What the Games place adds to the Garden's own page (garden/garden.css). */
+#corner {
+  position: fixed;
+  z-index: 22;
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #fff9;
+  border-radius: 18px;
+  background: #f9f9f8db;
+  box-shadow: 0 2px 6px #463f3210, 0 10px 27px #463f320c;
+}
+#corner button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: #55555b;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#corner svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (hover: hover) {
+  #corner button:hover {
+    background: #fff;
+    color: #1d1d1f;
+  }
+}
+#corner button:active {
+  scale: 0.95;
+}
+#corner button:focus-visible,
+#sitting button:focus-visible {
+  outline: 3px solid #5549b7;
+  outline-offset: 2px;
+}
+#quiet[aria-pressed='false'] .off,
+#quiet[aria-pressed='true'] .on {
+  display: none;
+}
+body[data-focus] #stepBack {
+  display: none;
+}
+/* In the room the page's last line stays clear of the buttons. */
+body:not([data-focus]) #corner {
+  bottom: calc(var(--garden-footer-clearance) + 6px);
+}
+/* Who is playing: big pictures in the middle, and nothing else to look at. */
+#sitting {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: clamp(10px, 2vmin, 22px);
+  padding: 76px clamp(12px, 5vw, 60px) 24px;
+  background: #f4f1ec8c;
+  backdrop-filter: blur(7px);
+  animation: sit 0.22s ease-out both;
+}
+/* Done stays in reach, so nobody has to sit down to get out. */
+body[data-sitting] #focus {
+  z-index: 31;
+}
+body[data-sitting] [data-tool] {
+  visibility: hidden;
+}
+#sitting[hidden] {
+  display: none;
+}
+@keyframes sit {
+  from {
+    opacity: 0;
+  }
+}
+#sitting button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1vmin, 12px);
+  height: clamp(74px, 17vmin, 190px);
+  padding: 0 clamp(14px, 3vmin, 34px);
+  border: 1px solid #fff;
+  border-radius: clamp(24px, 5vmin, 56px);
+  background: linear-gradient(#fff, #eceeef);
+  box-shadow: inset 0 -3px 2px #525a621c, 0 6px 20px #30251b2b;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#sitting button:active {
+  scale: 0.97;
+}
+#sitting button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 4px #1d1d1f, 0 6px 20px #30251b2b;
+}
+#sitting .badge {
+  width: clamp(48px, 11vmin, 128px);
+  height: clamp(48px, 11vmin, 128px);
+}
+/* Real buttons for the Tab key and a screen reader; the pieces themselves are what everyone else taps. */
+#choices,
+#live {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body[data-opening] canvas {
+  opacity: 0;
+}
+canvas {
+  transition: opacity 0.35s;
+}
+@media (prefers-reduced-motion: reduce) {
+  canvas {
+    transition: none;
+  }
+  #sitting {
+    animation: none;
+  }
+}

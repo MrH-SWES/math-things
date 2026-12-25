@@ -1,0 +1,11 @@
+// What stands in the Games place, front row first. Each row is one thing on the floor.
+//   id, name   the name is what a screen reader says; nothing in the room is labelled
+//   load       brings its module, which exports mount(ctx), like a Garden tool (garden/README.md)
+//   seats      who may play: keys of SEATS in players.js. None: it isn't a game, just a thing to mess with
+//   door       a page of its own. Tapping the thing opens that page instead of leaning in. Chess will use this:
+//                { id: 'chess', name: 'Chess', door: '../chess/', load: () => import('./chess-door.js') }
+//              where chess-door.js mounts the board as it looks from across the room, with bounds() and nothing else.
+export const roster = [
+  { id: 'five-dice', name: 'Five Dice', load: () => import('./five-dice.js'), seats: ['alone', 'two', 'owl', 'three', 'four'] },
+  { id: 'puzzle-cube', name: 'Puzzle Cube', load: () => import('../../garden/tools/puzzle-cube.js') },
+];

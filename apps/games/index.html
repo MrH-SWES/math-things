@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Games | Math Things.</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="../../garden/vendor/Lexend.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../garden/garden.css">
+<link rel="stylesheet" href="./games.css">
+<script type="importmap">
+{"imports":{"three":"../../garden/vendor/build/three.module.min.js","three/addons/":"../../garden/vendor/examples/jsm/"}}
+</script>
+<link rel="modulepreload" href="../../garden/vendor/build/three.module.min.js">
+<link rel="modulepreload" href="../../garden/room.js">
+<link rel="modulepreload" href="../../garden/moves.js">
+<link rel="modulepreload" href="../../garden/architecture.js">
+<script type="module" src="./place.js"></script>
+</head>
+<body data-opening>
+<header class="garden-brand">Math Things.</header>
+<main>
+<canvas tabindex="0" aria-label="Games, standing in the Garden's room. Tap one to play. Drag the floor to move around, two fingers together to turn and tilt, pinch or use the wheel to zoom."></canvas>
+<div id="focus" hidden>
+  <button id="focusDone" type="button" aria-keyshortcuts="Escape">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5 7 12l7.5 7.5"/></svg>
+    Done
+  </button>
+</div>
+<div id="corner">
+  <button id="quiet" type="button" aria-label="Turn sounds off" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+  </button>
+  <button id="stepBack" type="button" aria-label="Step back and see every game">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"/></svg>
+  </button>
+</div>
+<div id="sitting" role="dialog" aria-label="Who is playing?" hidden></div>
+<div id="choices" role="group" aria-label="What you can do now"></div>
+<div id="live" role="status" aria-live="polite"></div>
+<div id="notice" role="status"></div>
+</main>
+<footer class="garden-tagline">Math, in your hands. · <a href="../../">Tool Garden</a></footer>
+</body>
+</html>
