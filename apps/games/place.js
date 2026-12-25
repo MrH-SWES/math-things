@@ -121,22 +121,23 @@ async function stand(row) {
   return g;
 }
 
-// Rows on the floor, front row first, as many side by side as the screen has room for. They turn to face
-// whoever has just come in.
+// Rows on the floor, as many side by side as the screen has room for: what stands tall at the back, what lies low in
+// front of it. They turn to face whoever has just come in.
 function arrange() {
   for (const g of games) g.api.arrange?.(playing?.game === g && wide() ? 'wide' : 'tall');
   if (playing) return; // each one is put back in its place before anybody sees the room again
-  const most = wide() ? 34 : 15,
+  const most = wide() ? 34 : 19.5,
     gap = 2.4;
+  const size = new Map(games.map((g) => [g, g.api.bounds().getSize(new V3())]));
   const rows = [[]];
   let w = 0;
-  for (const g of games) {
-    const b = g.api.bounds(),
-      own = b.max.x - b.min.x;
-    if (rows.at(-1).length && w + gap + own > most) rows.push([]), (w = 0);
-    w += (rows.at(-1).length ? gap : 0) + own;
-    rows.at(-1).push(g);
+  for (const g of [...games].sort((a, b) => size.get(b).z - size.get(a).z)) {
+    const own = size.get(g).x;
+    if (rows[0].length && w + gap + own > most) rows.unshift([]), (w = 0);
+    w += (rows[0].length ? gap : 0) + own;
+    rows[0].push(g);
   }
+  rows.forEach((row) => row.sort((a, b) => games.indexOf(a) - games.indexOf(b)));
   let y = 0;
   for (const row of rows) {
     const boxes = row.map((g) => g.api.bounds()),
@@ -149,7 +150,7 @@ function arrange() {
       g.root.position.set(at.x, at.y, floor);
       x += b.max.x - b.min.x + gap;
     });
-    y += deep + gap;
+    y += deep + Math.max(gap, Math.max(...boxes.map((b) => b.max.z)) * 0.7);
   }
   for (const g of games) g.root.updateMatrixWorld(true);
 }

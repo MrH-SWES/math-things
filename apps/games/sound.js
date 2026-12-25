@@ -67,6 +67,9 @@ export const sfx = {
     knock((low ? 520 : 1900) + Math.random() * 500, low ? 0.07 : 0.035, 0.1 + 0.5 * hard, 1.6);
     if (!low) tone(2400 + Math.random() * 900, 0.04, { type: 'triangle', gain: 0.02 + 0.05 * hard });
   },
+  // a disc landing in a rack of discs: a duller, woodier knock than a die on felt
+  disc: (hard = 0.5) => (knock(1150 + Math.random() * 250, 0.045, 0.12 + 0.5 * hard, 1.4), tone(410 + Math.random() * 60, 0.07, { gain: 0.03 + 0.09 * hard, to: 300 })),
+  tick: () => knock(2600, 0.012, 0.07, 3),
   press: () => (knock(700, 0.05, 0.3), tone(180, 0.07, { gain: 0.12, to: 120 })),
   pick: () => tone(620, 0.07, { type: 'triangle', gain: 0.06, to: 880 }),
   put: () => (knock(900, 0.04, 0.25), tone(300, 0.05, { gain: 0.05 })),
